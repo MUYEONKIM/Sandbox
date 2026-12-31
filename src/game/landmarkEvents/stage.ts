@@ -1,8 +1,7 @@
 import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
-import { activity, mechanism, playActivity, type Move } from './activities';
+import { mechanism, playActivity, type Move } from './activities';
 import { Coach } from './coach';
-import { fishIcon } from '../../art/fishArt';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { createVnScreen } from '../../ui/vnScreen';
@@ -137,7 +136,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
-  if (event === 11 && ['tea','train','old','geode','pagoda','bone','castle','sky'].includes(site)) {
+  if (event === 11) {
     const life = new AbortController();
     const back = closeOnBack(() => modal.close());
     modal.whenClosed(() => { life.abort(); back(); closed(); });
@@ -146,7 +145,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   }
   if (puzzle) box.classList.add('lm-'+site);
   const view = element('lm-view', box);
-  view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : event === 11 ? '-play' : '')) + ')';
+  view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : '')) + ')';
   const close = element('lm-close', puzzle ? box.parentElement! : box, 'button');
   close.textContent = '×';
   close.setAttribute('aria-label', '닫기');
@@ -254,31 +253,6 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       if (auto && now - auto > 430) { auto = now; device.help(); }
       if (move && (auto || now - touchedAt > HAND_REST)) drawHand(ctx, move, t);
     };
-  } else if (event !== 0 && site !== 'sky' && site !== 'wreck') {
-    paint = activity(site, { ...board, finish: complete });
-  } else if (event === 11) {
-    let hook: Point = [0,-120], target = -120, caught = -1, lastCatch = -5;
-    const fish = ['horse_mackerel','mackerel','hairtail','moon_carp','sweetfish'].map(fishIcon);
-    paint = t => {
-      hook[1] = Math.min(target,hook[1]+3);
-      line([hook[0],-160],hook);
-      icon(3,hook,10);
-      fish.forEach((img,i) => {
-        const angle = t*.65+i*4;
-        const x = Math.sin(angle)*55, y = i*38-57+5*Math.cos(t+i);
-        if (Math.hypot(hook[0]-x,hook[1]-y)<9 && t-lastCatch>1) {
-          lastCatch=t; caught=i;
-          hook=[x,-120];target=-120;
-          sound.play('fish_bite'); complete();
-        }
-        ctx.save();
-        ctx.translate(x,y - (caught===i && t-lastCatch<1 ? (t-lastCatch)*220 : 0));
-        ctx.scale(Math.cos(angle)>0?1:-1,1);
-        ctx.drawImage(img,-15,-9,30,18);
-        ctx.restore();
-      });
-    };
-    canvas.onpointerdown=e=>{const [x,y]=point(e);hook=[x,-120];target=y;sound.play('fish_cast');};
   } else {
     const seed = Number(visit.day.slice(-2));
     view.classList.add(site==='train' ? 'lm-train' : 'lm-drift');

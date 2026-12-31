@@ -66,7 +66,7 @@
   .lm-play .play-table { mask-image:linear-gradient(transparent,#000 12% 87%,transparent) }
 }
 #hud .lm-play .play-dish {
-  position:absolute; top:67%; width:28%; height:28%; transform:translate(-50%,-50%);
+  position:absolute; min-width:44px; min-height:44px; transform:translate(-50%,-50%);
   background:none; padding:0; border-radius:50%; border:2px solid #ffe097;
   box-shadow:0 0 0 2px #462407cc,0 0 14px #ffa516a8;
 }
@@ -151,3 +151,26 @@
   clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
 }
 .lm-ended .play-sky svg { stroke:#fffcd4; filter:drop-shadow(0 0 8px #ffcc75) }
+
+/* 안개가 걷힌 산과 불이 켜진 등대를 두 번째 손짓 동안에도 유지한다. */
+.play-distance:not(.play-last) .lm-reveal > .lm-reveal,
+.play-distance.play-last .lm-view::after {
+  mask-image:linear-gradient(black calc(var(--horizon) - 3%),transparent var(--horizon));
+}
+.play-distance.play-last .lm-view::after {
+  content:""; position:absolute; inset:0;
+  background-image:var(--far); background-position:inherit; background-size:inherit; background-repeat:no-repeat;
+}
+
+/* 세로 화면에서는 손을 놓은 자리에서 물러나 완성된 물건을 보여 준다. */
+@media (max-aspect-ratio:4/5) {
+  .lm-ended.play-pair .lm-view::before, .lm-ended.play-pair .lm-view::after {
+    content:""; position:absolute; inset:0;
+    background: center/cover no-repeat; background-image:inherit;
+  }
+  .lm-ended.play-pair .lm-view::before { filter:blur(12px) brightness(.62); transform:scale(1.1) }
+  .lm-ended.play-pair .lm-view::after {
+    margin:auto; height:96.875vw; background-size:155vw auto;
+    mask-image:linear-gradient(transparent,#000 8% 92%,transparent);
+  }
+}

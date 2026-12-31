@@ -5,7 +5,6 @@ import type { Reveal } from './reveal';
 import { Coach, HandShow } from './coach';
 
 import { spriteUrl } from '../../art/sprites';
-import { fishIcon } from '../../art/fishArt';
 import { sound } from '../../sound/engine';
 import { supabase } from '../../net/supabase';
 
@@ -454,108 +453,8 @@ export function mechanism(site: string, b: Board): Device {
   };
 }
 
-export function activity(site:string,b:Board): Painter {
-  const {ctx,canvas,icon,line,finish}=b;
-  const {draw,tap,drag}=mechanics(site,b);
-  let t=0, progress=0;
-  const mark=()=>{ if(++progress===4) finish(); };
-  let update: Painter;
-  if (['hill','cape','snow','cliff','mist'].includes(site)) {
-    let x=site==='cape' ? -52 : 0,y=85;
-    const guide:XY[] = site==='cape' ? [[-46,46],[-20,14],[40,-13],[37,-87]] :
-      site==='cliff' ? [[-52,18],[-30,-65],[15,-78],[49,-45]] : [[38,52],[-43,12],[18,-32],[-12,-91]];
-    const boat=art(spriteUrl('land/k-boat'));
-    let aim:XY=[x,y];
-    drag((u,v)=>{aim=[u,v];});
-    update=()=>{
-      const dx=aim[0]-x,dy=aim[1]-y;
-      const speed=site==='cape' ? .62 : site==='snow' ? 2.5 : 1.1;
-      const fraction=Math.min(.21,speed / Math.max(1,Math.hypot(dx,dy)));
-      x+=dx*fraction;
-      y+=dy*fraction;
-      if (site==='cape'){
-        ctx.fillStyle='#ffe6a858';ctx.beginPath();ctx.moveTo(canvas.width*.31,-124);ctx.lineTo(aim[0]-19,aim[1]);ctx.lineTo(aim[0]+19,aim[1]);ctx.fill();
-        if(boat.naturalWidth)ctx.drawImage(boat,x-20,y-12,40,24);
-      } else {
-        if (site==='cliff') line([0,-160],[x,y]);
-        draw(0,x,y,39,(aim[0]-x)*.01);
-      }
-      const [a,c]=guide[progress%4];
-      icon(0,[a,c],32+Math.sin(t*3)*4);
-      if(Math.hypot(x-a,y-c)<15){mark();sound.play('pickup');}
-    };
-  } else if (['tree','mush','volcano','wind'].includes(site)) {
-    let heat=0, action=-2, tended=false;
-    tap(x=>{
-      tended=true;
-      heat=Math.max(-50,Math.min(50,heat+(x>0?14:-14)));
-      sound.play(x<0?'sk_pour':'plant');
-    });
-    update=()=>{
-      const target=32*Math.sin(t*.45);
-      heat*=.989;
-      icon(2,[target,90],36);
-      icon(0,[heat,90],23);
-      draw(Math.min(4,progress),0,-5,38+Math.min(60,progress*12),Math.sin(t)*.15);
-      if(tended && Math.abs(heat-target)<8 && t-action>6) {
-        action=t;
-        mark();
-        tended=false;
-        sound.play('plant');
-      }
-    };
-  } else if (site==='ice') {
-    let cut=0;
-    const facets:XY[]=[[-34,28],[-43,-12],[-21,-60],[24,-55],[48,1],[26,45],[-11,64]];
-    const polish=(x:number,y:number)=>{
-      const p=facets[cut%facets.length];
-      if (Math.hypot(x-p[0],y-p[1])>20) return;
-      sound.play('strike_stone');
-      if (++cut===facets.length) finish();
-    };
-    drag(polish);
-    update=()=>{
-      for(let i=0;i<Math.min(cut,facets.length);i++){
-        const p=facets[i];
-        icon(0,p,18);
-        if (i) line(facets[i-1],p,'#9cf4ff');
-      }
-      if (cut>=facets.length){
-        line(facets[0],facets[facets.length-1],'#9cf4ff');
-        icon(0,[0,0],64+14*Math.sin(t*3));
-      } else icon(2,facets[cut],31+4*Math.sin(t*4));
-    };
-  } else if (['coral','lake'].includes(site)) {
-    const fish=fishIcon(site==='coral'?'sweetfish':'mandarin_fish');
-    let hook:XY=[0,122], last=-3;
-    drag((x,y)=>{hook=[x,y];});
-    update=()=>{
-      const x=Math.sin(t*.8)*54,y=Math.sin(t*1.7)*73;
-      if(t-last>1){
-        ctx.drawImage(fish,x-21,y-12,42,24);
-        if(Math.hypot(hook[0]-x,hook[1]-y)<17){last=t;sound.play('fish_bite');mark();}
-      }
-      if(site==='lake')line([0,-155],hook);
-      icon(3,hook,site==='lake'?15:40);
-    };
-  } else {
-    const placed:XY[]=[];
-    tap((x,y)=>{
-      placed.push([x,y]); if(placed.length>24)placed.shift();
-      mark();sound.play('strike_gather');
-    });
-    update=()=>placed.forEach(([x,y],i)=>{
-      const float=site==='white'?Math.sin(t+i)*5:0;
-      draw(i,x+float,y,site==='buried'?27:42,i*.61+float*.1);
-
-    });
-  }
-  return time=>{t=time;update(t);};
-}
-
 const results: Record<string,string> = {
   old:'벽에 손자국이 남는다. 다른 사람에게도 보인다.',
-  train:'눈 덮인 마지막 역에 닿는다.',
   sky:'별들이 이어져 별자리가 된다.',
   castle:'오르간 소리가 성 안에 울린다.',
   bone:'피리 소리가 골짜기에 울린다.',
@@ -619,7 +518,8 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, st
   const round = new AbortController();
   signal.addEventListener('abort', () => round.abort(), { once:true });
   const toy = site in instruments || site === 'sky' || site === 'old';
-  let result = results[site];
+  const choice = picks[site], sequence = sequences[site];
+  let result = results[site] ?? sequence?.result;
   const done = () => {
     if (signal.aborted || box.classList.contains('lm-ended')) return;
     box.classList.add('lm-ended');
@@ -638,8 +538,11 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, st
     return image;
   };
   const begin = async () => {
-    const [front, ...backs] = await Promise.all((toy ? ['0'] :
-      site === 'tea' ? ['0','green','rose'] : ['0','1','2']).map(load));
+    // 안개와 등대는 그림의 먼 곳을 먼저 밝히고 가까운 곳을 마저 드러낸다.
+    const horizon = site === 'mist' ? 45 : site === 'cape' ? 24 : 0;
+    const names = toy ? ['0'] : site === 'tea' ? ['0','green','rose'] :
+      choice || horizon ? ['0','1'] : ['0','1','2'];
+    const [front, ...backs] = await Promise.all(names.map(load));
     if (signal.aborted) return;
     const photo = element('lm-view play-photo', box);
     photo.style.backgroundImage = 'url(' + front.src + ')';
@@ -662,14 +565,20 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, st
         { modal, signal:stroke.signal, direction, done:() => { if (!signal.aborted) next(); } });
     };
     signal.addEventListener('abort', () => stroke?.abort(), { once:true });
-    if (site === 'tea') {
-      chooseTea(play, photo, i => {
-        result = i ? '찻물이 장밋빛으로 물든다.' : '맑은 초록빛 찻물이 우러난다.';
-        perform(front, backs[i], ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]]);
+    if (choice) {
+      pick(play,photo,choice,i => {
+        result = typeof choice.result === 'string' ? choice.result : choice.result[i];
+        perform(front,backs[i] ?? backs[0],choice.last(i));
       });
     } else {
-      perform(front, backs[0], ['page','left','창밖을 왼쪽으로 미세요','다음 역으로',[.6,.48],[.4,.48]], () => {
-        perform(backs[0], backs[1], ['page','right','창밖을 오른쪽으로 미세요','마지막 역으로',[.4,.48],[.6,.48]]);
+      if (horizon) {
+        box.style.setProperty('--horizon',horizon+'%');
+        box.style.setProperty('--far','url('+backs[0].src+')');
+        box.classList.add('play-distance');
+      }
+      perform(front,backs[0],sequence.first,() => {
+        if (horizon) perform(front,backs[0],sequence.last);
+        else perform(backs[0],backs[1],sequence.last);
       });
     }
   };
@@ -687,17 +596,139 @@ function table(photo: HTMLElement) {
   photo.classList.add('play-table');
 }
 
-function chooseTea({ box, signal }: Play, photo: HTMLElement, choose: (index: number) => void) {
+/** 두 장면을 잇는 손짓. 첫 손짓이 끝난 그림에서 다음 손짓을 시작한다. */
+type Sequence = { first: Stroke; last: Stroke; result: string };
+const sequences: Record<string,Sequence> = {
+  mist: {
+    first:['rub','out','안개를 문질러 걷으세요','안개 걷기',[.5,.28]],
+    last:['pull','right','종이에 산을 그리세요','산 그리기',[.39,.65],[.6,.65]],
+    result:'두루마리에 산봉우리가 그려진다.',
+  },
+  cape: {
+    first:['hold','out','등대를 꾹 누르세요','등대 켜기',[.71,.15]],
+    last:['pull','up','배를 항구로 올리세요','항구로 안내하기',[.5,.76],[.54,.29]],
+    result:'불빛을 따라 배가 항구에 닿는다.',
+  },
+  train: {
+    first:['page','left','창밖을 왼쪽으로 미세요','다음 역으로',[.6,.48],[.4,.48]],
+    last:['page','right','창밖을 오른쪽으로 미세요','마지막 역으로',[.4,.48],[.6,.48]],
+    result:'눈 덮인 마지막 역에 닿는다.',
+  },
+  hill: {
+    first:['pull','right','왼쪽 문을 안으로 미세요','왼쪽 문 닫기',[.31,.72],[.47,.68]],
+    last:['pull','left','오른쪽 문을 안으로 미세요','오른쪽 문 닫기',[.66,.71],[.5,.66]],
+    result:'양들이 울타리 안에 모인다.',
+  },
+  wind: {
+    first:['rub','down','가루를 문질러 거르세요','가루 거르기',[.5,.49]],
+    last:['hold','out','가루를 꾹 눌러 반죽하세요','반죽하기',[.5,.57]],
+    result:'반죽이 봉긋하게 부풀어 오른다.',
+  },
+  tree: {
+    first:['pull','down','씨앗에 물을 떨어뜨리세요','물 주기',[.51,.46],[.51,.63]],
+    last:['pull','up','새싹을 빛 쪽으로 당기세요','새싹 키우기',[.51,.58],[.62,.27]],
+    result:'햇빛을 받은 새싹이 묘목으로 자란다.',
+  },
+  mush: {
+    first:['pour','right','버섯을 솥에 쏟으세요','버섯 넣기',[.29,.5],[.49,.51]],
+    last:['pull','left','장작을 왼쪽으로 빼세요','불 줄이기',[.49,.76],[.31,.77]],
+    result:'약한 불에 버섯 수프가 익는다.',
+  },
+  volcano: {
+    first:['hold','out','관을 꾹 누르세요','유리 불기',[.5,.67]],
+    last:['turn','up','유리를 둥글게 돌리세요','병 빚기',[.5,.46]],
+    result:'유리병에 나선 무늬가 생긴다.',
+  },
+};
+
+type Target = [string,number,number,number,number?];
+type Pick = {
+  how: string;
+  verb: string;
+  fit?: number;
+  targets: Target[];
+  last: (index: number) => Stroke;
+  result: string | string[];
+};
+/** 고르는 물건은 원화 위의 해당 자리 전체가 단추다. 폭과 높이도 원화에 대한 비율이다. */
+const picks: Record<string,Pick> = {
+  tea: {
+    how:'찻잎이나 꽃잎을 고르세요', verb:'찻잎 고르기',
+    targets:[['찻잎',.327,.67,.28,.28],['장미꽃잎',.675,.67,.28,.28]],
+    last:i => ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]],
+    result:['맑은 초록빛 찻물이 우러난다.','찻물이 장밋빛으로 물든다.'],
+  },
+  maple: {
+    how:'천에 찍을 잎을 고르세요', verb:'잎 고르기', fit:204,
+    targets:[['은행잎',.39,.71,.11],['단풍잎',.505,.71,.11],['참나무 잎',.618,.71,.11]],
+    last:i => ['pull','up','잎을 천 위로 올리세요','잎 찍기',[.39+.114*i,.7],[.5,.4]],
+    result:['노란 은행잎 무늬가 찍힌다.','붉은 단풍잎 무늬가 찍힌다.','주황빛 참나무 잎 무늬가 찍힌다.'],
+  },
+  buried: {
+    how:'모래 색을 고르세요', verb:'모래 고르기', fit:102,
+    targets:[['청록색 모래',.105,.69,.18,.21],['보라색 모래',.877,.68,.19,.22]],
+    last:i => ['pour','up','모래를 병 안에 부으세요','모래 붓기',[i ? .65:.35,.68],[.5,.23]],
+    result:['청록색 모래가 다른 빛깔과 층을 이룬다.','보라색 모래가 다른 빛깔과 층을 이룬다.'],
+  },
+  snow: {
+    how:'썰매가 갈 길을 고르세요', verb:'왼쪽 길 고르기', fit:145,
+    targets:[['왼쪽 길',.3,.59,.21,.22],['오른쪽 길',.7,.59,.21,.22]],
+    last:i => ['pull','up',i ? '오른쪽 길로 미세요' : '왼쪽 길로 미세요','썰매 타기',[i ? .63:.37,.8],[i ? .75:.25,.5]],
+    result:['왼쪽 길 끝에 얼어붙은 호수가 보인다.','오른쪽 길 끝에 호숫가 오두막이 보인다.'],
+  },
+  white: {
+    how:'연꽃을 고르세요', verb:'꽃 고르기', fit:118,
+    targets:[['왼쪽 연꽃',.23,.16,.15],['오른쪽 연꽃',.76,.79,.15]],
+    last:i => ['pull',i ? 'left':'right','연꽃을 가운데로 미세요','꽃 모으기',[i ? .71:.29,i ? .75:.23],[.5,.5]],
+    result:'연꽃과 꽃잎이 둥글게 모인다.',
+  },
+  coral: {
+    how:'뜰채 속 새우를 누르세요', verb:'새우 살피기', fit:165,
+    targets:[['줄무늬 새우',.5,.5,.26,.33]],
+    last:() => ['pour','right','뜰채를 오른쪽으로 미세요','새우 놓아주기',[.46,.66],[.65,.51]],
+    result:'줄무늬 새우가 산호 사이로 헤엄친다.',
+  },
+  ice: {
+    how:'얼음 위의 끌을 집으세요', verb:'끌 집기', fit:170,
+    targets:[['끌',.44,.27,.2,.15]],
+    last:() => ['pull','down','끌로 얼음을 깎아 내리세요','얼음 깎기',[.48,.29],[.53,.74]],
+    result:'얼음 돌고래를 통과한 빛이 무지개로 퍼진다.',
+  },
+  cliff: {
+    how:'매달린 바구니를 잡으세요', verb:'바구니 잡기',
+    targets:[['짐바구니',.5,.55,.27,.34]],
+    last:() => ['pull','right','짐을 오른쪽으로 미세요','짐 건네기',[.5,.54],[.68,.55]],
+    result:'짐이 건너편 발판에 무사히 닿는다.',
+  },
+  lake: {
+    how:'낚시찌를 잡으세요', verb:'찌 잡기', fit:175,
+    targets:[['낚시찌',.49,.47,.13]],
+    last:() => ['pull','up','줄을 왼쪽 위로 채세요','낚아채기',[.49,.47],[.36,.22]],
+    result:'금빛 비늘을 번뜩이며 물고기가 뛰어오른다.',
+  },
+  wreck: {
+    how:'물고기를 누르세요', verb:'바늘 내리기', fit:155,
+    targets:[['물고기',.48,.59,.49,.25]],
+    last:() => ['pull','up','바늘을 위로 당기세요','건져 올리기',[.51,.55],[.51,.22]],
+    result:'물고기가 줄에 매달려 물 위로 올라온다.',
+  },
+};
+
+function pick({ box, signal }: Play, photo: HTMLElement, choice: Pick, choose: (index: number) => void) {
   table(photo);
-  const buttons = ['찻잎','장미꽃잎'].map((label, i) => {
-    const button = element('play-dish', photo, 'button');
-    button.style.left = (i ? 67.5 : 32.7) + '%';
+  photo.style.setProperty('--fit',(choice.fit ?? 130)+'vw');
+  const buttons = choice.targets.map(([label,x,y,w,h],i) => {
+    const button = element('play-dish',photo,'button');
+    button.style.left = x*100+'%';
+    button.style.top = y*100+'%';
+    button.style.width = w*100+'%';
+    button.style.height = (h ?? w*1.6)*100+'%';
     button.setAttribute('aria-label',label);
     button.onclick = () => { sound.play('pickup'); choose(i); };
     return button;
   });
-  const { step } = guide(box, signal);
-  step('찻잎이나 꽃잎을 고르세요','찻잎 고르기',buttons[0]);
+  const { step } = guide(box,signal);
+  step(choice.how,choice.verb,buttons[0]);
 }
 
 const pigments = ['#ab3523','#ffb742','#ffe5b8','#784424','#73b6c8','#37232b'];
