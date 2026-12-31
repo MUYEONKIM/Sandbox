@@ -11,8 +11,8 @@ import { sound } from '../../sound/engine';
 import { anyModalOpen, Modal } from '../../ui/modal';
 import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
-import { ROOM_AT } from '../cityRooms';
-import { alphaMask } from '../alphaMask';
+import { ROOM_AT, roomProps } from '../cityRooms';
+import { alphaMask, opaqueAt } from '../alphaMask';
 import type { GuestRoom } from '../landmarkGuests/room';
 import { markPressed, type Press } from '../pressMarks';
 import { Spotlight } from '../spotlight';
@@ -28,7 +28,11 @@ export const onMap = (painting: Painting, button?: string) => [undefined, undefi
 export type Cues = Partial<Record<number,
   readonly [SpriteName, Movement, string?, Painting?] | ReturnType<typeof onMap>>>;
 /** wait: 아직 때가 아니라 살펴보기만 되는 자리의 귀띔 */
-type Action = Tile & { stand: Tile; event: number; verb: string; wait?: string };
+type Action = Tile & {
+  stand: Tile; event: number; verb: string; wait?: string;
+  footprint?: Tile & { w: number; d: number };
+  onMap?: boolean;
+};
 type Strip = Phaser.GameObjects.Image;
 interface Host {
   scene: Phaser.Scene;
@@ -57,7 +61,12 @@ interface Host {
   story(): boolean;
 }
 
-const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
+// 큰 물건은 느낌표를 단 칸 외에 나머지 칸과 그 옆에서도 쓸 수 있다.
+function covers(point: Tile, action: Action, pad = 0) {
+  const { x, y } = action.footprint ?? action;
+  const w = action.footprint?.w ?? 1, d = action.footprint?.d ?? 1;
+  return point.x >= x-pad && point.x < x+w+pad && point.y >= y-pad && point.y < y+d+pad;
+}
 const at = (a: Tile,b: Tile) => a.x === b.x && a.y === b.y;
 const LOOK = '살펴보기';
 /** 때를 기다리는 일의 귀띔. 뜻밖의 일(10, 14)에는 없다 */
@@ -66,6 +75,11 @@ const waiting = (event: number, visit: Visit) => event === 5 ? '새벽에 오면
   : event === 12 ? '누군가와 함께 오면 좋을지도..?'
   : event === 13 ? `${visit.events[13][0]}에 다시 오면 달라져 있을지도..?` : undefined;
 const KINDS = ['새벽','밤','입장','봄','여름','가을','겨울','둘이서','두 번째 사건'];
+function markAt(a: Action): Tile {
+  const p = a.footprint;
+  return p ? { x: p.x + (p.w-1)/2, y: p.y + (p.d-1)/2 } : { x: a.x, y: a.y };
+}
+
 const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
 
 export class EventRoom {
@@ -205,6 +219,7 @@ export class EventRoom {
     this.visitor = undefined;
     if (this.visit?.look?.text !== visit.look?.text) this.peeked = false;
     this.visit = visit;
+    const props = roomProps(map);
     for (const spot of spots) {
       const rule = script[map]?.[spot.id];
       if (!rule) continue;
@@ -214,8 +229,12 @@ export class EventRoom {
       // 때가 지나도 이미 본 그림은 다시 연다. 이때 서버의 오늘 몫은 건드리지 않는다.
       const replay = this.cues[event]?.[3] && visit.seen.includes(event);
       if (!wait && !replay && (!on || (event === 9 && this.host.mate() === visit.visitor))) continue;
-      this.actions.push({ x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, event, verb, wait,
-        stand: { x: spot.stand[0] + ROOM_AT, y: spot.stand[1] + ROOM_AT } });
+      // 손님이 쓰는 원래 자리와 물건은 그대로 두고 방의 사건만 따로 연결한다.
+      const anchor = spots.find(s => s.id === 'event-' + spot.id) ?? spot;
+      const x = anchor.x + ROOM_AT, y = anchor.y + ROOM_AT;
+      const footprint = props.find(p => x >= p.x && x < p.x+p.w && y >= p.y && y < p.y+p.d);
+      this.actions.push({ x, y, event, verb, wait, footprint, onMap: anchor !== spot,
+        stand: { x: anchor.stand[0] + ROOM_AT, y: anchor.stand[1] + ROOM_AT } });
     }
     // 나란한 두 자리에서는 지금 할 수 있는 일이 먼저다
     this.actions.sort((a,b) => Number(!!a.wait) - Number(!!b.wait));
@@ -408,7 +427,7 @@ export class EventRoom {
         }
         this.chest.setVisible(true).setPosition(pos.x,pos.y).setDepth(depthOf(a.x,a.y)+19);
       }
-      if (a.wait) continue;
+      if (a.wait || a.onMap) continue;
       if (a.event===this.lasting && this.glow) this.object(a,false);
       if (![5,6,10,13,14].includes(a.event)) continue;
       if (this.object(a,false)) continue;
@@ -767,7 +786,7 @@ export class EventRoom {
     this.waterStep?.(tile);
     if (!this.peeked) return;
     const a = this.actions.find(a => a.event === this.visit?.look?.at);
-    if (!a || !(near(tile,a) || at(a.stand,tile))) this.peeked = false;
+    if (!a || !(covers(tile,a,1) || at(a.stand,tile))) this.peeked = false;
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 지금 할 수 있는 일 모두 */
@@ -776,7 +795,9 @@ export class EventRoom {
     if (!seen) return [];
     this.visitor?.setVisible(!this.inStory);
     const guest = this.ready ? undefined : this.guests?.press();
-    return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
+    // 낮은 가로 화면에서는 아주 큰 소품의 표지만 화면 안으로 내린다.
+    const limit = Math.max(60, this.host.scene.cameras.main.worldView.height / 2 - 36);
+    return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), ...markAt(a), lift: Math.min(limit,this.topOf(a)),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
       seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
       ...(guest ? [{ ...guest, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : [])];
@@ -789,26 +810,47 @@ export class EventRoom {
   /** 칸 바닥에서 그 칸의 물건 그림 맨 위까지. 보기 방향마다 한 번 잰다 */
   private topOf(a: Action) {
     if (a.event === 9) return 42;
+    // 천문대의 별판은 일반 소품의 띠 대신 showOrrery에서 위에 회전 고리까지 그린다.
+    if (this.site === 'sky' && a.event === 4) return 76;
     const key = `${a.event}:${viewTurn()}`;
     let top = this.tops.get(key);
     if (top !== undefined) return top;
     // 빈 바닥이나 작은 그림(relayout의 표시) 위
-    top = [5,6,10,13,14].includes(a.event) ? 42 : 30;
+    top = a.onMap ? 8 : [5,6,10,13,14].includes(a.event) ? 42 : 30;
+    const foot = center(markAt(a)).y;
     for (const part of this.host.art(a)) {
       const mask = alphaMask(part.frame);
-      const row = mask ? Math.floor(Math.max(0,mask.alpha.indexOf(1)) / mask.width) : 0;
-      top = Math.max(top, center(a).y - (part.y - part.displayOriginY + row) + 2);
+      const first = mask?.alpha.indexOf(1) ?? 0;
+      if (first < 0) continue;
+      const row = mask ? Math.floor(first / mask.width) : 0;
+      top = Math.max(top, foot - (part.y - part.displayOriginY + row) + 2);
     }
-    // 키 큰 물건은 그림의 중간쯤: 곁에 서도 화면 밖으로 나가지 않는다
-    top = Math.min(top,84);
     this.tops.set(key,top);
     return top;
+  }
+
+  /** 그림 위쪽을 누르면 그 뒤의 바닥 칸보다 실제로 누른 소품이 먼저다. */
+  private hit(actions: Action[], x: number, y: number) {
+    if (!Number.isFinite(x)) return;
+    let hit: Action | undefined, depth = -Infinity;
+    for (const a of actions) for (const part of this.host.art(a)) {
+      if (!part.visible || part.depth <= depth) continue;
+      const px = Math.floor((x-part.x) / part.scaleX + part.displayOriginX);
+      const py = Math.floor((y-part.y) / part.scaleY + part.displayOriginY);
+      if (px < 0 || py < 0 || px >= part.width || py >= part.height) continue;
+      if (opaqueAt(part.frame, part.flipX ? part.width-1-px : px, py)) {
+        hit = a;
+        depth = part.depth;
+      }
+    }
+    return hit;
   }
 
   private beside() {
     if (this.host.lying()) return undefined;
     const me = this.host.here();
-    return this.live.find(a => at(a.stand,me)) ?? this.live.find(a => near(me,a));
+    const live = this.live;
+    return live.find(a => at(a.stand,me)) ?? live.find(a => covers(me,a,1));
   }
 
   closeView() {
@@ -863,13 +905,16 @@ export class EventRoom {
       this.host.walk(met);
       return true;
     }
-    const a = this.live.find(a => at(a,tile)) ?? this.live.find(a => {
-      const p = center(a);
-      const large = a.event === 0;
-      return Math.abs(x-p.x) < (large ? 28 : 12) && y > p.y-(large ? 78 : 37) && y < p.y+5;
+    const live = this.live;
+    const a = this.hit(live,x,y) ?? live.find(a => at(a,tile)) ?? live.find(a => covers(tile,a)) ?? live.find(a => {
+      const p = center(markAt(a));
+      const large = a.event === 0 || (this.site === 'sky' && a.event === 4);
+      // 작은 물건의 테도 누를 수 있게 하되, 그림보다 한참 위의 다른 물건까지 잡지 않는다.
+      const height = a.onMap ? Math.min(37,this.topOf(a)+5) : large ? 78 : 37;
+      return Math.abs(x-p.x) < (large ? 28 : 12) && y > p.y-height && y < p.y+5;
     });
     if (!a) return false;
-    if (near(this.host.here(),a) || at(this.host.here(),a.stand)) this.open(a);
+    if (covers(this.host.here(),a,1) || at(this.host.here(),a.stand)) this.open(a);
     else {
       this.goal = a;
       this.host.walk(a.stand);

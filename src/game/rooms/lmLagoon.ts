@@ -39,6 +39,11 @@ export const LAGOON_ROOMS = {
       ['city/pk-r-cooler', 17, 14, 1, 1], ['city/lm-bunk', 1, 10, 4, 1], ['land/k-seat', 0, 7, 2, 1],
       ['land/k-seat', 10, 1, 2, 1], ['city/pk-r-work-x', 1, 4, 1, 3],
       ['ruin/l-hibi', 0, 1, 1, 1], ['ruin/l-clam', 0, 2, 1, 1], ['kroom/barrel', 7, 0, 1, 1], ['kroom/barrel', 8, 0, 1, 1],
+      ['city/dr-glass', 13, 0, 2, 1],
+      ['land/dr-scale', 11, 9, 2, 2],
+      ['land/fm-laundry', 0, 11, 2, 1],
+      ['ruin/m-jar', 18, 14, 1, 1],
+      ['ruin/ct-laundry', 16, 10, 1, 1],
     ],
     furniture: [
       ['rd_stool_round', 10, 10], ['rd_stool_round', 14, 7],
@@ -59,6 +64,14 @@ export const LAGOON_ROOMS = {
       { id: 'find-1', x: 16, y: 6, stand: [16, 7], face: 'NE' },
       { id: 'find-2', x: 8, y: 12, stand: [9, 12], face: 'NW' },
       { id: 'find-3', x: 9, y: 3, stand: [10, 3], face: 'NW' },
+      { id: 'event-vests', x: 13, y: 0, stand: [12, 0], face: 'SE' }, // 창문
+      { id: 'event-boat', x: 12, y: 9, stand: [13, 9], face: 'NW' }, // 바닥창
+      { id: 'event-towel', x: 1, y: 11, stand: [2, 11], face: 'NW' }, // 빨랫줄
+      { id: 'event-cooler', x: 18, y: 14, stand: [18, 15], face: 'NE' }, // 병 속의 종이
+      { id: 'event-npc-2', x: 2, y: 3, stand: [2, 4], face: 'NE' }, // 옆걸음 손님
+      { id: 'event-hammock', x: 9, y: 1, stand: [9, 2], face: 'NE' }, // 물장구
+      { id: 'event-oars', x: 0, y: 2, stand: [1, 2], face: 'NW' }, // 분홍빛 알
+      { id: 'event-npc-3', x: 16, y: 10, stand: [16, 11], face: 'NE' }, // 날리는 편지
     ],
   },
   lm_coral: {
@@ -92,6 +105,10 @@ export const LAGOON_ROOMS = {
       ['ruin/shell-a', 9, 4, 1, 1], ['ruin/shell-a', 4, 6, 1, 1], ['ruin/shell-c', 10, 10, 1, 1],
       ['ruin/shell-c', 2, 8, 1, 1], ['ruin/shell-c', 13, 6, 1, 1], ['city/pk-r-buoys', 4, 3, 1, 1],
       ['city/pk-r-buoys', 12, 11, 1, 1],
+      ['land/k-net', 0, 5, 3, 1],
+      ['land/ab-conch', 4, 5, 2, 1],
+      ['ruin/ab-anemone', 8, 0, 1, 1],
+      ['ruin/ct-laundry', 3, 8, 1, 1],
     ],
     spots: [
       { id: 'coral', x: 8, y: 7, stand: [8, 8], face: 'NE' },
@@ -99,6 +116,10 @@ export const LAGOON_ROOMS = {
       { id: 'cloth', x: 3, y: 6, stand: [3, 7], face: 'NE' },
       { id: 'workbench', x: 1, y: 7, stand: [0, 7], face: 'SE' },
       { id: 'canoe', x: 8, y: 1, stand: [8, 2], face: 'NE' },
+      { id: 'event-workbench', x: 0, y: 5, stand: [0, 6], face: 'NE' }, // 산호 낚시
+      { id: 'event-shell', x: 5, y: 5, stand: [6, 5], face: 'NW' }, // 소라
+      { id: 'event-canoe', x: 8, y: 0, stand: [9, 0], face: 'NW' }, // 말미잘
+      { id: 'event-cloth', x: 3, y: 8, stand: [3, 9], face: 'NE' }, // 빨랫줄
     ],
   },
 } satisfies Record<string, RoomDef>;

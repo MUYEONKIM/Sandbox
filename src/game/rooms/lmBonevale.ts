@@ -40,6 +40,10 @@ export const BONEVALE_ROOMS = {
       ['ruin/bv-crate', 22, 16, 1, 1], ['ruin/bv-stack', 4, 12, 1, 1], ['ruin/bv-stack', 10, 18, 1, 1],
       ['ruin/bv-stack', 22, 14, 1, 1], ['ruin/bv-claw', 5, 16, 1, 1], ['ruin/bv-claw', 13, 13, 1, 1],
       ['ruin/bv-claw', 20, 5, 1, 1], ['kroom/table-c', 7, 15, 2, 2],
+      ['land/bv-skull', 13, 10, 3, 3],
+      ['land/tc-pit', 7, 19, 2, 2],
+      ['land/bn-flute', 3, 9, 1, 1],
+      ['ruin/bv-ribs', 4, 18, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 7, 14], ['rd_chair_wood_1', 8, 17],
@@ -60,6 +64,12 @@ export const BONEVALE_ROOMS = {
       { id: 'find-1', x: 20, y: 9, stand: [20, 10], face: 'NE' },
       { id: 'find-2', x: 10, y: 15, stand: [11, 15], face: 'NW' },
       { id: 'find-3', x: 10, y: 6, stand: [10, 5], face: 'SW' },
+      { id: 'event-fossil', x: 15, y: 12, stand: [15, 13], face: 'NE' }, // 눈구멍
+      { id: 'event-table', x: 8, y: 19, stand: [9, 19], face: 'NW' }, // 가려 준 모닥불
+      { id: 'event-tusk', x: 3, y: 9, stand: [4, 9], face: 'NW' }, // 피리
+      { id: 'event-claw', x: 4, y: 18, stand: [5, 18], face: 'NW' }, // 두 빛줄기
+      { id: 'event-frame', x: 4, y: 12, stand: [5, 12], face: 'NW' }, // 불 피운 자리의 돌
+      { id: 'event-tools', x: 6, y: 16, stand: [6, 17], face: 'NE' }, // 한 걸음 더
     ],
   },
   lm_jaw: {
@@ -94,12 +104,20 @@ export const BONEVALE_ROOMS = {
       ['ruin/bv-stack', 3, 5, 1, 1], ['ruin/bv-bone', 1, 8, 1, 1], ['ruin/bv-bone', 7, 3, 1, 1],
       ['ruin/bv-bone', 14, 4, 1, 1], ['ruin/bv-bone', 17, 9, 1, 1], ['ruin/bv-claw', 11, 6, 1, 1],
       ['ruin/bv-claw', 5, 9, 1, 1],
+      ['land/bn-skull', 12, 6, 2, 2],
+      ['land/tc-pit', 5, 5, 2, 2],
+      ['ruin/bv-ribs', 10, 4, 1, 1],
+      ['land/bn-flute', 10, 9, 1, 1],
     ],
     spots: [
       { id: 'spine', x: 9, y: 6, stand: [10, 6], face: 'NW' },
       { id: 'ivory', x: 6, y: 7, stand: [6, 8], face: 'NE' },
       { id: 'joint', x: 14, y: 6, stand: [14, 7], face: 'NE' },
       { id: 'talon', x: 11, y: 6, stand: [11, 7], face: 'NE' },
+      { id: 'event-joint', x: 13, y: 7, stand: [13, 8], face: 'NE' }, // 턱뼈
+      { id: 'event-ivory', x: 6, y: 6, stand: [7, 6], face: 'NW' }, // 모닥불 그림자
+      { id: 'event-spine', x: 10, y: 4, stand: [10, 5], face: 'NE' }, // 갈비뼈
+      { id: 'event-talon', x: 10, y: 9, stand: [11, 9], face: 'NW' }, // 바람 피리
     ],
   },
   lm_bone_camp: {
@@ -131,6 +149,8 @@ export const BONEVALE_ROOMS = {
       ['ruin/bv-bone', 2, 9, 1, 1], ['ruin/bv-bone', 13, 5, 1, 1], ['ruin/bv-bone', 11, 9, 1, 1],
       ['ruin/bv-vert', 11, 11, 1, 1], ['ruin/bv-vert', 4, 5, 1, 1], ['ruin/bv-claw', 5, 8, 1, 1],
       ['ruin/bv-claw', 13, 7, 1, 1], ['land/y-desk', 7, 10, 2, 1], ['ruin/y-books', 6, 10, 1, 1],
+      ['land/tc-pit', 7, 1, 2, 2],
+      ['ruin/bv-grass', 15, 9, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_3', 7, 11],
@@ -140,6 +160,8 @@ export const BONEVALE_ROOMS = {
       { id: 'display', x: 13, y: 9, stand: [13, 10], face: 'NE' },
       { id: 'brush', x: 9, y: 9, stand: [9, 10], face: 'NE' },
       { id: 'diary', x: 8, y: 10, stand: [8, 11], face: 'NE' },
+      { id: 'event-tent', x: 8, y: 2, stand: [8, 3], face: 'NE' }, // 불씨
+      { id: 'event-display', x: 15, y: 9, stand: [15, 10], face: 'NE' }, // 구르는 마른 풀
     ],
   },
 } satisfies Record<string, RoomDef>;

@@ -39,6 +39,7 @@ export const CRYSTAL_ROOMS = {
       ['ruin/cg-moss', 6, 9, 1, 1], ['ruin/cg-moss', 13, 13, 1, 1], ['ruin/cg-moss', 22, 15, 1, 1],
       ['land/cg-arch', 12, 0, 5, 2], ['ruin/bv-tools', 8, 17, 1, 1], ['ruin/bv-crate', 5, 17, 1, 1],
       ['ruin/bv-crate', 6, 17, 1, 1], ['ruin/bv-crate', 7, 19, 1, 1], ['ruin/bv-crate', 10, 3, 1, 1],
+      ['ruin/f-prism', 12, 9, 1, 1],
     ],
     spots: [
       { id: 'twin', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -56,6 +57,8 @@ export const CRYSTAL_ROOMS = {
       { id: 'find-1', x: 20, y: 8, stand: [20, 9], face: 'NE' },
       { id: 'find-2', x: 11, y: 16, stand: [11, 17], face: 'NE' },
       { id: 'find-3', x: 12, y: 7, stand: [13, 7], face: 'NW' },
+      { id: 'event-lamp', x: 12, y: 9, stand: [12, 10], face: 'NE' }, // 프리즘
+      { id: 'event-pick', x: 9, y: 16, stand: [10, 16], face: 'NW' }, // 깨진 결정
     ],
   },
   lm_mine: {
@@ -87,12 +90,14 @@ export const CRYSTAL_ROOMS = {
       ['ruin/bv-crate', 5, 2, 1, 1], ['ruin/bv-crate', 14, 11, 1, 1], ['ruin/bv-crate', 15, 11, 1, 1],
       ['ruin/bv-crate', 15, 10, 1, 1], ['ruin/bv-tools', 6, 3, 1, 1], ['ruin/bv-tools', 12, 9, 1, 1],
       ['ruin/cg-chime', 2, 6, 1, 1],
+      ['ruin/cg-chime', 6, 2, 1, 1],
     ],
     spots: [
       { id: 'wagon', x: 9, y: 6, stand: [10, 6], face: 'NW' },
       { id: 'lantern', x: 15, y: 5, stand: [15, 6], face: 'NE' },
       { id: 'hammer', x: 6, y: 3, stand: [7, 3], face: 'NW' },
       { id: 'tone', x: 2, y: 6, stand: [2, 7], face: 'NE' },
+      { id: 'event-hammer', x: 6, y: 2, stand: [7, 2], face: 'NW' }, // 돌아온 울림
     ],
   },
   lm_resonance: {
@@ -121,12 +126,15 @@ export const CRYSTAL_ROOMS = {
       ['ruin/cg-lamp', 4, 10, 1, 1], ['ruin/cg-lamp', 10, 3, 1, 1], ['ruin/cg-lamp', 12, 7, 1, 1],
       ['ruin/cg-rock', 3, 11, 1, 1], ['ruin/cg-rock', 9, 13, 1, 1], ['ruin/cg-rock', 14, 11, 1, 1],
       ['ruin/cg-moss', 7, 11, 1, 1], ['ruin/cg-moss', 11, 4, 1, 1], ['ruin/cg-moss', 6, 5, 1, 1],
+      ['land/cg-fang', 4, 0, 3, 3],
     ],
     spots: [
       { id: 'spire', x: 9, y: 9, stand: [9, 10], face: 'NE' },
       { id: 'low', x: 4, y: 7, stand: [4, 8], face: 'NE' },
       { id: 'high', x: 12, y: 10, stand: [12, 11], face: 'NE' },
       { id: 'lichen', x: 6, y: 5, stand: [6, 6], face: 'NE' },
+      { id: 'event-lichen', x: 6, y: 2, stand: [6, 3], face: 'NE' }, // 보랏빛 맥
+      { id: 'event-high', x: 14, y: 8, stand: [14, 9], face: 'NE' }, // 수정 눈꽃
     ],
   },
 } satisfies Record<string, RoomDef>;

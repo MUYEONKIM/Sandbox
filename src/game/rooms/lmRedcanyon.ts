@@ -40,6 +40,13 @@ export const REDCANYON_ROOMS = {
       ['land/c-glyph', 10, 1, 2, 1], ['land/c-seat', 3, 7, 2, 1], ['land/c-seat', 14, 13, 2, 1],
       ['land/c-seat', 10, 7, 2, 1], ['land/d-rug', 3, 5, 2, 2], ['land/d-rug', 14, 4, 2, 2],
       ['ruin/b-basket', 4, 9, 1, 1], ['ruin/b-basket', 12, 8, 1, 1], ['ruin/b-basket', 17, 10, 1, 1],
+      ['city/dr-glass', 0, 12, 2, 1],
+      ['land/c-pump', 11, 10, 2, 1],
+      ['land/rope', 0, 2, 2, 1],
+      ['city/ch-ladder', 6, 16, 1, 1],
+      ['ruin/c-lantern', 11, 0, 1, 1],
+      ['ruin/hl-scrolls', 13, 13, 1, 1],
+      ['ruin/ct-laundry', 20, 12, 1, 1],
     ],
     spots: [
       { id: 'loom', x: 14, y: 10, stand: [14, 11], face: 'NE' },
@@ -57,6 +64,14 @@ export const REDCANYON_ROOMS = {
       { id: 'find-1', x: 17, y: 7, stand: [17, 8], face: 'NE' },
       { id: 'find-2', x: 9, y: 13, stand: [9, 14], face: 'NE' },
       { id: 'find-3', x: 10, y: 4, stand: [10, 5], face: 'NE' },
+      { id: 'event-glaze', x: 1, y: 12, stand: [1, 13], face: 'NE' }, // 덧문
+      { id: 'event-loom', x: 12, y: 10, stand: [12, 11], face: 'NE' }, // 도르래
+      { id: 'event-weft', x: 1, y: 2, stand: [1, 3], face: 'NE' }, // 밧줄
+      { id: 'event-wheel', x: 6, y: 16, stand: [7, 16], face: 'NW' }, // 줄사다리
+      { id: 'event-glyph', x: 11, y: 0, stand: [12, 0], face: 'NW' }, // 창가의 등
+      { id: 'event-npc-2', x: 17, y: 10, stand: [17, 11], face: 'NE' }, // 바구니 속 꽃
+      { id: 'event-rest', x: 13, y: 13, stand: [13, 14], face: 'NE' }, // 건너온 편지
+      { id: 'event-npc-3', x: 20, y: 12, stand: [20, 13], face: 'NE' }, // 걸린 빨래
     ],
   },
   lm_pottery: {
@@ -91,6 +106,11 @@ export const REDCANYON_ROOMS = {
       ['ruin/c-crate', 14, 10, 1, 1], ['ruin/c-crate', 15, 10, 1, 1], ['ruin/c-crate', 15, 11, 1, 1],
       ['ruin/c-barrel', 1, 8, 1, 1], ['ruin/c-barrel', 1, 9, 1, 1], ['land/c-seat', 12, 9, 2, 1],
       ['ruin/c-chili', 6, 1, 1, 1], ['ruin/c-chili', 3, 11, 1, 1],
+      ['city/dr-glass', 11, 0, 2, 1],
+      ['land/c-glyph', 5, 4, 2, 1],
+      ['land/c-glyph', 2, 7, 2, 1],
+      ['ruin/c-lantern', 11, 13, 1, 1],
+      ['ruin/b-basket', 6, 7, 1, 1],
     ],
     spots: [
       { id: 'kiln', x: 7, y: 4, stand: [7, 5], face: 'NE' },
@@ -98,6 +118,11 @@ export const REDCANYON_ROOMS = {
       { id: 'dye', x: 3, y: 6, stand: [4, 6], face: 'NW' },
       { id: 'pottery', x: 11, y: 11, stand: [11, 12], face: 'NE' },
       { id: 'stool', x: 12, y: 9, stand: [11, 9], face: 'SE' },
+      { id: 'event-stool', x: 12, y: 0, stand: [13, 0], face: 'NW' }, // 협곡의 매
+      { id: 'event-kiln', x: 6, y: 4, stand: [6, 5], face: 'NE' }, // 붉어진 절벽
+      { id: 'event-dye', x: 3, y: 7, stand: [4, 7], face: 'NW' }, // 벽의 키 눈금
+      { id: 'event-pottery', x: 11, y: 13, stand: [12, 13], face: 'NW' }, // 이웃집 신호
+      { id: 'event-turntable', x: 6, y: 7, stand: [7, 7], face: 'NW' }, // 공중 배달
     ],
   },
 } satisfies Record<string, RoomDef>;
