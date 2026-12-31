@@ -585,7 +585,9 @@ export function mechanism(site: string, b: Board, view: HTMLElement): Device {
       if (balance===0 && step===2 && t-last>.35) advance();
     };
   } else if (['hill','coral','mush'].includes(site)) {
-    const pos = (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
+    const pos = site==='hill'
+      ? (i:number):XY=>[slots[i]+3*Math.sin(i*4.1+t),i===1?-42:44]
+      : (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
     tap((x,y)=>{
       const [u,v]=pos(step);
       if(Math.hypot(x-u,y-v)<44)advance();
