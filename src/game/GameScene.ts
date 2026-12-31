@@ -3588,6 +3588,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.groundUi.slipped(pointer.x, pointer.y)) return;
       // 맵을 옮기거나 화면이 도는 동안 댄 손가락도 끝난 뒤에 당길 수 있게 맡아 둔다.
       if (this.pulling && pointer.wasTouch && (this.traveling || this.turnMotion.busy)) this.stick?.arm(pointer);
       if (!this.canAct && !this.chat.isOpen) return;
