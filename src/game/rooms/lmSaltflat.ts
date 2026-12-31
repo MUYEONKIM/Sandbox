@@ -38,7 +38,7 @@ export const SALTFLAT_ROOMS = {
       ['land/u-seat', 3, 7, 2, 1],
       ['city/dr-glass', 14, 0, 2, 1],
       ['ruin/hl-scrolls', 8, 8, 1, 1],
-      ['city/ar-r-ticket', 0, 4, 2, 2],
+      ['city/ar-r-ticket', 2, 4, 2, 2],
       ['city/dr-glass', 17, 0, 2, 1],
       ['ruin/u-wheel', 27, 0, 1, 1],
     ],
@@ -63,7 +63,7 @@ export const SALTFLAT_ROOMS = {
       { id: 'find-3', x: 12, y: 3, stand: [13, 3], face: 'NW' },
       { id: 'event-model', x: 15, y: 0, stand: [15, 1], face: 'NE' }, // 차창
       { id: 'event-wheel', x: 27, y: 0, stand: [27, 1], face: 'NE' }, // 기적
-      { id: 'event-board', x: 1, y: 4, stand: [2, 4], face: 'NW' }, // 검표기
+      { id: 'event-board', x: 3, y: 5, stand: [3, 6], face: 'NE' }, // 검표기
       { id: 'event-timetable', x: 11, y: 0, stand: [11, 1], face: 'NE' }, // 신호기
       { id: 'event-lantern', x: 18, y: 0, stand: [19, 0], face: 'NW' }, // 빛나는 레일
       { id: 'event-seat', x: 8, y: 8, stand: [8, 7], face: 'SW' }, // 차표
