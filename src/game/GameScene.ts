@@ -3616,8 +3616,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           if (this.eventRoom.tap({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y)) return;
         }
         if (this.clickPet() || this.clickFriend()) return;
-        // 명소의 방은 놓을 것이 없으니 바닥을 누르면 그리로 걷는다. 막힌 칸이면 가장 가까운 칸까지
-        if ((this.eventRoom || isLandmarkRoom(this.mapId)) && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
+        // 명소와 원정의 방은 놓을 것이 없으니 바닥을 누르면 그리로 걷는다. 막힌 칸이면 가장 가까운 칸까지
+        if ((this.eventRoom || isLandmarkRoom(this.mapId) || isRunMap(this.mapId)) && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.seated) this.standUp();
           this.walkFloor({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y);

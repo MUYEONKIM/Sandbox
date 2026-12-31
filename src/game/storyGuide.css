@@ -70,6 +70,11 @@
   }
 }
 
+/* 원정의 방에서는 [귀환하기]와 [지도]의 오른쪽까지만 */
+#hud:not(.phone-menu):has(> .hill-return:not([hidden]) .adv-hud-button:nth-child(2):not([hidden])) .story-line {
+  max-width: min(560px, max(260px, calc(100vw - 600px)));
+}
+
 /* 입장 알림과 연결 알림은 그 아래로 */
 #hud:has(> .story-line:not([hidden])) > .notices {
   top: 122px;
