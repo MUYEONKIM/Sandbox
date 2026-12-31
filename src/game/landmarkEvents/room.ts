@@ -112,10 +112,15 @@ export class EventRoom {
   /** 이야기가 넘어가는 중이다: 다음 자리는 다 넘어간 뒤에 보인다 */
   get turning() { return this.busy; }
 
+  /** 이 방에 하던 이야기의 다음 자리가 있다. 그동안 낮에 들른 사람은 보이지 않는다 */
+  private get inStory() {
+    const guest = this.visit?.guest;
+    return guest?.state === 'act' && (this.ready || guest.seq > 1 || this.host.story());
+  }
+
   /** 하던 이야기의 다음 자리. 먼저 그 사람의 말을 듣고(talk), 그다음 물건을 만진다 */
   next(): { talk: boolean; verb: string; press: Press } | undefined {
-    const guest = this.visit?.guest;
-    if (guest?.state !== 'act' || !(this.ready || guest.seq > 1 || this.host.story())) return undefined;
+    if (!this.inStory) return undefined;
     const { prop } = this;
     if (this.ready && prop) return { talk: false, verb: prop.verb, press: { id: this.pressId(prop), x: prop.x, y: prop.y, lift: this.topOf(prop),
       foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
@@ -222,7 +227,7 @@ export class EventRoom {
       const scene = this.host.scene;
       // 같은 주민이 밖에서 움직일 때도 이 텍스처의 프레임을 쓴다.
       if (!scene.textures.exists(name)) scene.textures.addSpriteSheet(name, sprite(name), { frameWidth: 22, frameHeight: 40 });
-      this.visitor = scene.add.image(0,0,name,0).setOrigin(.5,.93);
+      this.visitor = scene.add.image(0,0,name,0).setOrigin(.5,.93).setVisible(!this.inStory);
       this.relayout();
     }
   }
@@ -734,7 +739,8 @@ export class EventRoom {
 
   /** 지금 할 수 있는 일과 살펴볼 자리. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
   private get live() {
-    const list = this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
+    const { inStory } = this;
+    const list = this.actions.filter(a => a.event === 9 ? !inStory : a.wait || a.event !== 12 || !!this.host.mate());
     if (!this.prop) return list;
     const prop = this.prop;
     return [prop, ...list.filter(a => !at(a, prop))];
@@ -759,6 +765,7 @@ export class EventRoom {
   presses(): Press[] {
     const seen = this.visit?.seen;
     if (!seen) return [];
+    this.visitor?.setVisible(!this.inStory);
     const guest = this.ready ? undefined : this.guests?.press();
     return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다

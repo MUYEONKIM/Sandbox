@@ -95,7 +95,7 @@ export async function landmarkSigns(): Promise<Signs | null> {
   return error ? null : data;
 }
 
-/** 하던 이야기의 줄. 퀘스트 목록에서 누르면 'aim'(detail은 그 줄)을 알리고 GameScene이 자리를 비춘다 */
+/** 하던 이야기의 줄. 퀘스트 목록에서 누르면 'aim'(detail은 그 줄)을 알리고 GameScene이 그 자리로 걸어간다 */
 export const guestTasks = Object.assign(new EventTarget(), {
   lines: [] as string[],
   /** 그 랜드마크 안에 있는 동안: 위쪽 한 줄과 같은 말로 보일 이야기 줄 */

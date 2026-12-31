@@ -91,7 +91,8 @@ export class GuestRoom {
       this.outline = scene.add.image(0, 0, name, 0).setOrigin(.5,.93).setScale(1.1,1.06).setTint(0xffefaa).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
       scene.tweens.add({ targets: this.outline, alpha: (1 - guest.clear/100) * .42, duration: 550 });
       this.body.setVisible(true).setAlpha(0);
-      scene.tweens.add({ targets: this.body, alpha: guest.clear / 100, duration: 550 });
+      // 막마다 또렷해지지만, 가장 옅을 때도 어디 있는지는 보인다
+      scene.tweens.add({ targets: this.body, alpha: 0.45 + (guest.clear / 100) * 0.55, duration: 550 });
     } else if (guest.state === 'home' || !this.look) {
       this.shown = true;
       this.dress(0);

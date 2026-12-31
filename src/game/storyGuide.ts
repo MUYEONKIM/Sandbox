@@ -14,7 +14,7 @@ export class StoryGuide {
   private known = '';
   private spot = '';
 
-  constructor(root: HTMLElement, look: () => void) {
+  constructor(root: HTMLElement, go: () => void) {
     const make = (cls: string) => {
       const button = element(cls, root, 'button') as HTMLButtonElement;
       button.type = 'button';
@@ -22,7 +22,7 @@ export class StoryGuide {
       button.hidden = true;
       button.addEventListener('click', (e) => {
         e.stopPropagation();
-        look();
+        go();
       });
       return button;
     };

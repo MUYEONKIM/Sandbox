@@ -29,7 +29,7 @@ export class CoverFader {
   private covers: Cover[] = [];
   private readonly faded = new Set<Cover>();
   /** 포탈·문·NPC를 덮어 늘 반투명하게 둔 그림(돌린 화면의 맵 소품, keep). 흐리기·밝히기 애니메이션에서 뺀다. */
-  private readonly kept = new Set<Phaser.GameObjects.Image>();
+  private readonly kept = new Map<Phaser.GameObjects.Image, number>();
   private nextCheckAt = 0;
   /** 소품이 아주 많은 맵(WIDE_MAPS): 알파를 들어온 뒤 프레임마다 조금씩 읽는다. 그 전에 가리면 그때 읽는다. */
   spread = false;
@@ -47,12 +47,12 @@ export class CoverFader {
    * 그림 하나를 늘 반투명하게 둘지(on) 되돌릴지(2026-12-06 Q/E 1.5단계, 돌린 화면에서 포탈·문·NPC 머리를 덮는 소품 띠).
    * 같은 덮개의 다른 그림은 그대로 흐려지고 밝아진다. 되돌리면 그 덮개의 지금 상태 투명도로 돌아간다.
    */
-  keep(image: Phaser.GameObjects.Image, on: boolean) {
-    if (on === this.kept.has(image)) return;
+  keep(image: Phaser.GameObjects.Image, on: boolean, alpha = KEEP_CLEAR_ALPHA) {
+    if (on ? this.kept.get(image) === alpha : !this.kept.has(image)) return;
     this.scene.tweens.killTweensOf(image);
     if (on) {
-      this.kept.add(image);
-      image.setAlpha(KEEP_CLEAR_ALPHA);
+      this.kept.set(image, alpha);
+      image.setAlpha(alpha);
       return;
     }
     this.kept.delete(image);
