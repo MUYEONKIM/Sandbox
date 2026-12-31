@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'lie', 'doze', 'stand', 'lamb', 'oak', 'gate', 'flower'].map(n => 'hill-' + n), 'grass', 'mist-rock']);
@@ -74,7 +75,9 @@ export function build(kit: Kit) {
   const fluff = place.motes(70, new V(12, 4.5, 11), { at: new V(0, 1.7, -4.5), color: dark ? 0xffe39a : 0xffffff, alpha: .8, size: dark ? .035 : .045, sway: .6, speed: new V(.32, .08, .05), add: !!dark });
 
   let joy = 0, rub = 0, doze = 0, held = false, hop = -1, hopping = 0, bleat = 6, tinkle = 0, rest = 0, last = 0;
-  const local = new V(), nap = new Vector2();
+  const local = new V(), nap = new Vector2(), fleece = home.clone().add(new V(0, .56, .2));
+  // 조금 쓰다듬으면 다른 양들도 마저 모여든다
+  let pet = 0, self = -1;
   const baa = (f: number, gain = .02) => { for (let i = 0; i < 5; i++) place.note(f * (1 - i * .025), { long: .13, gain, wave: 'sawtooth', delay: i * .085, rise: .02 }); };
   const jingle = (gain = .03) => { place.bell(2100, gain); place.bell(2520, gain * .6, .07); };
   const stroke = (at: Vector2) => {
@@ -89,6 +92,7 @@ export function build(kit: Kit) {
       const d = Math.hypot(dx, dy);
       nap.set(clamp(dx * 40, -1, 1), clamp(-dy * 40, -1, 1));
       rub = Math.min(1, rub + d * 6);
+      pet += d;
       joy = Math.min(1, joy + d * .16);
     },
     up() { held = false; },
@@ -101,6 +105,15 @@ export function build(kit: Kit) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
+      if (self >= 0) {
+        self += dt;
+        pet += dt * .5;
+        rub = .8;
+        fur.hand.value.set(Math.sin(self * 6) * .4, .55, 0);
+        nap.set(Math.sign(Math.cos(self * 6)), .2);
+        if (self > 2.4) { self = -1; held = false; }
+      }
+      if (pet > 1) joy = Math.min(1, joy + dt * .5);
       rub = Math.max(0, rub - dt * 2.2);
       fur.press.value = ease(fur.press.value, held ? 1 : 0, held ? 10 : 4, dt);
       fur.nap.value.lerp(nap, 1 - Math.exp(-10 * dt));
@@ -127,7 +140,7 @@ export function build(kit: Kit) {
       if (hop >= 0) {
         // 새끼 양은 앞뒤 풀밭을 뛰어 돈다
         hop += dt * .075;
-        const a = hop * Math.PI * 2, x = Math.sin(a) * 3.5, z = -4.4 - Math.cos(a * 1) * 1.5, beat = hop * 34, jump = Math.abs(Math.sin(beat));
+        const a = hop * Math.PI * 2, x = Math.sin(a) * 3.5 * clamp(camera.aspect * .62, .5, 1), z = -4.4 - Math.cos(a * 1) * 1.5, beat = hop * 34, jump = Math.abs(Math.sin(beat));
         const come = smooth(0, .12, hop);
         lamb.position.set(x - (1 - come) * 10, rise(x, z) + jump * .42 - .04, z);
         lamb.rotation.z = Math.cos(beat) * Math.sign(Math.sin(beat)) * .22;
@@ -148,6 +161,12 @@ export function build(kit: Kit) {
       breeze(.028 + .016 * Math.sin(t * .45), 420 + 160 * Math.sin(t * .27));
       brush(held ? clamp(rub * .03, 0, .03) : 0, 1900 + rub * 700);
     },
+    task: {
+      how: '양을 쓰다듬으세요', verb: '쓰다듬기', kind: 'rub', r: .08,
+      spot: () => pet > 1 || self >= 0 ? null : fleece,
+      act() { place.touch(); place.face(); held = true; self = 0; jingle(.018); },
+      far: () => hop > .08 ? 1 : pet > 1 ? .7 + joy * .25 : pet * .7,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'bark', 'branch', 'lamp', 'swing', 'leaf', 'nest'].map(n => 'tree-' + n), 'cliff-rope', 'wind-beam', 'wind-loft', 'grass']);
@@ -75,18 +76,25 @@ export function build(kit: Kit) {
   rail.position.set(0, -.16, -1.24);
   const deck = new Solid();
   for (let i = 0; i < 6; i++) deck.box('wind-loft', 0, -.05, -1.05 + i * .4, 1.9, .09, .38, { scale: .8, turn: true, tint: 1.1, bevel: .02 });
-  for (const s of [-1, 1]) deck.tube('cliff-rope', [new V(s * .805, 2.5, -1.24), new V(s * .805, 20, -1.24)], .052, { sides: 6, scale: 1.4 });
+  // 그림 속의 굵은 줄과 같은 굵기로 잇고, 이은 자리는 감아 묶는다
+  for (const s of [-1, 1]) {
+    deck.tube('cliff-rope', [new V(s * .805, 2.36, -1.24), new V(s * .805, 20, -1.24)], .076, { sides: 8, scale: 1.4 });
+    for (let i = 0; i < 5; i++) deck.tube('cliff-rope', Array.from({ length: 12 }, (_, k) => { const a = k / 12 * Math.PI * 2; return new V(s * .805 + Math.cos(a) * .086, 2.34 + i * .05 + Math.sin(a) * .012, -1.24 + Math.sin(a) * .086); }), .027, { sides: 6, closed: true, scale: 3, tint: .95 });
+  }
   seat.add(rail, deck.group(place));
   scene.add(seat);
   const line = new Solid();
   line.tube('cliff-rope', Array.from({ length: 24 }, (_, i) => new V(0, i * knot * 2 - 6, 0)), .042, { sides: 7, scale: 2, tint: 1.25 });
   for (let i = 0; i < 46; i++) line.lathe('cliff-rope', [[.001, i * knot - 6.05], [.07, i * knot - 6.02], [.078, i * knot - 5.98], [.001, i * knot - 5.94]], { seg: 8, around: 1, tint: 1.35 });
   // 그림 속의 줄과 빛깔을 맞춘다
-  seat.traverse(o => { if (o instanceof Mesh && o.material.uniforms.map.value === place.texture('cliff-rope')) o.material.uniforms.tint.value.set(1, 1.22, 1.3); });
+  seat.traverse(o => { if (o instanceof Mesh && o.material.uniforms.map.value === place.texture('cliff-rope')) o.material.uniforms.tint.value.set(.62, .74, .74); });
   const pull = line.group(place), strands = (pull.children as Mesh<PlaneGeometry, ShaderMaterial>[]).map(m => m.material.uniforms);
   scene.add(pull);
   const grip = place.handle(.75, 5, .6);
   scene.add(grip);
+  // 한 번 제대로 당기면 꼭대기까지 올라간다
+  const palm = new V();
+  let haul = false, topped = false, self = -1;
   const flies = place.motes(90, new V(4, 6, 4), { at: new V(), color: 0xffd766, alpha: .8, size: .03, sway: .5, speed: new V(0, .12, 0), add: true, follow: true });
   const drift = place.motes(40, new V(12, 6, 12), { at: new V(), color: 0xd8e88a, alpha: 0, size: .08, sway: .8, speed: new V(.6, -.25, .1), follow: true });
 
@@ -105,7 +113,15 @@ export function build(kit: Kit) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
+      if (self >= 0) {
+        self += dt;
+        slip -= dt * .5; vy = Math.min(3.2, vy + dt * 5); tug = 1;
+        if (self > .8) { self = -1; held = false; }
+      }
+      if (!kit.acted && y > .8) haul = true;
+      if (y >= summit - .1) topped = true;
       vy *= Math.exp(-(held ? 1.5 : 1.05) * dt);
+      if (haul && !topped) vy = Math.max(vy, 2.3);
       y = clamp(y + vy * dt, 0, summit);
       if (y === 0 || y === summit) vy = 0;
       if (!held) slip = slip * Math.exp(-1 * dt) - vy * dt * .5;
@@ -148,6 +164,12 @@ export function build(kit: Kit) {
       wind(open * (.05 + .02 * Math.sin(t * .5)), 430 + 130 * Math.sin(t * .31));
       hush(.03 * (1 - open));
     },
+    task: {
+      how: '밧줄을 아래로 당겨 올라가세요', verb: '올라가기', kind: 'drag', to: [0, .26],
+      spot: () => haul || self >= 0 ? null : palm.set(rope, y + 1.75, ropeZ),
+      act() { place.touch(); place.face(); held = true; self = 0; place.note(190, { to: 150, long: .09, gain: .04, wave: 'triangle' }); },
+      far: () => topped ? 1 : .95 * y / summit,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

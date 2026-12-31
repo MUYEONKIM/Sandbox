@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { Modal } from '../ui/modal';
 import type { scenes, World } from './scenes';
+import { showTask } from './task';
 
 /** 뒷산의 전경을 3D로 본다. 창 하나로 세어 Esc와 맵 이동이 다른 창과 같게 닫고, 휴대폰의 뒤로 가기도 닫는다. three는 여기서 처음 받는다 */
 
@@ -43,14 +44,14 @@ export function closeOnBack(close: () => void) {
   };
 }
 
-/** 사건으로 연 장면에서 결과 글이 보일 때까지(ms) */
+/** 손으로 할 일이 없는 장면에서 결과 글이 보일 때까지(ms) */
 const TALE_MS = 12000;
 
-/** seen은 첫 장이 그려졌을 때, tale은 다 볼 만큼 지났을 때(그 장면 위에 글을 편다), closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
+/** seen은 첫 장이 그려졌을 때, tale은 할 일(world.task)을 하고 볼 틈이 지났을 때(그 장면 위에 글을 편다), closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
 export function lookAround(id: Place, { cover, seen, tale, closed, flat, acted }: { acted?(): void; tale?(layer: HTMLElement): void; cover(on: boolean): void; seen(world: World, camera: PerspectiveCamera): void; closed(): void; flat(): void }) {
   const root = document.getElementById('hud')!, modal = new Modal(root, 'lm-telescope', '', 'paper');
   modal.box.parentElement!.hidden = true;
-  let shown = false, timer = 0, view: { close(): void } | undefined;
+  let shown = false, timer = 0, untask: (() => void) | undefined, view: { close(): void } | undefined;
   const fail = () => {
     if (!modal.isOpen) return;
     modal.close();
@@ -58,6 +59,7 @@ export function lookAround(id: Place, { cover, seen, tale, closed, flat, acted }
   };
   modal.whenClosed(() => {
     clearTimeout(timer);
+    untask?.();
     view?.close();
     unhook();
     closed();
@@ -71,11 +73,14 @@ export function lookAround(id: Place, { cover, seen, tale, closed, flat, acted }
         shown = true;
         seen(world, camera);
         const layer = root.querySelector<HTMLElement>('.view3d');
-        if (tale && layer) timer = window.setTimeout(() => {
+        if (!tale || !layer) return;
+        const tell = () => {
           const leave = layer.querySelector('button');
           if (leave) leave.textContent = '돌아가기';
           tale(layer);
-        }, TALE_MS);
+        };
+        if (world.task) untask = showTask(layer, world.task, camera, tell);
+        else timer = window.setTimeout(tell, TALE_MS);
       }, onLeave: () => modal.close(), failed: fail,
     });
   }).catch(fail);

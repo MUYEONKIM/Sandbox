@@ -5,6 +5,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'ring', 'turtle', 'swim0', 'swim1', 'red', 'fan', 'arch', 'gate', 'fish', 'dial', 'face', 'plate', 'lever',
@@ -171,6 +172,11 @@ export function build(kit: Kit) {
   const plankton = place.motes(150, new V(12, 9, 10), { color: place.night ? 0x8affea : 0xd9fff2, alpha: place.night ? .9 : .45, size: .035, sway: .6, speed: new V(.12, -.05, 0), add: place.night === 1 });
 
   let level = 0, depth = 0, pressed = 0, finger: Vector2 | undefined, calm = 0, visit = .001, first = true, gaze = 0, leaving = 0, whirl = 0, stroke = 0, tick = 0, sink = 0, blip = 1, met = false;
+  // 거북은 내려가기 시작하면 따라온다
+  let dived = !!kit.acted;
+  if (!dived) visit = 0;
+  let shown = false;
+  const palm = new V();
   const goal = new V(1, 0, -7), at = new V(1, 0, -7), dir = new V(), pos = new V();
   place.grab(knob, {
     down() {
@@ -215,8 +221,8 @@ export function build(kit: Kit) {
       (plankton.uniforms.at.value as V).set(0, y, -5.5);
 
       const tall = camera.aspect < 1.25;
-      box.position.set(tall ? .36 : 1.13, tall ? -1.3 : -.5, tall ? -1.02 : -.92);
-      gauge.position.set(tall ? -.36 : 1.13, tall ? -1.3 : .52, tall ? -1.02 : -.92);
+      box.position.set(tall ? .36 : 1.13, tall ? -1.2 : -.5, tall ? -1.02 : -.92);
+      gauge.position.set(tall ? -.36 : 1.13, tall ? -1.2 : .52, tall ? -1.02 : -.92);
       box.rotation.y = gauge.rotation.y = tall ? 0 : -.3;
       box.rotation.x = gauge.rotation.x = tall ? -.35 : 0;
       pressed = Math.max(0, pressed - dt * .85);
@@ -246,7 +252,8 @@ export function build(kit: Kit) {
 
       // 가만히 있으면 거북이 다가와 들여다본다
       calm += finger ? 0 : dt;
-      if (calm > 4.5 && ready && !visit) { visit = .001; leaving = 0; met = false; }
+      if (!dived && level) { dived = true; visit = .001; }
+      if (dived && calm > 4.5 && ready && !visit) { visit = .001; leaving = 0; met = false; }
       if (visit) {
         // 첫 방문에는 잠수종을 따라와 결과 글이 뜰 때까지 창 앞에 머문다.
         visit = Math.min(1, visit + dt / (first ? 4 : 7));
@@ -266,6 +273,7 @@ export function build(kit: Kit) {
         poses[2].visible = !front && !poses[1].visible;
         turtle.rotation.z = front ? Math.sin(t * .8) * .1 : .1 - .16 * come + Math.sin(stroke * 3.1) * .04;
         turtle.scale.setScalar(front ? 1 + .12 * smooth(.8, 1, visit) : 1);
+        if (front && ready) shown = true;
         if (front && !met) { met = true; place.note(260, { to: 330, long: .5, gain: .06, rise: .1 }); place.note(330, { to: 300, long: .6, gain: .05, delay: .45, rise: .1 }); }
         if (leaving >= 1) { first = false; visit = leaving = gaze = 0; calm = 0; turtle.visible = false; }
       }
@@ -276,6 +284,12 @@ export function build(kit: Kit) {
       sea(.085, 190 - low * 70 + 30 * Math.sin(t * .4));
       gush(clamp(Math.abs(depth - before) / Math.max(dt, .001) * .014, 0, .05));
     },
+    task: {
+      how: '손잡이를 눌러 더 깊이 내려가세요', verb: '내려가기', kind: 'tap',
+      spot: () => level ? null : box.localToWorld(palm.set(0, .22, 0)),
+      act() { place.touch(); level = 1; pressed = 1; calm = 0; place.note(190, { to: 90, long: .22, gain: .14, wave: 'square' }); },
+      far: () => shown ? 1 : level ? Math.min(.95, .1 + .4 * visit + .4 * clamp(depth / levels[1])) : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, ease, glsl, hill, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'cluster', 'pillar', 'small', 'drop', 'rock', 'stone'].map(n => 'geode-' + n));
@@ -99,6 +100,7 @@ export function build(kit: Kit) {
   let slot = 0, quiet = 0, joy = 0, rest = 0, last = -1;
   const song: { i: number; t: number }[] = [], reply: { i: number; wait: number }[] = [];
   const ripple = (i: number, power: number) => { const o = crystals[i]; rings[slot].set(o.at.x, o.at.z, 0, power); hues[slot].copy(o.color); slot = (slot + 1) % rings.length; };
+  let struck = 0;
   const play = (i: number) => {
     const o = crystals[i];
     o.lit = 1; o.sing = 1; last = i; joy = Math.min(1, joy + .16);
@@ -106,6 +108,7 @@ export function build(kit: Kit) {
     place.bell(o.freq, .075);
     place.note(o.freq, { long: 2.8, gain: .06, rise: .012 });
     song.push({ i, t: u.time.value });
+    struck++;
     if (song.length > 8) song.shift();
     quiet = 0;
     reply.length = 0;
@@ -159,7 +162,8 @@ export function build(kit: Kit) {
         r.wait -= dt;
         if (r.wait < 0) { reply.splice(k, 1); drops[r.i].lit = 1; ripple(r.i, .4); place.bell(crystals[r.i].freq * 2, .028); }
       }
-      joy = Math.max(0, joy - dt * .07);
+      // 셋을 울리면 동굴이 밝은 채로 남는다
+      joy = !kit.acted && struck > 2 ? ease(joy, 1, 1.2, dt) : Math.max(0, joy - dt * .07);
       const hint = rest > 1 ? Math.floor(t * 1.4) % 14 : -1;
       const beam = new V();
       crystals.forEach((o, i) => {
@@ -182,6 +186,16 @@ export function build(kit: Kit) {
       air(.04, 230 + 40 * Math.sin(t * .3));
       water(.008 + .004 * Math.sin(t * .8), 1200);
     },
+    task: {
+      how: '수정 세 개를 두드리세요', verb: '수정 두드리기', kind: 'tap', steps: 3,
+      spot: () => {
+        if (struck > 2 || self >= 0) return null;
+        const o = crystals[[2, 4, 3][struck]];
+        return mark.copy(o.at).setY(surface + o.h * .65);
+      },
+      act() { place.touch(); place.face(); self = 0; },
+      far: () => Math.min(1, struck / 3),
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

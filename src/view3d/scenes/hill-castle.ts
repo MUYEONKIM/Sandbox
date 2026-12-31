@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'window', 'frost', 'candles', 'lantern', 'pine', 'house', 'stone'].map(n => 'castle-' + n), 'train-velvet', 'train-damask', 'snow-clean', 'wind-beam']);
@@ -147,7 +148,7 @@ export function build(kit: Kit) {
   const dust = place.motes(46, new V(3.4, 2.6, 1.6), { at: new V(0, 2, -.6), color: 0xffd9a0, alpha: .5, size: .014, sway: .3, speed: new V(0, .04, 0), add: true });
 
   const hit = new V();
-  let last: { x: number; y: number } | undefined, rub = 0, chill = 0, done = 0, still = 0;
+  let last: { x: number; y: number } | undefined, rub = 0, chill = 0, done = 0, still = 0, rubbed = 0;
   const toMask = (p: Vector2) => {
     place.reachTo(p, pane, hit);
     return { x: (hit.x / wide + .5) * N, y: (1 - (hit.y - sill) / tall) * N };
@@ -156,6 +157,7 @@ export function build(kit: Kit) {
     const now = toMask(p), from = last ?? now, far = Math.hypot(now.x - from.x, now.y - from.y), n = Math.max(1, Math.ceil(far / 4));
     for (let i = 1; i <= n; i++) wipe(from.x + (now.x - from.x) * i / n, from.y + (now.y - from.y) * i / n, N * .085);
     rub = Math.min(1, rub + far * .02);
+    rubbed += far / N;
     last = now;
     still = 0;
   };
@@ -172,6 +174,15 @@ export function build(kit: Kit) {
     return pen.getImageData(Math.round(px), Math.round(py), 1, 1).data[0] / 255;
   };
   let look = 0;
+  const light = () => {
+    if (done) return;
+    done = 1;
+    for (const q of homes) q.on = true;
+    [523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.4, gain: .035, wave: 'triangle', delay: .6 + i * .3, rise: .4 }));
+  };
+  // 뒷산에서는 창 너비의 두 번쯤만 문지르면 남은 서리도 마저 걷힌다
+  const enough = 2.2, mid = new V(0, sill + tall * .42, pane);
+  let thaw = 0, self = -1;
   const wind = place.noise('bandpass', 380, .6), squeak = place.noise('highpass', 2600, 1.2), fire = place.noise('bandpass', 900, 3);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { wipe(x: number, y: number, r = .1) { wipe(x * N, y * N, r * N); } } });
   return {
@@ -185,6 +196,19 @@ export function build(kit: Kit) {
       flames.forEach((f, i) => { f.power.value = .8 + .25 * Math.sin(t * 8 + i * 2.1); });
       warmth.power.value = .5 * flick;
 
+      if (self >= 0) {
+        self += dt;
+        const k = clamp(self / 2.6);
+        wipe(N * (.5 + .4 * Math.sin(k * 17)), N * (.3 + .62 * k), N * .13);
+        rub = .7; still = 0;
+        if (k === 1) { self = -1; rubbed = enough; }
+      }
+      if (!kit.acted && rubbed >= enough) light();
+      if (done && !kit.acted && thaw < 1) {
+        thaw = Math.min(1, thaw + dt / 1.8);
+        if (thaw < 1) wipe(N / 2, N / 2, N * (.3 + .8 * thaw), .12);
+        else { pen.fillStyle = '#fff'; pen.fillRect(0, 0, N, N); mask.needsUpdate = true; }
+      }
       still += dt;
       chill += dt;
       if (chill > .5) {
@@ -199,11 +223,7 @@ export function build(kit: Kit) {
           kit.acted?.();
           const n = homes.filter(q => q.on).length;
           place.note([392, 440, 523, 587, 659, 784, 880, 1047, 1175][n - 1], { long: 1.5, gain: .045, wave: 'triangle', rise: .03 });
-          if (n >= homes.length - 2 && !done) {
-            done = 1;
-            for (const q of homes) q.on = true;
-            [523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.4, gain: .035, wave: 'triangle', delay: .6 + i * .3, rise: .4 }));
-          }
+          if (n >= homes.length - 2) light();
         }
       }
       homes.forEach((o, i) => {
@@ -221,6 +241,12 @@ export function build(kit: Kit) {
       squeak(clamp(rub * .05, 0, .045), 2300 + rub * 1500);
       fire(.012 + .01 * smooth(.6, 1, Math.sin(t * 13) * Math.sin(t * 5.3)), 1100);
     },
+    task: {
+      how: '창의 서리를 문질러 닦으세요', verb: '서리 닦기', kind: 'rub', r: .13,
+      spot: () => done || self >= 0 ? null : mid,
+      act() { place.touch(); place.face(); self = 0; },
+      far: () => done ? 1 : Math.min(.95, rubbed / enough),
+    } satisfies Task,
     dispose() { mask.dispose(); place.dispose(); },
   };
 }

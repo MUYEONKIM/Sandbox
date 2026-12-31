@@ -1,8 +1,9 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
+import { CanvasTexture, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'wall', 'crystal', 'icicle', 'lantern', 'fern', 'column'].map(n => 'ice-' + n), 'snow-ice', 'wind-flowers', 'coral-fish', 'coral-red', 'snow-bush']);
@@ -113,6 +114,39 @@ export function build(kit: Kit) {
   }
   for (const [x, z, h] of [[-3.4, -9, 1.5], [2.2, -8, 1.1], [4.2, -12, 2.2], [-1.2, -13, 1.6]]) place.stand('ice-crystal', h, new V(x, -.35, z), { glow: .06 });
 
+  // 하나를 비추고 나면 얼음 너머에서 커다란 날개의 그림자가 펴진다
+  const wingAt = 1, wingWide = .62, folds = 24, wingU = { time: u.time, open: { value: 0 }, map: { value: null as CanvasTexture | null } };
+  const fan = new BufferGeometry(), fanAt: number[] = [], fanUv: number[] = [];
+  for (let i = 0; i < folds; i++) for (const [e, f] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+    const k = (i + e) / folds, q = around(wingAt + wingWide * (1 - 2 * k), wall - .42, .55 + f * 2.35);
+    fanAt.push(q.x, q.y, q.z); fanUv.push(k, f);
+  }
+  fan.setAttribute('position', new Float32BufferAttribute(fanAt, 3));
+  fan.setAttribute('uv', new Float32BufferAttribute(fanUv, 2));
+  const wing = new Mesh(fan, new ShaderMaterial({
+    uniforms: wingU, transparent: true, depthWrite: false, side: DoubleSide,
+    vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float time,open;uniform sampler2D map;varying vec2 v;
+      void main(){float k=.3+.7*open;vec2 p=vec2(.06+(v.x-.06)/k,.1+(v.y-.1)/(.55+.45*open)*(1.+.03*sin(time*1.2)));
+        if(p.x>1.||p.x<0.||p.y>1.)discard;gl_FragColor=vec4(.01,.035,.12,texture2D(map,p).a*.66*smoothstep(0.,.25,open));}`,
+  }));
+  wing.renderOrder = 5;
+  wing.visible = false;
+  scene.add(wing);
+  if (!kit.acted) {
+    const draw = document.createElement('canvas');
+    draw.width = 512; draw.height = 384;
+    const pen = draw.getContext('2d')!;
+    pen.filter = 'blur(4px)';
+    pen.fillStyle = '#fff';
+    pen.fill(new Path2D('M26 344 Q59 145 204 94 L219 58 L232 84 Q276 67 309 68 L346 19 L340 73 Q445 110 495 248 Q400 166 362 284 Q297 200 251 308 Q176 253 144 341 Q96 310 26 344Z'));
+    pen.globalCompositeOperation = 'destination-out';
+    pen.lineWidth = 8;
+    pen.globalAlpha = .4;
+    pen.stroke(new Path2D('M144 335 Q179 178 335 79 Q262 166 251 305 M337 79 Q373 193 363 279'));
+    wingU.map.value = new CanvasTexture(draw);
+  }
+
   // 손에 든 등불
   const lantern = place.puff('ice-lantern', .34, { depth: .9, ember: 1, glow: .16 });
   scene.add(lantern);
@@ -141,6 +175,12 @@ export function build(kit: Kit) {
       spot: () => place.holding ? null : nearest().at,
       act() { place.touch(); aim = nearest(); from.copy(finger); yawFrom = kit.yaw; self = 0; },
     },
+    task: {
+      how: '얼음벽을 눌러 등불을 비추세요', verb: '등불 비추기', kind: 'tap',
+      spot: () => done || self >= 0 ? null : nearest().at,
+      act() { place.touch(); aim = nearest(); from.copy(finger); yawFrom = kit.yaw; self = 0; },
+      far: () => done > .8 ? 1 : done * .9,
+    } satisfies Task,
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
@@ -197,8 +237,13 @@ export function build(kit: Kit) {
         o.mark.power.value = ease(o.mark.power.value === 1 ? 0 : o.mark.power.value, o.found ? .3 + .08 * Math.sin(t * 1.6 + o.at.x) + done * .2 : 0, 2, dt);
         o.card.position.y = o.y + Math.sin(t * .5 + o.at.x * 3) * .02;
       }
-      if (found === things.length && !done) { done = .001; [523, 659, 784, 988, 1175].forEach((f, i) => place.bell(f, .04, .4 + i * .24)); }
+      // 뒷산에서는 하나만 비춰도 빙벽이 함께 밝아진다
+      if (found >= (kit.acted ? things.length : 1) && !done) { done = .001; [523, 659, 784, 988, 1175].forEach((f, i) => place.bell(f, .04, .4 + i * .24)); }
       if (done) done = Math.min(1, done + dt / 3);
+      if (done && !kit.acted) {
+        if (!wing.visible) { wing.visible = true; if (kit.yaw > 0) place.face(.78); }
+        wingU.open.value = smooth(.1, 1, done);
+      }
       wallU.all.value = done;
       sky.lift.value = 0;
       solid.forEach((o, i) => { o.mesh.material.uniforms.glow.value = o.base + done * (.34 + .12 * Math.sin(t * 1.4 + i)); });

@@ -416,7 +416,7 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
   const ray = new Raycaster(), finger = new Vector2();
   ray.layers.enable(1);
   let held: { id: number; hold: Hold; x: number; y: number; far: number } | undefined;
-  let touched = false;
+  let touched = false, facing: { yaw: number; pitch: number } | undefined;
   const spot = (e: PointerEvent) => finger.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2).clone();
   function find(p: Vector2) {
     ray.setFromCamera(p, kit.camera);
@@ -539,6 +539,8 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     get touched() { return touched; },
     /** 화면에 손을 대지 않고 장면이 스스로 손짓할 때: 손댄 것으로 쳐서 소리를 낸다 */
     touch() { touched = true; },
+    /** 스스로 하는 동안 고개를 그쪽으로 돌린다. 손을 대면 그만둔다 */
+    face(yaw = 0, pitch = 0) { facing = { yaw, pitch }; },
     /** 둘러보기의 끝과 화각을 맞춘다. 폭이 좁은 화면에서도 wide(도)만큼은 옆으로 보인다. turn, nod, roll은 탄 것이 움직이는 고개 */
     look(yaw: [number, number], pitch: [number, number], tall: number, wide: number, turn = 0, nod = 0, roll = 0) {
       const { camera } = kit;
@@ -556,6 +558,13 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
           const m = (o as Mesh).material as ShaderMaterial | undefined;
           if (m?.uniforms && !m.uniforms.grit && m.fragmentShader.includes('sampler2D grit')) m.uniforms.grit = u.grit;
         });
+      }
+      if (held) facing = undefined;
+      if (facing) {
+        const { yaw, pitch } = facing;
+        kit.yaw = ease(kit.yaw, yaw, 4, dt);
+        kit.pitch = ease(kit.pitch, pitch, 4, dt);
+        if (Math.abs(kit.yaw - yaw) + Math.abs(kit.pitch - pitch) < .004) facing = undefined;
       }
       u.time.value += dt * kit.motion;
       for (const move of moving) move(dt * kit.motion);

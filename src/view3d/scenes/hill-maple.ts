@@ -1,8 +1,9 @@
-import { Vector3 as V, type Vector2 } from 'three';
+import { Vector3 as V, Vector2 } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'tree', 'pile', 'lantern', 'branch', 'leaves'].map(n => 'maple-' + n), 'mist-stone', 'grass', 'mist-rock']);
@@ -103,6 +104,9 @@ export function build(kit: Kit) {
     if (u.time.value - sweepAt > .28) { sweepAt = u.time.value; place.note(300 + rand() * 80, { to: 160, long: .3, gain: .02 * force, wave: 'triangle' }); }
   };
   place.grab(null, { move(dx, dy, p) { if (climbing || climb > 0) kit.yaw += dx * 1.6; sweep(p, dx, dy); } });
+  // 절반쯤 쓸면 바람이 남은 잎을 마저 쓸어 간다
+  const tread = new V(0, high * 5, foot - 5 * deep), broom = new Vector2();
+  let bared = 0, blow = -1;
   const wind = place.noise('bandpass', 460, .5), rustle = place.noise('highpass', 2700, .6);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { clear() { for (let i = 0; i < N; i++) if (onStair(i)) lay(i, (rand() > .5 ? 1 : -1) * (half + .2 + rand() * 2), spot[i * 4 + 2]); leaves.push(); }, climb(v: number) { climb = v; climbing = true; } } });
   return {
@@ -141,6 +145,13 @@ export function build(kit: Kit) {
       covered = 0;
       for (let i = 0; i < N; i++) if (onStair(i)) covered++;
       const bare = 1 - covered / full;
+      bared = Math.max(bared, bare);
+      if (bare > .4 && blow < 0 && !climbing) blow = 0;
+      if (blow >= 0 && !climbing) {
+        blow += dt;
+        const side = Math.floor(blow * 7) % 2 ? 1 : -1;
+        sweep(broom.set(side * (.04 + .3 * (blow * 1.7 % 1)), -.75 + 1.05 * (blow * .8 % 1)), side * .07, 0);
+      }
       lamps.forEach((l, i) => {
         const on = bare > .22 + i * .1 || climbing;
         if (on && l.lit < .01) { l.lit = .02; place.bell([523, 587, 659, 784, 880, 1047][i], .03); }
@@ -161,6 +172,12 @@ export function build(kit: Kit) {
       rustle(Math.min(.05, awake.length * .00018) + .003, 2600);
       if (rest > 2.5 && rest % 4 < dt) { gust = .35; dir = 1; }
     },
+    task: {
+      how: '계단의 낙엽을 옆으로 쓸어 내세요', verb: '낙엽 쓸기', kind: 'rub', r: .13,
+      spot: () => blow >= 0 || climbing ? null : tread,
+      act() { place.touch(); place.face(); blow = 0; },
+      far: () => climbing ? 1 : Math.min(.95, bared),
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

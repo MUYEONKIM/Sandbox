@@ -4,6 +4,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'frame', 'rock', 'tree', 'rust', 'lava', 'stone', 'base'].map(n => 'volcano-' + n), 'cape-brass', 'ice-lantern', 'cliff-rope', 'wind-beam']);
@@ -194,16 +195,21 @@ export function build(kit: Kit) {
   place.grab(knob, {
     down() { held = true; place.note(210, { to: 150, long: .1, gain: .05, wave: 'triangle' }); },
     move(dx) { want = clamp(want + dx * 2.3); },
-    // 톡 누르기만 해도 한 번에 열리거나 닫힌다
-    up(tapped) { held = false; if (tapped) want = want > .5 ? 0 : 1; },
+    // 톡 누르기만 해도 한 번에 열린다
+    up(tapped) { held = false; if (tapped) want = 1; },
   });
+  // 조금만 밀어도 끝까지 열리고, 열린 덧문은 그대로 있다
+  const palm = new V();
+  let opened = false;
   const wind = place.noise('lowpass', 210, .6), iron = place.noise('bandpass', 520, 6), lavaSound = place.noise('lowpass', 420, .8), rumble = place.noise('lowpass', 80, 1);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { open(v = 1, now = false) { want = v; if (now) open = v; }, erupt() { next = 0; } } });
   return {
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
+      if (!held && want > .2 && !opened) want = 1;
       open = ease(open, want, held ? 9 : 4.2, dt);
+      if (!held && open > .98) { opened = true; knob.visible = false; }
       const speed = Math.abs(open - before) / Math.max(dt, .004);
       before = open;
       const o = smooth(0, 1, open);
@@ -247,6 +253,12 @@ export function build(kit: Kit) {
       lavaSound(o * (.045 + .015 * noiseLike(t)), 380 + 90 * Math.sin(t * .7));
       rumble(fire * .16 * (.3 + .7 * o));
     },
+    task: {
+      how: '손잡이를 옆으로 밀어 덧문을 여세요', verb: '덧문 열기', kind: 'drag', to: [.24, 0],
+      spot: () => want === 1 && !held ? null : arm.localToWorld(palm.set(0, .5, 0)),
+      act() { place.touch(); place.face(); want = 1; place.note(210, { to: 150, long: .1, gain: .05, wave: 'triangle' }); },
+      far: () => opened ? 1 : open * .95,
+    } satisfies Task,
     dispose() { spray.dispose(); place.dispose(); },
   };
 }

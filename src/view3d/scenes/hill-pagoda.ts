@@ -1,50 +1,15 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three';
-import type { Object3D } from 'three';
-import { HandShow } from '../../game/landmarkEvents/coach';
-import { element } from '../../ui/dom';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(n => 'pagoda-' + n), 'pagoda-floor', 'wind-beam', 'cliff-rope', 'ice-lantern', 'cape-brass']);
 export const load = art.load;
 
 const beam = 3.42, back = -1.75, bellX = -.92, rest = .34, knock = -.06;
-
-/** 첫 타종 전까지만 당목을 잡는 곳을 짚는다. 시점과 창 크기가 바뀔 때만 다시 잰다. */
-function showPull(kit: Kit, grip: Object3D) {
-  const how = element('act-how', kit.layer);
-  how.style.top = 'calc(max(env(safe-area-inset-top), 10px) + 64px)';
-  element('act-how-text', how).textContent = '통나무를 오른쪽으로 당겼다 놓으세요';
-  const hand = new HandShow(kit.layer);
-  const mark = new V();
-  let frame = 0;
-  const point = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      const { x, y } = grip.getWorldPosition(mark).project(kit.camera);
-      const left = (1 + x) * innerWidth / 2, top = (1 - y) * innerHeight / 2;
-      if (left < 0 || left > innerWidth - 48 || top < 0 || top > innerHeight) return hand.hide();
-      hand.play({ kind:'drag', at:[left,top], to:[Math.min(innerWidth - 32, left + innerHeight * .23),top] });
-    });
-  };
-  const hide = () => { cancelAnimationFrame(frame); hand.hide(); };
-  const observer = new ResizeObserver(point);
-  observer.observe(kit.layer);
-  kit.layer.addEventListener('pointerdown', hide);
-  kit.layer.addEventListener('pointerup', point);
-  kit.layer.addEventListener('pointercancel', point);
-  return () => {
-    observer.disconnect();
-    kit.layer.removeEventListener('pointerdown', hide);
-    kit.layer.removeEventListener('pointerup', point);
-    kit.layer.removeEventListener('pointercancel', point);
-    hide();
-    how.remove();
-  };
-}
 
 /** 탑 꼭대기의 종루. 당목을 끌어당겼다 놓으면 종이 울리고, 울림이 안개를 밀어 학이 날아오른다 */
 export function build(kit: Kit) {
@@ -187,7 +152,7 @@ export function build(kit: Kit) {
   });
   const leaves = place.motes(70, new V(18, 12, 16), { at: new V(0, 0, -8), color: dark ? 0x7ea0a8 : 0xa9cf6a, alpha: .85, size: .09, sway: 1.1, speed: new V(.7, -.5, .1) });
 
-  let stopGuide = kit.acted ? undefined : showPull(kit, grip);
+  let rung = false;
   let off = 0, vel = 0, held = false, toll = 0, sway = 0, swayV = 0, ring = 9, flight = 0, shake = 0, asleep = 0;
   const strike = (force: number) => {
     toll = force;
@@ -195,8 +160,7 @@ export function build(kit: Kit) {
     wave.value = 0;
     swayV -= force * .55;
     shake = force;
-    stopGuide?.();
-    stopGuide = undefined;
+    rung = true;
     kit.acted?.();
     asleep = 0;
     // 낮은 종: 어긋난 두 음이 서로 밀며 길게 운다
@@ -280,7 +244,7 @@ export function build(kit: Kit) {
       }
       shake = Math.max(0, shake - dt * 1.4);
       camera.position.set(narrow ? .16 : .06, 1.62 + Math.sin(t * 70) * .003 * shake * kit.motion, narrow ? 1.72 : 1.05);
-      place.look([-1, 1], [-.4, .4], 64, narrow ? 57 : 50, 0, .035);
+      place.look([-1, 1], [-.4, .4], 64, narrow ? 57 : 78, 0, .035);
       sky.turn.value = Math.sin(t * .03) * .01;
       mists.forEach((m, i) => { m.position.x = Math.sin(t * .05 + i) * 1.2; });
       lampGlow.power.value = (dark ? .9 : .25) * (1 + .08 * Math.sin(t * 7));
@@ -289,6 +253,12 @@ export function build(kit: Kit) {
       creak(clamp(Math.abs(off - before) / Math.max(dt, .004) * .025, 0, .05), 230 + off * 120);
       rustle(.006 + .02 * (wave.value >= 0 ? Math.exp(-wave.value * 7) : 0) + .012 * smooth(16, 12, flight) * smooth(0, 6, flight));
     },
-    dispose() { stopGuide?.(); bird.dispose(); place.dispose(); },
+    task: {
+      how: '통나무를 오른쪽으로 당겼다 놓으세요', verb: '종 치기', kind: 'drag', to: [.23, 0],
+      spot: () => rung || held || Math.abs(off) > .05 || Math.abs(vel) > .3 ? null : grip.getWorldPosition(mark),
+      act() { place.touch(); place.face(); held = true; vel = 0; self = 0; place.note(170, { to: 140, long: .09, gain: .04, wave: 'triangle' }); },
+      far: () => rung ? 1 : clamp(off) * .7,
+    } satisfies Task,
+    dispose() { bird.dispose(); place.dispose(); },
   };
 }

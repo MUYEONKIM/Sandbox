@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'ground', 'cog', 'flowers', 'cloud', 'oak', 'poplar', 'farm', 'sheep', 'seed',
@@ -144,11 +145,19 @@ export function build(kit: Kit) {
     },
   });
   const wind = place.noise('bandpass', 420, .5), cloth = place.noise('lowpass', 300, .8);
+  const near = new V(0, 9.5, -1);
+  let topped = false;
   const phaseOf = (i: number) => ((angle + i * tau / 4) % tau + tau) % tau;
   return {
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
+      // 뒷산에서는 누르면 날개가 곧 와서 태우고, 꼭대기에 한 번 오른 뒤에는 계속 탄다
+      const hurry = kit.acted ? 1 : riding < 0 && wanted ? 2.4 : riding >= 0 && !topped ? 1.4 : 1;
+      const extra = dt * tau / turnTime * (hurry - 1);
+      angle += extra;
+      if (riding >= 0) turned += extra;
+      if (!kit.acted && topped && riding >= 0) more = true;
       // 꼭대기에서 잠깐 머문다
       const own = riding >= 0 ? phaseOf(riding) : 0, off = Math.min(own, tau - own);
       const pace = riding >= 0 && blend > .9 ? 1 - .955 * Math.exp(-((off / .055) ** 2)) : 1;
@@ -187,6 +196,7 @@ export function build(kit: Kit) {
       const top = Math.exp(-((off / .5) ** 2)) * (riding >= 0 ? 1 : 0);
       if (top > .8 && !chord) { chord = true; kit.acted?.(); [523, 659, 784, 1047].forEach((n, i) => place.note(n, { long: 2.6, gain: .035, wave: 'triangle', delay: i * .2, rise: .2 })); }
       seeds.uniforms.alpha.value = ease(seeds.uniforms.alpha.value, clamp(.25 + top * .8 + s * .25), 1.2, dt);
+      if (riding >= 0 && turned > 3) topped = true;
       seeds.speed.set(1.6 + top * 1.6, .35 + top * .5, .5);
       place.look([-1.05, 1.05], [-.44, .44], 64, 46, Math.sin(f) * .34 * s, (-.05 - .3 * smooth(-.4, 1, Math.cos(f))) * s, (Math.sin(f) * .05 + Math.sin(t * .9) * .012) * s);
       for (const { c, speed } of clouds) { c.position.x += speed * dt * kit.motion; if (c.position.x > 105) c.position.x = -105; }
@@ -197,6 +207,12 @@ export function build(kit: Kit) {
       if (creak < 0) { creak = 3.1; if (place.touched) place.note(96, { to: 71, long: .5, gain: .025, wave: 'sawtooth', rise: .12 }); }
       if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(a: number) { if (riding < 0) { riding = 0; blend = 1; } const d = a - phaseOf(riding); angle += d; turned = ((a - Math.PI) % tau + tau) % tau; } } });
     },
+    task: {
+      how: '날개를 눌러 올라타세요', verb: '날개 타기', kind: 'tap',
+      spot: () => wanted || riding >= 0 ? null : near,
+      act() { place.touch(); place.face(); wanted = true; place.note(150, { to: 105, long: .16, gain: .1, wave: 'triangle' }); },
+      far: () => topped ? 1 : riding >= 0 ? .1 + .85 * clamp(turned / Math.PI) : wanted ? .05 : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

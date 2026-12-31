@@ -11,6 +11,26 @@ export interface Guide {
   act(): void;
 }
 
+/** 뒷산의 전경(사건 0)에서 손으로 할 일 하나. 안내는 task.ts가 얹는다 */
+export interface Task {
+  /** 할 일 한 줄과 큰 단추의 글 */
+  how: string;
+  verb: string;
+  /** 시범 손의 손짓. to는 끌고 갈 거리(화면 높이의 몇 배) 또는 화면 가운데, r은 문지르는 폭 */
+  kind: 'rub' | 'drag' | 'tap' | 'hold';
+  to?: readonly [number, number] | 'middle';
+  r?: number;
+  /** 여러 번 해야 하면 그 수 */
+  steps?: number;
+  begin?(): void;
+  /** 지금 손을 댈 자리. 손댄 것에 장면이 답하는 중이면 null */
+  spot(): Vector3 | null;
+  /** 장면이 스스로 한다 */
+  act(): void;
+  /** 0에서 1까지. 1이면 다 했고, 그 모습은 그대로 남는다 */
+  far(): number;
+}
+
 export interface World {
   update(t: number, dt: number): void;
   /** Stop after this frame until an input or resize calls kit.invalidate(). */
@@ -18,6 +38,7 @@ export interface World {
   pause?(): void;
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
+  task?: Task;
   guide?: Guide;
   dispose(): void;
 }
