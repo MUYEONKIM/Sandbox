@@ -76,14 +76,38 @@ export function build(kit: Kit) {
     down() { held = true; place.note(240, { to: 190, long: .08, gain: .035, wave: 'triangle' }); },
     move(_dx, dy) { want = clamp(want + dy * 2.6); },
     // 반쯤 끌면 제자리에 척 걸린다. 톡 눌러도 쓰거나 올린다
-    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; if (on) kit.acted?.(); place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
+    up(tapped) { held = false; const on = tapped ? want < .5 : want > .4; want = on ? 1 : 0; if (on && kit.acted) return act(); place.note(on ? 150 : 210, { to: on ? 90 : 260, long: .12, gain: .07, wave: 'triangle' }); },
   });
-  place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; } });
+  place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; }, up(tapped) { if (kit.acted && tapped) act(); } });
   const gale = place.noise('bandpass', 420, .6), hiss = place.noise('highpass', 3000, .5), low = place.noise('lowpass', 120, .8);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { wear(v: number) { want = v; }, walk(v: number) { for (const g of giants) g.x = v - g.late; } } });
+  let lit = -1;
+  const sparks = kit.acted ? Array.from({ length: 9 }, (_, i) => {
+    const ember = place.glow(0xff903a, 1.8, new V(1.5 - i * .65, .36 + .08 * (i % 2), -6 - i * 2.2));
+    ember.power.value = i ? 0 : 1;
+    return ember;
+  }) : [];
+  function act() {
+    if (lit >= 0) return;
+    place.touch();
+    lit = 0;
+    want = 1;
+    giants.forEach(g => { g.x = 3 - g.late; });
+    place.note(150, { to: 90, long: .12, gain: .07, wave: 'triangle' });
+  }
   return {
+    guide: { verb: '불씨 잇기', spot: () => lit < 0 ? sparks[0].position : null, act },
     update(_: number, dt: number) {
       place.update(dt);
+      if (lit >= 0) {
+        if (lit < 1.5 && lit + dt >= 1.5) kit.acted?.();
+        lit += dt;
+        sparks.forEach((o, i) => {
+          const age = lit - i * .16;
+          o.power.value = smooth(0, .13, age) * (1.8 + Math.sin(age * 16) * .3);
+          o.position.y = .36 + .08 * (i % 2) + smooth(0, 1, age) * .45;
+        });
+      }
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
       worn = ease(worn, want, held ? 16 : 7, dt);

@@ -160,8 +160,8 @@ export function build(kit: Kit) {
     still = 0;
   };
   place.grab(null, {
-    down(_at, p) { last = undefined; stroke(p); place.note(1900, { to: 1300, long: .09, gain: .02, wave: 'triangle' }); },
-    move(_x, _y, p) { stroke(p); },
+    down(_at, p) { if (kit.acted) return act(); last = undefined; stroke(p); place.note(1900, { to: 1300, long: .09, gain: .02, wave: 'triangle' }); },
+    move(_x, _y, p) { if (!kit.acted) stroke(p); },
     up() { last = undefined; },
   });
   // 집이 비치는 창의 자리에서 서리가 얼마나 걷혔는지 본다
@@ -174,9 +174,36 @@ export function build(kit: Kit) {
   let look = 0;
   const wind = place.noise('bandpass', 380, .6), squeak = place.noise('highpass', 2600, 1.2), fire = place.noise('bandpass', 900, 3);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { wipe(x: number, y: number, r = .1) { wipe(x * N, y * N, r * N); } } });
+  const seat = new V(.28, 1.37, pane + .44);
+  let placing = -1;
+  const cup = new Solid();
+  if (kit.acted) {
+    cup.lathe('castle-stone', [[.001, 0], [.13, 0], [.13, .03], [.045, .05], [.04,.15], [.135,.21], [.17,.36], [.15,.36], [.13,.29], [.001,.28]], { tint: 2 });
+    cup.lathe('train-damask', [[.001,.31], [.15,.31], [.15,.326], [.001,.326]], { tint: 1.6 });
+    cup.lathe('wind-beam', [[.17,.34], [.175,.36], [.15,.365]], { tint: 2 });
+  }
+  const vessel = cup.group(place);
+  vessel.visible = false;
+  if (kit.acted) scene.add(vessel);
+  function act() {
+    if (placing >= 0) return;
+    place.touch();
+    placing = 0;
+    vessel.visible = true;
+    place.bell(1047, .055, .65);
+  }
   return {
+    guide: { verb: '잔 놓기', spot: () => placing < 0 ? seat : null, act },
     update(_: number, dt: number) {
       place.update(dt);
+      if (placing >= 0) {
+        if (placing < 1.6 && placing + dt >= 1.6) kit.acted?.();
+        placing += dt;
+        const lift = 1 - smooth(0, .65, placing);
+        vessel.position.set(seat.x + lift * .22, sill + .14 + lift * .68, seat.z);
+        vessel.rotation.z = -.21 * lift;
+        if (placing < 2.5) wipe(N * (.5 + .34 * Math.sin(placing * 5)), N * (.61 + .09 * Math.cos(placing * 8)), N * .19);
+      }
       const t = u.time.value, narrow = camera.aspect < .85;
       camera.position.set(narrow ? -.1 : -.05, 1.92, narrow ? 1.5 : .92);
       place.look([-.5, .5], [-.3, .3], 62, 46, 0, -.03);
@@ -196,7 +223,6 @@ export function build(kit: Kit) {
         look = .15;
         for (const o of homes) if (!o.on && place.touched && clear(o) > .5) {
           o.on = true;
-          kit.acted?.();
           const n = homes.filter(q => q.on).length;
           place.note([392, 440, 523, 587, 659, 784, 880, 1047, 1175][n - 1], { long: 1.5, gain: .045, wave: 'triangle', rise: .03 });
           if (n >= homes.length - 2 && !done) {

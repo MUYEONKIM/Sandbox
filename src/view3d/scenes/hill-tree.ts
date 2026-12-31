@@ -95,14 +95,52 @@ export function build(kit: Kit) {
     down() { held = true; place.note(190, { to: 150, long: .09, gain: .04, wave: 'triangle' }); },
     // 아래로 끌면 올라가고 위로 밀면 내려간다. 놓아도 멈춘 자리에 남는다
     move(_dx, dy) { const d = clamp(dy, -.2, .2); slip -= d * 1.9; vy = clamp(vy + (dy > 0 ? dy * 13 : dy * 7), -1.6, 3.2); tug = Math.min(1, tug + Math.abs(dy) * 6); },
-    up() { held = false; },
+    up() { if (kit.acted) act(); held = false; },
   });
-  place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } });
+  place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; }, up(tapped) { if (kit.acted && tapped) act(); } });
   const creak = place.noise('bandpass', 310, 9), wind = place.noise('bandpass', 500, .5), hush = place.noise('lowpass', 240, .5);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { go(v: number) { y = v; } } });
+  const point = new V(), bud = new Group();
+  let growth = -1;
+  const leavesOut = kit.acted ? [-1, 1].map(side => {
+    const leaf = place.card('tree-leaf', .48, .38, { flat: false });
+    leaf.scale.set(0, 0, 0);
+    leaf.position.x = side * .035;
+    bud.add(leaf);
+    return leaf;
+  }) : [];
+  if (kit.acted) {
+    y = summit;
+    out = true;
+    bud.position.set(.02, 1.06, -1.1);
+    seat.add(bud);
+    const pot = new Solid();
+    pot.lathe('wind-beam', [[.13, -.23], [.18, -.04], [.2, -.03], [.2, 0], [.001, 0]], { tint: 1.45 });
+    pot.lathe('wind-loft', [[.001, 0], [.045, .02], [.03, .07], [.001, .09]], { tint: 2 });
+    bud.add(pot.group(place));
+    place.glow(0xffc868, .34, new V(0,.07,0), bud);
+  }
+  function act() {
+    if (growth >= 0) return;
+    place.touch();
+    growth = 0;
+    place.bell(659, .05, .2);
+    place.bell(988, .04, .7);
+  }
   return {
+    guide: { verb: '싹 틔우기', spot: () => growth < 0 ? bud.getWorldPosition(point) : null, act },
     update(_: number, dt: number) {
       place.update(dt);
+      if (growth >= 0) {
+        if (growth < 1.35 && growth + dt >= 1.35) kit.acted?.();
+        growth += dt;
+        leavesOut.forEach((leaf, i) => {
+          const side = i ? 1 : -1, a = smooth(i * .25, 1 + i * .28, growth);
+          leaf.position.set(side * a * .15, .05 + a * (.17 + i * .05), 0);
+          leaf.rotation.z = -side * a * .7;
+          leaf.scale.set(side * a, a, 1);
+        });
+      }
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
       vy *= Math.exp(-(held ? 1.5 : 1.05) * dt);
@@ -112,7 +150,7 @@ export function build(kit: Kit) {
       tug = Math.max(0, tug - dt * 2);
       const open = smooth(crown - 2.6, crown + .4, y + 1.6);
       if (Math.floor(y / 1.15) !== step) { step = Math.floor(y / 1.15); if (vy > .05) place.note(260 + step * 18, { to: 200, long: .07, gain: .03, wave: 'triangle' }); }
-      if (y > crown + .5 && !out) { out = true; kit.acted?.(); [392, 523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.2, gain: .04, wave: 'triangle', delay: i * .19, rise: .2 })); }
+      if (!kit.acted && y > crown + .5 && !out) { out = true; [392, 523, 659, 784, 1047].forEach((f, i) => place.note(f, { long: 3.2, gain: .04, wave: 'triangle', delay: i * .19, rise: .2 })); }
       if (y < crown - 3) out = false;
 
       const swing = Math.sin(t * .9) * (.02 + .02 * open) + Math.sin(t * 5) * .006 * tug;

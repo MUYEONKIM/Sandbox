@@ -170,25 +170,41 @@ export function build(kit: Kit) {
   const flakes = place.motes(240, new V(24, 13, 24), { color: 0xffffff, alpha: .85, size: .045, sway: .6, speed: new V(.5, -1.1, 0), follow: true });
   const spray = [-1, 1].map(() => place.motes(70, new V(1.5, 1.1, 2.2), { color: 0xf5f3ff, alpha: 0, size: .032, sway: .25, speed: new V(0, 1.4, 5) }));
 
-  let s = 1, speed = 0, lean = 0, want = 0, x = 0, slide = 0, swing = 0, swingV = 0, waited = 0, done = 0, wriggle = -1, jingle = 0, quake = 0;
+  let s = kit.acted ? finish - 19 : 1, speed = 0, lean = 0, want = 0, x = 0, slide = 0, swing = 0, swingV = 0, waited = 0, done = 0, wriggle = -1, jingle = 0, quake = 0;
   const strike = (hard: number) => { swingV += hard; place.bell(1180, .05 * Math.min(1, hard / 3)); place.bell(1570, .025 * Math.min(1, hard / 3), .06); };
-  place.grab(ring, { down() { strike(5); shine.power.value = 1.6; } });
+  place.grab(ring, { down() { if (!started) return act(); strike(5); shine.power.value = 1.6; } });
   place.grab(null, {
     move(dx, dy) { want = clamp(want + dx * 3.1, -1, 1); if (done > 0) kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; },
-    up(tapped) { if (tapped) place.note(240, { to: 180, long: .1, gain: .05 }); },
+    up(tapped) { if (tapped && !started) return act(); if (tapped) place.note(240, { to: 180, long: .1, gain: .05 }); },
   });
   const glide = place.noise('bandpass', 1500, .5), wind = place.noise('bandpass', 420, .5), deep = place.noise('lowpass', 70, 1.2);
   const here = new V(), ahead = new V();
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number, w = -1) { s = v; waited = 9; speed = v < finish - 2 ? 9 : 0; if (w >= 0) { done = 9; wriggle = w; } }, get where() { return [s, speed, x, done]; } } });
+  const bellAt = new V();
+  let started = !kit.acted;
+  function act() {
+    if (started) return;
+    started = true;
+    place.touch();
+    waited = 1.3;
+    strike(5);
+    shine.power.value = 1.6;
+  }
   return {
+    guide: { verb: '썰매 출발', spot: () => started ? null : ring.getWorldPosition(bellAt), act },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
-      waited += dt;
+      if (started) waited += dt;
       const goal = waited < 1.3 ? 0 : s < lakeFrom ? 6 + 11 * smooth(5, 60, s) : s < lakeTo ? 13.5 : 13;
       speed = Math.min(ease(speed, goal, s < 60 ? .9 : .5, dt), .45 * Math.max(0, finish - s) + .15);
       if (finish - s < .5) speed = 0;
-      s = Math.min(finish, s + speed * dt);
+      if (kit.acted && started) {
+        const progress = smooth(1.3, 3.8, waited);
+        const next = finish - 19 * (1 - progress);
+        speed = (next - s) / Math.max(.001, dt);
+        s = next;
+      } else s = Math.min(finish, s + speed * dt);
       if (!place.holding) want = ease(want, 0, .8, dt);
       lean = ease(lean, want, 4.5, dt);
       // 앞에 바위나 나무가 있으면 저절로 비켜 간다
@@ -231,9 +247,13 @@ export function build(kit: Kit) {
       lake.mesh.position.z = here.z;
 
       // 멈추고 숨을 고르면 능선이 한 번 꿈틀한다
-      if (speed === 0 && waited > 5) done += dt;
-      if (done > 2.6 && wriggle < 0) { wriggle = 0; place.note(41, { to: 33, long: 6, gain: .2, rise: 1.6 }); place.note(62, { to: 48, long: 5, gain: .08, rise: 1.2, delay: .8 }); }
-      if (wriggle >= 0 && wriggle < 2) wriggle += dt / 6.5;
+      if (speed === 0 && waited > (kit.acted ? 3.8 : 5)) done += dt;
+      if (done > (kit.acted ? .2 : 2.6) && wriggle < 0) { wriggle = 0; place.note(41, { to: 33, long: 6, gain: .2, rise: 1.6 }); place.note(62, { to: 48, long: 5, gain: .08, rise: 1.2, delay: .8 }); }
+      if (wriggle >= 0 && wriggle < 2) {
+        const step = dt / (kit.acted ? 3 : 6.5);
+        if (wriggle < .23 && wriggle + step >= .23) kit.acted?.();
+        wriggle += step;
+      }
       spineU.stir.value = wriggle;
       glide(dust * (.035 + Math.abs(lean) * .04), (s > lakeFrom && s < lakeTo ? 2600 : 1300) + Math.abs(lean) * 700);
       wind(.018 + dust * .035, 380 + speed * 26);
