@@ -1047,6 +1047,8 @@ const STORY_HIDDEN = 0.2;
 const STORY_CLEAR_ALPHA = 0.3;
 /** 다음 자리를 거듭 누른 것으로 보는 시간(ms) */
 const SAME_TAP_MS = 900;
+/** 방에 들어선 뒤 이야기의 다음 자리를 이만큼까지 기다린다 */
+const STORY_WAIT_MS = 6000;
 const WAY_PANEL_MS = 1000;
 /** 나가는 곳에 이름이 붙는 자리(이름표 아래 끝 가운데): 위(표지 높이), 바로 아래, 오른쪽, 왼쪽. 고리에 닿지 않게 띄운다(월드 px). */
 const WAY_RING = { x: 24, y: 12 };
@@ -1612,8 +1614,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 그 자리로 화면을 옮기는 중 */
   private glance?: Phaser.Tweens.Tween;
   private wayBox: TagBox | null = null;
-  /** 다음 자리의 화살표가 설 수 있는 가장 높은 곳(화면 px) */
-  private storyTop = 0;
   /** 다음 자리를 마지막으로 누른 화면의 자리와, 거듭 누른 것으로 볼 때까지 */
   private storyTap?: Point & { until: number };
 
@@ -1762,8 +1762,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const x = (spot.x - view.x) * zoom;
     const y = (spot.y - view.y) * zoom;
     this.measurePanels();
-    // 자리 위의 화살표가 선 곳(todoMarks.ts와 같다: 위가 잘리면 바닥까지 내려와 선다)
-    const top = Math.min(Math.max(this.storyTop, y - place.lift * zoom), y);
+    // 자리 위의 화살표가 선 곳(위가 잘리거나 큰 단추에 덮이면 바닥까지 내려와 선다)
+    const top = this.pressMarks?.stand(x, y - place.lift * zoom, y) ?? y;
     // 작은 지도나 퀘스트 목록에 덮인 자리는 화면 밖과 같다
     const covered = this.wayPanels.some((o) => Math.abs(o.x - x) < o.w / 2 && top > o.y - o.h && top - 20 < o.y);
     if (x > 16 && x < width - 16 && top > 40 && top < height - 10 && !covered) {
@@ -1809,7 +1809,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (now < this.wayPanelAt) return;
     this.wayPanelAt = now + WAY_PANEL_MS;
     this.wayPanels = this.tags.panels();
-    if (this.storyGuide && this.pressMarks) this.storyTop = this.pressMarks.under(this.storyGuide.bottom);
+    if (this.storyGuide && this.pressMarks) this.pressMarks.avoid(this.storyGuide.bottom, this.groundUi.hintBox);
   }
 
   private eventPair(id: string, stand: Tile) {
@@ -6854,6 +6854,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.endGlance();
     this.storyPlace = undefined;
     this.storyKey = '';
+    this.justCame = true;
+    this.cameTile = undefined;
+    this.cameAt = performance.now();
     if (this.storyGuide?.show('')) guestTasks.tell(undefined);
     this.rumor = undefined;
     this.eventArt.clear();
@@ -7129,7 +7132,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.riverPlay.key() && !this.tryPickUp() && !this.looks?.key(this.me.tile) && !this.landmarkKey() && !this.storyKeyPress(true) && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false) && !this.storyKeyPress(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.riverPlay.key() && !this.tryPickUp() && !this.looks?.key(this.me.tile) && !(this.justCame && this.storyKeyPress(true)) && !this.storyComing() && !this.landmarkKey() && !this.storyKeyPress(true) && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false) && !this.storyKeyPress(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping && !this.me.hopping) {
       if (this.seated) this.standUp();
@@ -7158,6 +7161,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else this.travel(portal.to, undefined, portal.arrive, portal.edge === true);
       return;
     }
+    if (this.justCame) this.seeEntry();
     if (wasMoving) {
       this.souvenirs.step(this.me.tile);
       this.barnGap.step(this.me.tile);
@@ -10064,9 +10068,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (river !== undefined) return river || null;
     const look = this.looks?.hint(this.me.tile);
     if (look) return look;
+    const story = this.storyUse();
+    if (this.justCame && this.eventRoom && story) return story;
+    if (this.storyComing()) return null;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
-    const story = this.storyUse();
     if (story && this.eventRoom) return story;
     const event = this.eventRoom?.hint();
     if (event) return event;
@@ -10104,6 +10110,23 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (next) return next.talk ? '말걸기' : next.verb;
     const map = place.id.startsWith('door:') ? place.id.slice(5) : '';
     return Object.hasOwn(MAPS, map) ? `${josaRo(MAPS[map as MapId].name)} 가기` : undefined;
+  }
+
+  /** 이 맵에 들어온 뒤 아직 한 칸도 걷지 않았다. 들어선 자리는 늘 문 앞이라, 그동안은 나가기보다 이야기의 다음 일이 먼저다 */
+  private justCame = true;
+  private cameAt = 0;
+  /** 들어와서 처음 멈춰 선 칸. 문에서 걸어 나오는 것은 걸은 것으로 치지 않는다 */
+  private cameTile?: Tile;
+
+  private seeEntry() {
+    const { tile, moving } = this.me;
+    if (this.cameTile) this.justCame = this.cameTile.x === tile.x && this.cameTile.y === tile.y;
+    else if (!moving) this.cameTile = { x: tile.x, y: tile.y };
+  }
+
+  /** 방에 막 들어서서 이야기의 다음 자리를 받는 중이다. 오래 걸리면 기다리지 않는다 */
+  private storyComing() {
+    return this.justCame && !this.storyPlace && performance.now() - this.cameAt < STORY_WAIT_MS && isLandmarkRoom(this.mapId) && !!storyTaskAt(this.mapId);
   }
 
   /** F: 이야기의 방에서는 늘 다음 일이 먼저다. 밖에서는 다른 할 일이 없을 때만 한다 */
