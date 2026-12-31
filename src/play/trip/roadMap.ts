@@ -182,6 +182,8 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     const W = Math.min(PAPER, map.clientWidth);
     const phone = W < 600;
     const plan = scrollOf(W);
+    // 깊은 원정의 땅은 여섯 층이다: 빈 일곱째 층만큼 군주를 올려, 군주 앞에서 지금 자리와 군주가 한 화면에 든다. 지도가 낮으면 조금 더 올린다
+    if (view.mix && !view.road.some((n) => n.floor === 7)) plan.court -= plan.step + Math.max(0, Math.min(plan.step * 0.3, 474 - map.clientHeight));
     const H = layPaper(ground, view.land, W, plan);
     sheet.style.height = `${H}px`;
     map.classList.toggle('wide', map.clientWidth > PAPER);

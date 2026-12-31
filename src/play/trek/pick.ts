@@ -34,7 +34,7 @@ export function pickPage(stage: Stage): Page {
     'tk-pick',
     `<img class="tk-back" src="${src(back)}" alt=""><i class="tk-dim"></i>${title ? `<h1 class="tk-title">${named(title, 1)}</h1>` : ''}${record}
     <div class="tk-picks n${run.offer.length}">${run.offer.map((c, i) => cardHtml(stage, run, c, i)).join('')}</div>
-    ${start ? '' : `<div class="tk-foot">${ink('pool', 0, '', 'spill')}${teamHtml(stage, { deeds })}${run.reroll ? `<button type="button" class="tk-re">${ink('stroke', 3)}<span>다시 고르기</span></button>` : ''}</div>`}`,
+    ${start ? '' : `<div class="tk-foot">${ink('pool', 0, '', 'spill')}${deeds ? '<small class="tk-last">방금 싸움에서</small>' : ''}${teamHtml(stage, { deeds })}${run.reroll ? `<button type="button" class="tk-re">${ink('stroke', 3)}<span>다시 고르기</span></button>` : ''}</div>`}`,
     `${start ? 'start' : rest ? 'rest' : 'gift'}`,
   );
   const cards = [...el.querySelectorAll<HTMLButtonElement>('.tk-pick')];

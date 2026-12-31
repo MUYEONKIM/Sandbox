@@ -243,7 +243,7 @@ class Lamp {
 }
 
 /** 고르는 안내의 글. hero, card, swap은 깊은 원정(play/trek)의 것이다 */
-const PICKS = { road: '줄로 이어진 칸으로 갑니다.', gift: '하나를 고릅니다. 이번 원정이 끝날 때까지 갑니다.', hero: '함께 떠날 한 사람을 고릅니다.', card: '셋 중 하나를 고릅니다.', swap: '쉬는 사람을 누르면 바꿔 섭니다.' };
+const PICKS = { road: '줄로 이어진 칸으로 갑니다.', gift: '하나를 고릅니다. 이번 원정이 끝날 때까지 갑니다.', hero: '함께 떠날 한 사람을 고릅니다.', card: '셋 중 하나를 고릅니다.', swap: '쉬는 사람을 누르고, 바꿀 사람을 누르면 자리가 바뀝니다.' };
 /** 지도와 고르기: 고를 수 있는 것만 밝히고, 고르면 끝난다 */
 export async function pickGuide(root: ShadowRoot, id: keyof typeof PICKS, list: () => readonly Element[], picked: () => boolean, stop: AbortSignal) {
   if (guided(id)) return;

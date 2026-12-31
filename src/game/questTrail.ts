@@ -2,6 +2,7 @@ import { isAdventure, isDungeon, isMapId, portalsOf, type MapId, type Portal } f
 import { isPlainMap } from './plainMaps';
 import { isRunMap } from './runMaps';
 import type { JourneyStep } from '../net/guestJourney';
+import type { QuestPlace } from './questPlaces';
 import type { StoryTask } from './storyTasks';
 import { VILLA_ROOMS, villaRoomId } from './tower';
 
@@ -10,12 +11,20 @@ import { VILLA_ROOMS, villaRoomId } from './tower';
  * 여기는 어느 맵으로 나갈지만 정한다. 걷는 것은 GameScene.walkTrail이다. 새로고침하면 남지 않는다.
  */
 export interface Trail {
+  /** 퀘스트 목록의 어느 줄인가(부탁의 id나 이야기의 줄) */
+  key: string;
   /** 찾아가는 사람과 그 이름. 이야기면 없다 */
   who?: string;
   name: string;
   /** 찾아가는 이야기. 사람이면 없다 */
   task?: StoryTask;
   journey?: JourneyStep;
+  /** 찾아가는 부탁의 곳. 사람이나 이야기면 없다 */
+  place?: QuestPlace;
+  /** 걸어서 닿지 않는 작업장이라 노동청 직원에게 간다 */
+  desk?: boolean;
+  /** 한 번이라도 걸었다. 끝낸 부탁의 다음 일은 눌러야 걷는다 */
+  begun?: boolean;
   /** 저절로 걷는 중. 플레이어가 움직이면 꺼지고 화살표와 한 줄만 남는다 */
   walking: boolean;
   /** 길을 찾아 둔 맵. 지금 맵과 다르면 다시 찾는다 */
@@ -33,6 +42,19 @@ export interface Trail {
   tries: number;
   from: string;
 }
+
+/** 지금 가는 일이 퀘스트 목록의 어느 줄이고 걷는 중인지. 바뀔 때만 알린다 */
+export const going = {
+  key: '',
+  walking: false,
+  begun: false,
+  changed: undefined as (() => void) | undefined,
+  tell({ key, walking, begun = false }: Pick<Trail, 'key' | 'walking' | 'begun'> = { key: '', walking: false }) {
+    if (key === going.key && walking === going.walking && begun === going.begun) return;
+    Object.assign(going, { key, walking, begun });
+    going.changed?.();
+  },
+};
 
 const homes: ReadonlySet<string> = new Set(VILLA_ROOMS.map(villaRoomId));
 /** 걸어서 지나가지 않는 맵: 모험과 원정, 싸우는 곳, 사람들의 집 */

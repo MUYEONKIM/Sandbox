@@ -217,3 +217,20 @@
 .tk-way .gw-in { -webkit-mask: linear-gradient(#000 calc(100% - 30px), #0000); mask: linear-gradient(#000 calc(100% - 30px), #0000); padding-bottom: 34px; }
 @media (max-height: 700px) and (min-width: 700px) and (min-height: 501px) { .tk-way:has(> .gw) > .tk-foot > .tk-team { display: none; } }
 .tk-does { text-wrap: balance; word-break: keep-all; }
+/* 자리 바꾸기: 고른 사람은 들리고, 바꿀 수 있는 사람의 위에 표식이 뜬다 */
+.tk-swap { position: absolute; z-index: 3; left: 50%; bottom: 72px; display: grid; justify-items: center; width: 60px; margin-left: -30px; padding: 3px 0; font-size: 50px; opacity: 0; pointer-events: none; } .tk-swap > .k { inset: -14px -16px; } .tk-swap > .tk-to { position: relative; margin: -3px 0; height: .62em; background: #1c100b; opacity: 1; } .tk-swap > .back { rotate: -90deg; } .tk-mate.to > .tk-swap { opacity: 1; }
+.tk-way .tk-mate.held { transform: translateY(-18px); } .tk-way .tk-mate.held > .tray { --c: var(--clot); } .tk-way .tk-mate:is(.held, .to) > .tk-pic { opacity: 1; } .tk-way .tk-mate:is(.held, .to) > :is(.tk-stars, .tk-who, .tk-hp) { opacity: 1; }
+@media (max-height: 500px) and (min-width: 560px) { .tk-swap { bottom: 44px; font-size: 26px; } }
+/* 별 셋의 그림은 옆 사람의 칸으로 넘어가지 않고 제 칸의 끝에서 옅어진다 */
+.tk-mate { container-type: inline-size; } .tk-mate .tk-fig.great { --l: calc(-50cqw - var(--edge, 10px) - var(--hh) * var(--x)); --r: calc(var(--l) + 100cqw + 2 * var(--edge, 10px)); -webkit-mask: linear-gradient(90deg, #0000 var(--l), #000 calc(var(--l) + 26px) calc(var(--r) - 26px), #0000 var(--r)); mask: linear-gradient(90deg, #0000 var(--l), #000 calc(var(--l) + 26px) calc(var(--r) - 26px), #0000 var(--r)); }
+@media (max-width: 1250px) { .tk-one { --edge: 10px; } .tk-mate { --edge: 5px; } } @media (max-width: 699px) { .tk-one { --edge: 3px; } .tk-mate { --edge: 2px; } }
+/* 고른 적의 발밑에 붓으로 그은 동그라미 */
+.foe.aim::before { content: ''; position: absolute; left: -7%; right: -7%; bottom: -26px; height: clamp(34px, 7vh, 64px); background: var(--fire); -webkit-mask: var(--tk-ring) 0 0 / 100% 100% no-repeat; mask: var(--tk-ring) 0 0 / 100% 100% no-repeat; }
+/* 숫자와 그림에 붙는 작은 낱말 */
+.tk-stop.here > b { white-space: nowrap; } .tk-stop.here > b > small { display: block; margin-top: -.1em; font-size: max(15px, .36em); letter-spacing: 0; color: var(--bone); text-shadow: 1px 1px 0 var(--ink), -1px 1px 0 var(--ink), 1px -1px 0 var(--ink), -1px -1px 0 var(--ink); }
+.tk-acts > .tk-gears > small { margin-right: 6px; font-size: 17px; white-space: nowrap; color: var(--bone); } .tk-acts .tk-thing { --s: clamp(32px, 5vh, 58px); min-height: 44px; } .tk-acts .tk-tip { right: 50%; bottom: calc(100% + 16px); translate: 50% 0; left: auto; }
+.tk-last { position: absolute; z-index: 1; left: 50%; top: -8px; translate: -50% 0; font-size: 16px; line-height: 1; white-space: nowrap; color: var(--bone); }
+.tk-own { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; } .tk-own > small { flex: none; font-size: 17px; line-height: 1; color: var(--dun); } .tk-own > .tk-shards { flex: 0 1 250px; }
+.tk-acts .tk-tip > .k { --c: var(--umber); } @media (max-width: 699px) { .tk-last { left: 10px; translate: none; } }
+@media (max-width: 699px) { .tk-swap { bottom: 50px; width: 40px; margin-left: -20px; padding: 2px 0; font-size: 30px; } .tk-swap > .k { inset: -6px -9px; } }
+@media (max-height: 700px) and (min-height: 501px) and (min-width: 700px) { .tk-swap { bottom: 58px; width: 46px; margin-left: -23px; padding: 2px 0; font-size: 34px; } .tk-swap > .k { inset: -8px -12px; } }

@@ -28,6 +28,7 @@ export class OfficeWindow {
   private readonly root: HTMLElement;
   private readonly rosters = new Map<string, HTMLElement>();
   private rosterTimer = 0;
+  private readonly buttons = new Map<WorkId, HTMLElement>();
 
   constructor(
     parent: HTMLElement,
@@ -44,6 +45,7 @@ export class OfficeWindow {
     for (const place of economy.workplaces) {
       const button = element('office-place', places, 'button') as HTMLButtonElement;
       button.type = 'button';
+      this.buttons.set(place.id, button);
       const icon = element('office-place-icon', button, 'img') as HTMLImageElement;
       icon.src = spriteUrl(PLACE_ICONS[place.id]);
       icon.alt = '';
@@ -66,6 +68,14 @@ export class OfficeWindow {
     return addTalkButton(this.root, onTalk);
   }
 
+  /** 부탁을 하러 온 작업장에 테두리를 두른다. 창을 닫으면 없어진다 */
+  want(place?: WorkId) {
+    for (const [id, button] of this.buttons) {
+      button.classList.toggle('quest-place', id === place);
+      if (id === place) button.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   open() {
     if (this.root.hidden) sound.play('ui_open');
     this.root.hidden = false;
@@ -77,6 +87,7 @@ export class OfficeWindow {
   close() {
     if (!this.root.hidden) sound.play('ui_close');
     this.root.hidden = true;
+    this.want();
     window.clearInterval(this.rosterTimer);
   }
 

@@ -98,15 +98,17 @@ export class HandShow {
               ? [{ transform: put(8, 12, up) }, { transform: put(0, 0), offset: 0.12 }, { transform: put(0, 0), offset: 0.9 }, { transform: put(8, 12, up) }]
               : [
                   { transform: put(6, 10, up), opacity: 0 },
-                  { transform: put(0, 0), opacity: 1, offset: 0.18 },
-                  { transform: put(dx, dy), opacity: 1, offset: 0.78 },
+                  { transform: put(0, 0), opacity: 1, offset: 0.14 },
+                  // 어디를 잡는지 보이게 잡은 채 잠깐 머문다
+                  { transform: put(0, 0), opacity: 1, offset: 0.36 },
+                  { transform: put(dx, dy), opacity: 1, offset: 0.82 },
                   { transform: put(dx, dy, up), opacity: 0 },
                 ];
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.hand.style.transform = put(0, 0);
       return;
     }
-    this.motion = this.hand.animate(frames, { duration: { rub: 2100, turn: 1700, tap: 1000, hold: 2600, drag: 1900 }[kind], iterations: Infinity, easing: kind === 'rub' || kind === 'turn' ? 'linear' : 'ease-in-out' });
+    this.motion = this.hand.animate(frames, { duration: { rub: 2100, turn: 1700, tap: 1000, hold: 2600, drag: 2200 }[kind], iterations: Infinity, easing: kind === 'rub' || kind === 'turn' ? 'linear' : 'ease-in-out' });
   }
 
   hide() {

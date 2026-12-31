@@ -35,6 +35,12 @@ const PAGES: Record<string, { x: number; y: number; w: number; size: number; ink
   'visitor_11-2': { x: 610, y: 146, w: 560, size: 32, ink: '#2a1a16', turn: 0 },
   'visitor_06-2': { x: 768, y: 322, w: 235, size: 27, ink: '#eaf7ff', turn: .07 },
 };
+/** 할 일 한 줄이 말하는 자리와 어긋나 그림에서 다시 잰 손짓의 자리. 그 밖은 서버가 준 자리를 쓴다 */
+const SPOTS: Record<string, Point[]> = {
+  'visitor_04-1': [[.46,.69],[.46,.82]],
+  'visitor_04-4': [[.5,.7]],
+  'visitor_05-2': [[.612,.66],[.42,.54]],
+};
 /** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
 const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
@@ -95,7 +101,7 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
   close.onclick = () => modal.close();
   let unhook: (() => void) | undefined = painting ? undefined : closeOnBack(() => modal.close());
   const kind = hand.do;
-  const at = hand.pairs?.length ? hand.pairs.flat() : hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const at = hand.pairs?.length ? hand.pairs.flat() : SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
   const layers = painting && reveal(field, back.src, painting.direction);
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
@@ -170,6 +176,9 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
     if (place || (painting && kind === 'pull')) {
       u = (u+end()[0])/2;
       v = (v+end()[1])/2;
+    } else if (at.length === 2 && Math.abs(at[1][0]-at[0][0])*width < w-80) {
+      // 끌기 시작하는 자리와 끝나는 자리를 함께 보인다
+      u = (at[0][0]+at[1][0])/2;
     }
     changed = true;
     x = Math.round(Math.max(w-width, Math.min(0, w/2 - width*u)));
