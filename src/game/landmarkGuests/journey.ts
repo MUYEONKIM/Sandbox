@@ -31,13 +31,15 @@ async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: 
   const npc = person.speaker ?? person.id;
   const name = npc !== person.id && (await loadNpcContent([npc]))?.get(npc);
   if (!host.alive()) return null;
+  const cast: Record<string, string> = { [npc]: name || '???' };
+  for (const line of script) if (line.누가) cast[line.누가] = line.누가;
   return new Promise<Picks | null>(resolve => {
     const modal = openHeartReplay(host.parent, {
       npc, seq: 0, title: '', slot: 'any', backdrop: null, script, flags: {}, memory: {},
-      cast: { [npc]: name || '???' }, again: false, ending: false, join: person.join,
+      cast, again: false, ending: false, join: person.join,
     }, {
       still: backdrop ? undefined : host.still, backdrop, me: host.me, slot: heartBook.slotNow(),
-      portraitOf: id => backdrop ? undefined : storyPortrait(id), fond: () => true,
+      portraitOf: id => backdrop ? undefined : storyPortrait(id === name ? npc : id === npc ? id : person.id), fond: () => true,
       cover: host.cover, closed: result => { unhook(); resolve(result); },
     });
     const unhook = closeOnBack(() => modal.close());
@@ -80,7 +82,7 @@ async function view(host: Host, step: JourneyStep) {
             return;
           }
           const next = lines[i++];
-          line.textContent = next.지문 ?? next.글 ?? '';
+          line.textContent = next.지문 ?? [next.누가, next.글].filter(Boolean).join('  ');
         };
         line.onclick = advance;
         advance();

@@ -1,4 +1,4 @@
-import { Shape, ShapeGeometry, MeshBasicMaterial, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
+import { CanvasTexture, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -25,7 +25,7 @@ export function build(kit: Kit) {
   sky.stars.value = 0;
 
   // 얼음벽: 울퉁불퉁한 면이 양옆을 두른다. 빛이 닿은 자리는 맑아져 안의 것이 비친다
-  const wallU = { ...u, map: { value: place.texture('ice-wall') }, spot: { value: new V(0, 1.6, -3) }, size: { value: 1 }, all: { value: 0 } };
+  const wallU = { ...u, hasWing: { value: false }, wing: { value: null as CanvasTexture | null }, map: { value: place.texture('ice-wall') }, spot: { value: new V(0, 1.6, -3) }, size: { value: 1 }, all: { value: 0 } };
   const pos: number[] = [], uv: number[] = [];
   for (const s of [-1, 1]) {
     const cols = 26, lines = 12, lump = Array.from({ length: (cols + 1) * (lines + 1) }, () => rand());
@@ -43,7 +43,7 @@ export function build(kit: Kit) {
   const sheet = new Mesh(geo, new ShaderMaterial({
     uniforms: wallU, transparent: true, side: DoubleSide,
     vertexShader: 'varying vec2 v;varying vec3 w,n;void main(){v=uv;w=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 spot;uniform float size,all;varying vec2 v;varying vec3 w,n;
+    fragmentShader: `${glsl}uniform sampler2D map,wing;uniform bool hasWing;uniform vec3 spot;uniform float size,all;varying vec2 v;varying vec3 w,n;
       void main(){
         vec2 r=mat2(.8,.6,-.6,.8)*v*.83+.31;vec3 t=mix(texture2D(map,v).rgb,texture2D(map,r).rgb,smoothstep(.38,.62,noise(v*1.9+3.)));float g=dot(t,vec3(.2,.5,.3));
         float d=distance(w,spot)/size;d+=(noise(w.xy*5.+w.z*4.)-.5)*.22;
@@ -55,8 +55,15 @@ export function build(kit: Kit) {
         k+=vec3(1.,.84,.55)*pow(g,4.)*halo*.8;
         float ring=smoothstep(.16,.0,abs(d-.98))*.24;k+=vec3(1.,.74,.42)*ring*g;
         k+=sparkle(v*70.,.97)*1.3*vec3(1.,.92,.75)*(halo*1.4+.14+all*.4);
-        
-        gl_FragColor=vec4(k,mix(.92,.03+.42*pow(g,2.),near));
+        float alpha=mix(.92,.03+.42*pow(g,2.),near);
+        if(hasWing){
+          vec2 p=vec2(.5+(1.05-atan(-w.x,-w.z))*.98,(w.y-.53)/2.36);
+          p.y= .12+(p.y-.12)*(1.+.045*sin(time*1.25));
+          float shade=texture2D(wing,p+m.xy*.009).a;
+          k=mix(k,k*.22+vec3(.005,.012,.035),shade);
+          alpha=max(alpha,shade*.84);
+        }
+        gl_FragColor=vec4(k,alpha);
       }`,
   }));
   sheet.frustumCulled = false;
@@ -76,22 +83,23 @@ export function build(kit: Kit) {
   });
   // 랜드마크의 손님
   const shadow = (visible: boolean) => {
+    wallU.wing.value?.dispose();
+    wallU.wing.value = null;
+    wallU.hasWing.value = visible;
     if (!visible) return;
-    const wing = new Shape();
-    wing.moveTo(-1.15, -.7);
-    wing.quadraticCurveTo(-.58, 1.15, .3, .98);
-    wing.lineTo(.52, 1.24);
-    wing.lineTo(.49, .95);
-    wing.quadraticCurveTo(1.06, .78, 1.46, -.28);
-    wing.quadraticCurveTo(.79, .18, .82, -.62);
-    wing.quadraticCurveTo(.24, -.07, .12, -.75);
-    wing.quadraticCurveTo(-.34, -.23, -1.15, -.7);
-    const mesh = new Mesh(new ShapeGeometry(wing), new MeshBasicMaterial({ color: 0x102034, side: DoubleSide, transparent: true, opacity: .76 }));
-    mesh.position.copy(around(.94, wall + .32, 1.95));
-    mesh.rotation.y = .94;
-    mesh.renderOrder = 3;
-    scene.add(mesh);
-    kit.yaw = .94;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 384;
+    const pen = canvas.getContext('2d')!;
+    pen.filter = 'blur(5px)';
+    pen.fillStyle = '#fff';
+    pen.fill(new Path2D('M26 344 Q59 145 204 94 L219 58 L232 84 Q276 67 309 68 L346 19 L340 73 Q445 110 495 248 Q400 166 362 284 Q297 200 251 308 Q176 253 144 341 Q96 310 26 344Z'));
+    pen.globalCompositeOperation = 'destination-out';
+    pen.lineWidth = 8;
+    pen.globalAlpha = .35;
+    pen.stroke(new Path2D('M144 335 Q179 178 335 79 Q262 166 251 305 M337 79 Q373 193 363 279'));
+    wallU.wing.value = new CanvasTexture(canvas);
+    kit.yaw = 1.05;
   };
   // 얼음 뒤의 어둠
   const back = new Solid();
@@ -229,6 +237,6 @@ export function build(kit: Kit) {
       air(.05, 210 + 50 * Math.sin(t * .3));
       flameSound(.006 + .006 * Math.abs(swing));
     },
-    dispose: place.dispose,
+    dispose() { wallU.wing.value?.dispose(); place.dispose(); },
   };
 }
