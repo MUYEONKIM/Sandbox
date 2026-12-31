@@ -7,6 +7,7 @@ import { INK_ART } from '../trip/ink';
 import { load, src } from '../trip/kit';
 import letterSkin from '../trip/letters.css?inline';
 import type { PlainWindow } from '../trip/plain';
+import riteSkin from '../trip/rite.css?inline';
 import roadSkin from '../trip/road.css?inline';
 import { tripShell } from '../trip/shell';
 import { steady } from '../trek/window';
@@ -18,7 +19,6 @@ import { endPage } from './end';
 import { matePage } from './mate';
 import { betweenPage } from './between';
 import { fightPage } from './fight';
-import { againPage } from './again';
 import { tellAll } from './story';
 import { talesPage } from './tales';
 import { teamPage } from './team';
@@ -37,8 +37,8 @@ export interface ChapterHost {
   cover(on: boolean): void;
   /** 이야기 한 편을 지금의 이야기 창으로. 끝까지 봤으면 고른 말, 닫았으면 null */
   tell(scene: HeartScene): Promise<Record<string, string> | null>;
-  /** 갈림길 원정의 창을 연다 */
-  crossroads(): PlainWindow;
+  /** 갈림길 원정의 창을 연다. 그 창의 [지도]는 home을 부른다 */
+  crossroads(home: () => void): PlainWindow;
   /** 남아 있는 사냥 부탁의 적(id나 이름) */
   hunted?(): readonly string[];
 }
@@ -51,7 +51,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   const shell = tripShell(host.parent, '동료 원정', { help: () => chapterHelp(saga?.chapter(saga.run?.chapter ?? saga.at.chapter)?.region), cover: host.cover });
   const { modal, root } = shell;
   const style = document.createElement('style');
-  style.textContent = `${roadSkin}\n${letterSkin}\n${trekSkin}\n${skin}`;
+  style.textContent = `${roadSkin}\n${riteSkin}\n${letterSkin}\n${trekSkin}\n${skin}`;
   const shade = document.createElement('i');
   shade.className = 'tk-shade';
   const hold = document.createElement('div');
@@ -78,7 +78,11 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   const leave = shell.button('그만두기', '이번 에피소드 그만두기', askQuit);
   const back = shell.button('지도', '챕터 지도로', () => {
     sound.play('ui_click');
-    void show('book');
+    // 결과에서는 그 결과를 닫고 지도로 간다
+    if (saga?.run?.stage === 'end') void ask(() => saga!.done(), ends.signal).then((ok) => {
+      if (ok) void show('book');
+    });
+    else void show('book');
   });
   leave.hidden = back.hidden = true;
   // 결과와 싸움 사이에서는 ?를 치운다(제목과 별이 그 자리까지 온다)
@@ -97,7 +101,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   }
   const pageFor = (stage: Stage): Page => {
     const run = saga!.run;
-    if (run) return { fight: fightPage, break: betweenPage, again: againPage, end: endPage }[run.stage](stage);
+    if (run) return { fight: fightPage, break: betweenPage, again: endPage, end: endPage }[run.stage](stage);
     return { mate: matePage, team: teamPage, tales: talesPage, book: bookPage }[place](stage, who);
   };
   /** 지금 판에 맞는 화면으로 바꾼다. 부른 때부터 앞의 화면은 눌리지 않는다 */
@@ -128,7 +132,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const next = pageFor(stage);
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
-    back.hidden = !!run || to === 'book';
+    back.hidden = run ? run.stage !== 'end' : to === 'book';
     help.hidden = !!run && run.stage !== 'fight';
     if (leave.hidden) quitAsk?.close();
     if (gone) gone.el.inert = true;
@@ -177,7 +181,10 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   }
   function crossroads() {
     modal.close();
-    now = host.crossroads();
+    now = host.crossroads(() => {
+      now.close();
+      now = openChapters(host);
+    });
   }
   function askQuit() {
     if (quitAsk?.isOpen || asking) return;
@@ -213,6 +220,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     window.removeEventListener('resize', later);
     quitAsk?.close();
     ends.abort();
+    if (page?.el.dataset.at === 'ch-end') saga?.seen();
     page?.close?.();
     saga?.close();
     sound.overlay(null);

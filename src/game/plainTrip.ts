@@ -254,7 +254,7 @@ export class PlainTrip {
         const [x, y] = BETWEEN_MAPS[map].run!.enter.at;
         this.host.travel(map, { x, y });
       };
-      const usual = () => w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
+      const usual = (home?: () => void) => w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
         const land = region?.id ?? 'plain';
         if (road?.lands.has(land)) return road.go(two, land, heroes, food, pal);
         if (region && !canWalkLand(region)) {
@@ -264,7 +264,7 @@ export class PlainTrip {
         this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));
-      }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined);
+      }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined, home);
       // 챕터 원정이 켜져 있으면 바로 챕터 화면이고, 깊은 원정(시험판)만 켜져 있으면 문이 먼저 뜬다
       if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, tell: (scene) => this.host.tell(scene), crossroads: usual, hunted });
       else this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();

@@ -8,9 +8,9 @@ import { readyBrush } from '../trip/roadInk';
 import { arrows } from '../trip/road';
 import { bookRun } from '../trip/roadMap';
 import { ATK, HP, named, shard } from '../trek/parts';
-import { lootHtml } from './loot';
+import { lootHtml, tellGear } from './loot';
 import { chapterMap } from './map';
-import { DEF, figureArt, gauge, num, push, ratio, short, standing, star, TO } from './parts';
+import { DEF, figureArt, gauge, goals, num, push, ratio, short, standing, TO } from './parts';
 import { calm, click, pageOf, wait, type Page, type Stage } from './stage';
 
 /** 결과가 열린 뒤 누르기를 받기까지. 단추도 그때 나온다 */
@@ -21,7 +21,7 @@ const RISE_MS = 760;
 
 /**
  * 결과(2026-12-31): 위에 온 길, 아래에 다섯의 경험치와 레벨. 오른 사람은 뒤의 획이 불빛으로 솟고, 오른 공격, 방어, 체력이 적힌다.
- * 졌을 때는 같은 화면에서 권장 레벨과 평균 레벨이 별 대신 서고, 큰 단추는 [동료 키우기]다. 셈은 모두 서버가 한 것(run.end)이다.
+ * 졌을 때는 같은 화면에서 권장 레벨과 평균 레벨이 별 대신 서고, 큰 단추는 그때 할 수 있는 일 하나다(lostWays). 셈은 모두 서버가 한 것(run.end)이다.
  */
 export function endPage(stage: Stage): Page {
   const { saga, shell, signal } = stage;
@@ -52,15 +52,30 @@ export function endPage(stage: Stage): Page {
   ].join('');
   // 팀에 없는 사람의 조각과 장비는 아래 한 줄에
   const others = Object.fromEntries(Object.entries(end.shards).filter(([id]) => !end.heroes.some((h) => h.id === id)));
-  const loot = lootHtml(saga, others, end.gear);
-  const count = again ? `<span class="ch-count">${end.wins}번 이김${end.tried > end.wins ? ', 1번 짐' : ''}</span>` : '';
+  const loot = lootHtml(saga, others, end.gear, 0, end.foods ?? []);
+  const count = again ? `<span class="ch-count">${end.wins}번 이김</span>` : '';
   const el = pageOf(
     'ch-end',
-    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${end.won ? `<span class="ch-stars big" role="img" aria-label="별 ${end.stars.filter(Boolean).length}">${[0, 1, 2].map((i) => star(i < end.stars.filter(Boolean).length)).join('')}</span>` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${end.mean < end.level ? 'low' : ''}">Lv. ${end.mean}</b></span>`}${count}</header>
-    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `${push('raise red', '동료 키우기', 5)}${push('re', '다시 도전', 2)}`}</div></section>`,
+    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${end.mean < end.level ? 'low' : ''}">Lv. ${end.mean}</b></span><p class="ch-word">${end.heroes.some((h) => h.now.level > h.was.level) ? '<b>레벨이 올랐습니다. 다시 해 볼 만합니다.</b>' : ''}${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p>`}${count}</header>
+    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : '<span class="ch-lost"></span>'}</div></section>`,
     'ch',
   );
   el.classList.toggle('lost', !end.won);
+  tellGear(el);
+  /** 바로 앞의 이긴 에피소드: 오늘 되풀이할 수 있을 때만 */
+  const before = saga.book.episodes.filter((e) => e.wins && (e.chapter < at.chapter || (e.chapter === at.chapter && e.no < at.no))).at(-1);
+  const ready = saga.team.find((id) => saga.hero(id));
+  const doable = () => saga.team.find((id) => saga.todo(id).any);
+  const hungry = () => saga.book.foods.some((f) => f.count > 0) && saga.team.some((id) => { const h = saga.hero(id); return !!h && h.meals < h.mealMax && h.level < h.cap; });
+  /** 진 뒤의 단추들. 큰 것은 하나: 오른 사람이 있으면 다시 도전, 할 일이나 요리가 있으면 동료 키우기, 권장보다 낮고 되풀이가 남았으면 앞 에피소드 */
+  function lostWays() {
+    const box = el.querySelector<HTMLElement>('.ch-lost');
+    if (!box) return;
+    const redo = before && saga.book.again.n < saga.book.again.max;
+    const best = end.heroes.some((h) => h.now.level > h.was.level) ? 're' : doable() || hungry() ? 'raise' : redo && end.mean < end.level ? 'redo' : 're';
+    const ways = [['re', '다시 도전'], ['raise', '동료 키우기'], ...(redo ? [['redo', `${before!.chapter}-${before!.no} 되풀이`]] : [])];
+    box.innerHTML = ways.sort((a, b) => Number(b[0] === best) - Number(a[0] === best)).map(([cls, text], i) => push(`${cls} ${i ? '' : 'red'}`, text, i ? 2 + i : 5)).join('');
+  }
   const strip = el.querySelector<HTMLElement>('.ch-strip')!;
   strip.append(map.el);
 
@@ -87,7 +102,10 @@ export function endPage(stage: Stage): Page {
     if (await leave(b, () => undefined)) stage.next('book');
   });
   click(el, '.raise', async (b) => {
-    if (await leave(b, () => undefined)) stage.next('mate', end.lowest);
+    if (await leave(b, () => undefined)) stage.next('mate', doable() ?? end.lowest ?? ready);
+  });
+  click(el, '.redo', async (b) => {
+    if (await leave(b, () => void (saga.at = { chapter: before!.chapter, no: before!.no }))) stage.next('book');
   });
   click(el, '.re', async (b) => {
     saga.at = at;
@@ -129,7 +147,7 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    ready: Promise.all([readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
+    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map.size();
       map.aim(run.no);
@@ -144,11 +162,11 @@ export function endPage(stage: Stage): Page {
       void loadSoon('way-marks', 300);
       stamp(el.querySelector('.ch-here > b')!, 240, 120);
       paint(el.querySelector('.ch-head h1')!, 240, 40);
-      el.querySelectorAll('.ch-stars.big > .on').forEach((s, i) => stamp(s, 220, 260 + i * 130));
+      el.querySelectorAll('.ch-goals > .on > .ch-star').forEach((s, i) => stamp(s, 220, 260 + i * 130));
       const fresh = el.querySelector('.ch-spot.fresh .fig');
       if (fresh) stamp(fresh, 260, 760);
       el.querySelectorAll('.ch-new, .ch-loot > .ch-got').forEach((x, i) => paint(x, 240, 700 + i * 120));
-      el.querySelectorAll('.ch-acts > .ch-go').forEach((b, i) => paint(b, 240, HOLD_MS - 200 + i * 60));
+      el.querySelectorAll('.ch-acts .ch-go').forEach((b, i) => paint(b, 240, HOLD_MS - 200 + i * 60));
       fill();
       await wait(0);
     },

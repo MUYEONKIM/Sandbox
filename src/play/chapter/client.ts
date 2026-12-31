@@ -1,11 +1,12 @@
 import { refreshHunt } from '../../game/landmarkGuests/route';
 import {
-  chapterAgain, chapterBox, chapterDone, chapterFeed, chapterMoves, chapterNext, chapterOpen, chapterQuit, chapterReplay, chapterStart, chapterStory, chapterTold,
-  type Chapter, type ChapterBook, type ChapterBoxed, type ChapterFed, type ChapterHero, type ChapterRun, type Episode,
+  chapterAgain, chapterBox, chapterDone, chapterFeed, chapterFork, chapterForks, chapterMoves, chapterNext, chapterOpen, chapterQuit, chapterStart, chapterStory, chapterTold,
+  type Chapter, type ChapterBook, type ChapterBoxed, type ChapterFed, type ChapterForks, type ChapterHero, type ChapterRun, type Episode,
 } from '../../net/chapter';
-import { heroOpen, heroPromote, type HeroBook } from '../../net/run';
+import { gearBag, gearEquip, heroEquip, heroOpen, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type RunGear } from '../../net/run';
 import { TripError } from '../../net/trip';
 import type { TripRules } from '../../game/tripRules';
+import { readGear, wornBy, type GearStore } from '../trip/bag';
 import { TripRun } from '../trip/run';
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
@@ -134,20 +135,12 @@ export class Saga {
     const got = await this.send(() => chapterStart(chapter, no, team));
     this.adopt(got.run, got.rules);
   }
-  /** 되풀이. 봇이 푸는 동안 화면이 멈추지 않는다. 한 번에 끝까지 간다 */
+  /** 되풀이. 싸우지 않고 바로 결과가 온다 */
   async again(times: 1 | 5) {
     const { chapter, no } = this.at;
     const team = [...this.team];
     const got = await this.send(() => chapterAgain(chapter, no, team, times));
     this.adopt(got.run, got.rules);
-    await this.replay();
-  }
-  /** 받아 둔 되풀이를 풀어 보낸다(끊겼다가 이은 때도) */
-  async replay() {
-    const run = this.r;
-    const picks = await chapterReplay(this.rules!, run);
-    const { run: ended } = await this.send(() => chapterMoves(run.fight!.run.id, 0, picks));
-    if (ended) this.adopt(ended);
   }
   async next() {
     const { id, step } = this.r;
@@ -178,6 +171,7 @@ export class Saga {
   async done() {
     const { id } = this.r;
     await this.until(() => chapterDone(id));
+    if (this.run?.end?.gear.length) this.stale();
     await this.reload();
   }
 
@@ -210,6 +204,7 @@ export class Saga {
       const got = await this.until(() => chapterBox(chapter, stars));
       const c = this.chapter(chapter)!;
       c.boxes = c.boxes.map((b) => (b.stars === stars ? got.box : b));
+      if (got.gear) this.stale();
       return got;
     } catch (e) {
       if (!(e instanceof TripError) || e.message !== 'bad box') throw e;
@@ -220,6 +215,7 @@ export class Saga {
   async promote(who: string) {
     await heroPromote(who, this.hero(who)!.grade!);
     this.skills = null;
+    this.branches.delete(who);
     await this.reload();
   }
   /** 기술의 이름과 열리는 등급. 받지 못하면 null(사람의 화면은 기술 없이 뜬다) */
@@ -228,6 +224,90 @@ export class Saga {
       this.skills = null;
       return null;
     }));
+  }
+
+  /** 기술 넷을 바꾼다. 먼저 바뀐 모습으로 두고, 거절되면 되돌린다 */
+  async pick(book: HeroBook, who: string, picks: HeroPicks) {
+    const was = book.roster;
+    book.roster = { ...was, [who]: { ...was[who], skills: picks } };
+    try {
+      book.roster = await heroEquip(who, picks);
+    } catch (e) {
+      book.roster = was;
+      throw e;
+    }
+    await this.reload();
+  }
+
+  private readonly branches = new Map<string, Promise<ChapterForks['skills']>>();
+  /** 배운 기술의 갈래들. 고른 것과 고를 수 있는 수는 hero(who)의 것이 늘 새것이다. 받지 못하면 빈다 */
+  forks(who: string): Promise<ChapterForks['skills']> {
+    let got = this.branches.get(who);
+    if (!got) {
+      got = chapterForks(who).then(
+        (x) => x.skills,
+        () => {
+          this.branches.delete(who);
+          return [];
+        },
+      );
+      this.branches.set(who, got);
+    }
+    return got;
+  }
+  /** 갈래를 고른다. null이면 비운다 */
+  async fork(who: string, pos: number, id: string | null) {
+    this.book.heroes[who] = await this.until(() => chapterFork(who, pos, id));
+  }
+
+  /** 읽어 둔 장비. 얻은 뒤에는 stale로 다시 읽게 한다 */
+  readonly gear: GearStore = { bag: null };
+  private packing: Promise<void> | null = null;
+  packs(): Promise<void> {
+    return (this.packing ??= readGear(this.gear).then(() => {
+      if (!this.gear.bag) this.packing = null;
+    }));
+  }
+  private stale() {
+    this.packing = null;
+  }
+  /** 첫 묶음(100점) 뒤의 것까지 읽는다. 하나를 고를 때만 쓴다 */
+  async unpack() {
+    await this.packs();
+    for (let next = this.gear.bag?.next; next; next = this.gear.bag?.next) {
+      const more = await gearBag(next).catch(() => null);
+      if (!more || !this.gear.bag || this.gear.bag.next !== next) return;
+      this.gear.bag = { ...this.gear.bag, pieces: [...this.gear.bag.pieces, ...more.pieces], next: more.next };
+    }
+  }
+  /** 끼운다. 다른 사람이 끼고 있으면 그 사람에게서 먼저 벗긴다. 능력치는 다시 받은 목록의 것이다 */
+  async wear(who: string, piece: RunGear) {
+    const slot = piece.slot;
+    try {
+      if (piece.wearer) await gearEquip(piece.wearer, slot, null);
+      const got = await gearEquip(who, slot, piece.serial);
+      const worn = new Map(got.worn.map((g) => [g.serial, g]));
+      const all = new Map([...(this.gear.bag?.pieces ?? []), ...got.pieces].map((g) => [g.serial, worn.get(g.serial) ?? { ...g, wearer: null }]));
+      this.gear.bag = { ...got, pieces: [...all.values()], next: this.gear.bag ? this.gear.bag.next : got.next };
+    } catch (e) {
+      this.stale();
+      await this.packs();
+      throw e;
+    }
+    await this.reload();
+  }
+  /** 그 사람에게 지금 할 수 있는 일. 단추와 얼굴의 "!"는 모두 이것 하나로 정한다. 장비는 팀에 있는 사람만 본다(가진 동료 모두에게 붙으면 표시가 뜻을 잃는다) */
+  todo(who: string): { rank: boolean; forks: number; gear: GearSlot[]; any: boolean } {
+    const h = this.hero(who);
+    if (!h) return { rank: false, forks: 0, gear: [], any: false };
+    const forks = Math.max(0, h.forkMax - Object.keys(h.forks).length);
+    const rank = !!h.grade && h.cost > 0 && h.shards >= h.cost;
+    const free = this.team.includes(who) ? (this.gear.bag?.pieces ?? []).filter((g) => !g.wearer) : [];
+    const gear = (['weapon', 'coat', 'accessory'] as const).filter((slot) => {
+      const now = wornBy(this.gear, who, slot)?.level ?? -1;
+      return free.some((g) => g.slot === slot && g.level > now);
+    });
+    return { rank, forks, gear, any: rank || forks > 0 || gear.length > 0 };
   }
 
   private fighting: { trip: TripRun; run: () => ChapterRun | null; shut: () => void } | null = null;
@@ -268,6 +348,11 @@ export class Saga {
     return true;
   }
 
+  /** 결과를 본 채로 창을 닫았다: 그 결과는 끝난 것이라 다시 열면 지도부터다 */
+  seen() {
+    const run = this.run;
+    if (run?.stage === 'end') void chapterDone(run.id).catch(() => undefined);
+  }
   /** 화면을 닫는다. 가던 부름은 마저 가고, 끊겨 있으면 그만 보낸다 */
   close() {
     this.closed = true;

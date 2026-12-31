@@ -845,19 +845,30 @@ export const helpDeep = (on: boolean) => void (deep = on);
 let chapters = false;
 /** 돌문이 챕터 화면을 여는지(game/plainTrip.ts와 play/trip/journey.ts가 알린다). 깊은 원정의 글은 나오지 않는다 */
 export const helpChapters = (on: boolean) => void (chapters = on);
-/** 돌문이 챕터 화면을 열면 갈림길은 그 안의 단추로 간다 */
-const viaChapters = (line: string) =>
-  line
-    .replace('돌문에서 떠날 곳과 동료 둘을 고르면', '챕터 화면의 갈림길 단추로 들어갑니다. 떠날 곳과 동료 둘을 고르면')
-    .replace('돌문에서 동료 둘을 골라 어스름 들판으로 떠납니다.', '돌문을 누르면 챕터 화면이 열립니다. 갈림길 단추를 누르고 동료 둘을 골라 떠납니다.')
-    .replace('돌문에서도 떠날 곳으로', '갈림길 단추에서도 떠날 곳으로');
+/** 챕터가 켜져 있을 때의 갈림길: 챕터와 다른 원정이라 그 이름으로 짧게 적는다. 싸움과 땅의 줄은 뒤에 그대로 붙는다 */
+const CROSSROADS = [
+  '챕터와 따로 하는 원정입니다. 떠날 곳과 동료 둘을 고르면 여덟 층의 갈림길 지도가 열립니다. 이어진 칸 가운데 하나를 골라 가고, 여덟 번째 칸에 군주가 있습니다.',
+  '칸은 전투, 강적, 쉼터, 보물, 낯선 곳, 군주입니다. 할 일을 마치면 문이 서고, 들어가면 지도에서 다음 칸을 고릅니다.',
+  '싸움에서 이기거나 상자를 열면 셋 가운데 하나를 챙깁니다. 챙긴 것은 그 판이 끝날 때까지 듣습니다.',
+  '체력은 칸을 옮겨도 이어지고, 쉼터에서 쉬면 찹니다.',
+  '져도 잃는 것은 없습니다. 그 판이 끝나고 마을로 돌아옵니다.',
+  '챕터에서 올린 레벨과 갈래는 들지 않습니다. 등급, 기술, 장비는 같이 씁니다.',
+  '군주를 이기면 갈림길의 다음 지역이 열립니다.',
+  '창을 닫거나 접속이 끊겨도 판은 남습니다. 돌문에서 이어 합니다.',
+  '지도: 지도 단추를 누르면 챕터 지도로 돌아갑니다. 떠난 뒤에는 갈림길 지도가 열립니다.',
+];
 export const helpOf = (id: HelpId): HelpText => {
   const text = HELP_TEXT[id];
   const ours = id.startsWith('chapter');
   const fours = (lines: readonly string[]) => lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]);
   if (ours) return { ...text, lines: fours(text.lines).map((line) => (line.startsWith('자판:') ? KEYS : line)) };
+  if (chapters && (id === 'plains' || id.startsWith('cross'))) {
+    const old = HELP_TEXT[id === 'plains' ? 'crossroad' : id].lines;
+    const fight = old.slice(old.findIndex((line) => line.startsWith('기력:')));
+    return { ...text, title: '갈림길 원정', lines: [...CROSSROADS, ...(letters ? [LETTERS] : []), ...fours(fight)] };
+  }
   const lines = id === 'plains' ? [...text.lines, ...(letters ? [LETTERS] : []), ...(deep && !chapters ? DEEP : [])] : four && id.startsWith('cross') ? fours(text.lines) : text.lines;
-  return { ...text, lines: chapters && (id === 'plains' || id.startsWith('cross')) ? lines.map(viaChapters) : lines };
+  return { ...text, lines };
 };
 
 export function mapHelp(id: MapId): HelpId | null {

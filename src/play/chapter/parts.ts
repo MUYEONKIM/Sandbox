@@ -15,7 +15,19 @@ export const starRow = (list: readonly boolean[]) => {
   const n = list.filter(Boolean).length;
   return `<span class="ch-stars" role="img" aria-label="별 ${n}">${[0, 1, 2].map((i) => star(i < n)).join('')}</span>`;
 };
+/** 별 셋의 조건: 이기기, 모두 서 있기, 정한 차례 안. 받은 것은 밝고 못 받은 것은 흐리다. turns는 이번에 걸린 차례 */
+export const goals = (list: readonly boolean[], limit: number, turns?: number) =>
+  `<span class="ch-goals">${['이기기', '모두 서 있기', `${limit}차례 안${turns !== undefined && !list[2] ? `<em>이번 ${turns}</em>` : ''}`].map((t, i) => `<span class="${list[i] ? 'on' : ''}">${star(list[i])}<small>${t}</small></span>`).join('')}</span>`;
 export const level = (n: number) => `<span class="ch-lv"><small>Lv.</small><b>${n}</b></span>`;
+
+/** 지금 할 수 있는 일이 있다는 표시 */
+export const ASK = '<b class="ch-ask" aria-label="할 수 있는 일이 있음">!</b>';
+
+/** 팀의 어느 줄인지: 앞은 싸우는 셋, 뒤는 기다리는 둘. 팀에 없으면 빈다 */
+export const rankTag = (team: readonly string[], id: string) => {
+  const i = team.indexOf(id);
+  return i < 0 ? '' : `<i class="ch-tag ${i < 3 ? 'near' : ''}">${ink('stroke', 1)}<span>${i < 3 ? '앞' : '뒤'}</span></i>`;
+};
 
 /** 붓으로 그은 단추. 붉은 것은 화면에 하나 */
 export const push = (cls: string, html: string, n = 1) => `<button type="button" class="ch-go ${cls}">${ink('stroke', n)}<span>${html}</span></button>`;
@@ -42,4 +54,13 @@ export const foePic = (id: string, name: string) => {
 export const foesOf = (fights: readonly (readonly string[])[]) => [...new Set([...fights].reverse().flatMap((f) => [...f].reverse()))].reverse();
 /** 방어의 표식(states.webp의 방패) */
 export const DEF = `<i class="ch-def" style="${maskAt(Art.states.guard, 5, 6)}" aria-label="방어"></i>`;
+/** 옆으로 미는 줄: 더 있는 쪽의 끝이 흐려진다. 화면이 놓이거나 크기가 바뀐 때 부른다 */
+export function edges(row: HTMLElement) {
+  const look = () => {
+    row.classList.toggle('ch-more-l', row.scrollLeft > 4);
+    row.classList.toggle('ch-more-r', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  };
+  row.onscroll = look;
+  look();
+}
 export { TO };

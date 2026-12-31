@@ -75,11 +75,13 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
-/** 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
+/** home이 있으면 챕터 화면에서 온 갈림길 원정이다: [지도]가 챕터 지도로 돌아간다.
+ * 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
  * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
-export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null, pal?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }): PlainWindow {
+export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: readonly string[], region?: PlainRegion, heroes?: boolean, food?: string | null, pal?: string | null) => Promise<void>, heroes?: { lands: ReadonlySet<string>; book: Promise<HeroBook | null>; visit?: (map: BetweenMap) => void }, home?: () => void): PlainWindow {
   const visit = heroes?.visit;
-  const shell = tripShell(host.parent, '동료 원정', { help: 'plains', cover: host.cover });
+  const shell = tripShell(host.parent, home ? '갈림길 원정' : '동료 원정', { help: 'plains', cover: host.cover });
+  if (home) shell.button('지도', '챕터 지도로', () => (sound.play('ui_click'), home()));
   const lands = book.regions ?? [];
   let screen: TripScreen | HeroScreen | null = null;
   let map: TripMap | null = null;
@@ -105,6 +107,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         book: mine,
         back: region ? landBack(region) : 'bg-ruin',
         two: book.me.party,
+        title: home && '갈림길 원정',
         onPlace: (at) => (back.hidden = !region && at === 'team'),
         leave: async (two, food, pal) => {
           await go(two, region, true, food, pal);

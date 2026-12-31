@@ -3,7 +3,7 @@ import { ink } from '../trip/ink';
 import { load } from '../trip/kit';
 import { paint, press, shake, stamp } from '../trip/motion';
 import { readyBrush } from '../trip/roadInk';
-import { figureArt, foePic, foesOf, level, mark, push, short, standing, star } from './parts';
+import { ASK, edges, figureArt, foePic, foesOf, goals, level, mark, push, short, standing, star } from './parts';
 import { chapterMap, type ChapterMap } from './map';
 import { boxed } from './loot';
 import { click, pageOf, type Page, type Stage } from './stage';
@@ -33,7 +33,7 @@ export function bookPage(stage: Stage): Page {
         const shut = doorOf(c.no);
         const on = c.no === saga.at.chapter;
         const ready = c.boxes.some((b) => b.ready && !b.got);
-        const chests = on && !shut && c.boxes.length ? `<button type="button" class="ch-box ${ready ? 'ready' : ''}" ${ready ? '' : 'tabindex="-1"'} aria-label="별 상자 ${c.boxes.map((b) => `${b.stars}${b.got ? ' 받음' : ''}`).join(', ')}">${c.boxes.map((b) => `<i class="${b.got ? 'got' : b.ready ? 'can' : ''}">${mark('chest')}<small>${b.stars}</small></i>`).join('')}${ready ? '<b class="ch-ask">!</b>' : ''}</button>` : '';
+        const chests = on && !shut && c.boxes.length ? `<button type="button" class="ch-box ${ready ? 'ready' : ''}" aria-label="별 상자 ${c.boxes.map((b) => `${b.stars}${b.got ? ' 받음' : ''}`).join(', ')}">${c.boxes.map((b) => `<i class="${b.got ? 'got' : b.ready ? 'can' : ''}">${mark('chest')}<small>${b.stars}</small></i>`).join('')}${ready ? '<b class="ch-ask">!</b>' : ''}</button>` : '';
         return `<div class="ch-tab ${on ? 'on' : ''} ${shut ? 'shut' : ''}" data-no="${c.no}">${ink('stroke', on ? 5 : c.no % 4)}<button type="button" class="ch-land-pick" ${on ? 'aria-current="true"' : ''}><b><small>${c.no}챕터</small>${c.name}</b><span>${shut || `${star(true)}${c.stars} / 30${!on && ready ? '<b class="ch-ask">!</b>' : ''}`}</span></button>${chests}</div>`;
       })
       .join('');
@@ -43,6 +43,7 @@ export function bookPage(stage: Stage): Page {
   function showTab() {
     const on = tabs.querySelector<HTMLElement>('.ch-tab.on');
     if (on) tabs.scrollLeft = on.offsetLeft - Math.max(0, tabs.clientWidth - on.offsetWidth) / 2;
+    edges(tabs);
   }
   function drawMap() {
     const c = saga.chapter(saga.at.chapter)!;
@@ -55,15 +56,23 @@ export function bookPage(stage: Stage): Page {
   const mean = () => Math.floor(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
   function drawInfo() {
     const e = saga.episode(saga.at)!;
-    $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p><div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}"><small>권장</small><b>Lv. ${e.level}</b></span></div>`;
+    $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p>${goals(e.stars, e.turns)}<div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}"><small>권장</small><b>Lv. ${e.level}</b></span></div>`;
     const before = e.no > 1 ? `${e.chapter}-${e.no - 1}` : `${e.chapter - 1}챕터`;
     const { n, max } = book.again;
     $('.ch-acts').innerHTML = `${e.open ? push('ch-start red', '출발', 5) : `<b class="ch-shut">${before}${e.no > 1 && /[136780]$/.test(before) ? '을' : '를'} 깨면 열림</b>`}
-      ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', '×5', 3)}</div>` : ''}${push('ch-mates', '동료', 2)}`;
+      ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', '×5', 3)}</div>` : ''}${push('ch-mates', `동료<span class="ch-todo"></span>`, 2)}`;
     for (const b of el.querySelectorAll<HTMLButtonElement>('.ch-times')) b.disabled = n >= max;
+    drawAsk();
+  }
+  /** [동료] 단추와 다섯의 얼굴에 붙는 "!" */
+  function drawAsk() {
+    for (const b of el.querySelectorAll<HTMLElement>('.ch-five .ch-mate')) b.querySelector('.ch-todo')!.innerHTML = saga.todo(b.dataset.id!).any ? ASK : '';
+    const at = el.querySelector('.ch-mates .ch-todo');
+    if (at) at.innerHTML = Object.keys(book.heroes).some((id) => saga.todo(id).any) ? ASK : '';
   }
   function drawFive() {
-    $('.ch-five').innerHTML = saga.team.map((id, i) => `<button type="button" class="ch-mate ${i < 3 ? 'front' : 'back'}" data-id="${id}" aria-label="${saga.name(id)} 레벨 ${saga.hero(id)?.level}, ${i < 3 ? '앞' : '뒤'}">${standing(id, i)}<span class="ch-who">${short(saga.name(id))}</span>${level(saga.hero(id)?.level ?? 1)}</button>`).join('');
+    $('.ch-five').innerHTML = saga.team.map((id, i) => `<button type="button" class="ch-mate ${i < 3 ? 'front' : 'back'}" data-id="${id}" aria-label="${saga.name(id)} 레벨 ${saga.hero(id)?.level}, ${i < 3 ? '앞' : '뒤'}">${standing(id, i)}<span class="ch-who">${short(saga.name(id))}</span>${level(saga.hero(id)?.level ?? 1)}<span class="ch-todo"></span></button>`).join('');
+    drawAsk();
   }
   function choose(no: number) {
     if (no === saga.at.no) return;
@@ -88,13 +97,25 @@ export function bookPage(stage: Stage): Page {
       if (await stage.ask(async () => void (got = await saga.box(no, box.stars)))) {
         drawTabs();
         if (got) await boxed(stage, el, got);
+        await saga.packs();
+        if (signal.aborted) return;
+        drawAsk();
       }
       busy = false;
       return;
     }
+    // 아직 열 수 없는 것도 누르면 까닭이 보인다
+    if (b.matches('.ch-box')) {
+      sound.play('deny');
+      press(b);
+      const c = saga.chapter(no)!;
+      const next = c.boxes.find((x) => !x.got);
+      return stage.say(next ? `별 ${next.stars}개에 열립니다 · 지금 ${c.stars}개` : '상자를 모두 열었습니다', 2400);
+    }
     if (doorOf(no)) {
       sound.play('deny');
-      return void shake(tab, 0.6);
+      shake(tab, 0.6);
+      return stage.say(saga.chapter(no)!.ready ? `${no - 1}챕터를 깨면 열립니다` : '아직 준비하고 있습니다', 2400);
     }
     if (no === saga.at.chapter) return void press(tab);
     sound.play('paper');
@@ -124,7 +145,7 @@ export function bookPage(stage: Stage): Page {
     if (b.matches('.ch-mate, .ch-mates')) {
       sound.play('ui_click');
       press(b);
-      return stage.next(b.matches('.ch-mates') ? 'mate' : 'team', b.dataset.id);
+      return stage.next(b.matches('.ch-mates') ? 'mate' : 'team');
     }
     busy = true;
     sound.play(b.matches('.ch-start') ? 'run_take' : 'ui_click');
@@ -161,6 +182,7 @@ export function bookPage(stage: Stage): Page {
       } else map.size();
     },
     shown() {
+      void saga.packs().then(() => !signal.aborted && drawAsk());
       stamp(el.querySelector('.ch-here > b')!, 220, 120);
       paint($('.ch-info h1'), 240, 60);
       const go = el.querySelector('.ch-start');
