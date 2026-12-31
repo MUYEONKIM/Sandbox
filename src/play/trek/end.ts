@@ -54,7 +54,7 @@ export function endPage(stage: Stage): Page {
   const el = pageOf(
     'tk-end',
     `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
-    <h1 class="tk-title">${named(TITLE[run.status], 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>${end.fresh ? `<p class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</p>` : ''}
+    <h1 class="tk-title">${named(TITLE[run.status], 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>${end.fresh && run.wins ? `<p class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</p>` : ''}
     <div class="tk-sum"><div class="tk-ones n${mates.length + bars.length}">${mates.map((m, i) => column(m.id, m.tier, i)).join('')}${bars.map(meetBar).join('')}</div>
     <div class="tk-acts">${end.gear.length ? `<span class="tk-gears">${end.gear.slice(0, 6).map((g) => gearPic(g, 96)).join('')}</span>` : ''}${act('again red', '다시 떠나기', 5)}${act('town', '마을로', 2)}</div></div>`,
   );

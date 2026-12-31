@@ -38,7 +38,11 @@ export function openTrek(host: { parent: HTMLElement; cover(on: boolean): void }
   style.textContent = `${roadSkin}\n${letterSkin}\n${skin}`;
   const shade = document.createElement('i');
   shade.className = 'tk-shade';
-  root.append(style, shade);
+  // 첫 답이 올 때까지 빈 창이 아니다. 늦어지면 모닥불이 살아 있다
+  const hold = document.createElement('div');
+  hold.className = 'tk-hold';
+  hold.innerHTML = `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="tk-dim"></i><i class="tk-fire"></i>`;
+  root.append(style, hold, shade);
   const url = (name: string) => `url(${new URL(src(name), location.href).href})`;
   for (const [key, name] of [['--img-paper', 'map-paper'], ['--tk-shade', 'team-shade'], ['--tk-ask', 'team-ask']]) (root.host as HTMLElement).style.setProperty(key, url(name));
   for (const n of ['faces', 'marks', 'states', 'way-marks', 'marks-forks', ...INK_ART]) void load(n);
@@ -79,6 +83,7 @@ export function openTrek(host: { parent: HTMLElement; cover(on: boolean): void }
     gone?.close?.();
     gone?.el.remove();
     page = next;
+    hold.remove();
     root.append(next.el);
     if (run.stage !== 'fight') sound.overlay(run.stage === 'rest' || run.stage === 'lord' ? 'trip_camp' : null);
     next.size?.();
