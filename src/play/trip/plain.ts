@@ -439,7 +439,7 @@ export function openPlainNook(
           show(
             what === 'a' ? event.got : event.passed,
             [],
-            `<div class="mend got">${got.gift ? `<span>${ink('splat', 2)}${giftIcon(got.gift)}<b class="nm">${ink('stroke', 3)}${R.gift(got.gift).name}</b></span>` : ''}${got.n < 0 && got.who ? `<span class="hurt">${ink('stroke', 2)}${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.n > 0 ? `<span class="heal">${ink('stroke', 4)}${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
+            `<div class="mend got">${got.gift ? `<span>${ink('splat', 2)}${giftIcon(got.gift)}<b class="nm">${ink('stroke', 3)}${R.gift(got.gift).name}</b></span>` : ''}${got.n < 0 && got.who ? `<span class="nook-lost">${ink('stroke', 2)}${face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.n > 0 ? `<span class="nook-won">${ink('stroke', 4)}${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
           );
         } catch (e) {
           if (!shell.modal.isOpen) return;
