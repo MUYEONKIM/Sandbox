@@ -162,7 +162,7 @@ export function matePage(stage: Stage, first?: string): Page {
     let told = false;
     const list = [...all.values()].filter((g) => g.slot === slot).sort((a, b) => Number(b === now) - Number(a === now) || b.level - a.level || Number(!!a.wearer) - Number(!!b.wearer) || a.name.localeCompare(b.name));
     return list.length
-      ? list.map((g, i) => `<button type="button" class="ch-pick gear ${g.wearer === who ? 'on' : ''}" data-piece="${g.serial}" aria-pressed="${g.wearer === who}">${ink('stroke', i + 1, `--c:${g.wearer === who ? 'var(--clot)' : '#33251d'}`)}<span class="pic">${gearPic(g, 96)}${sealOf(g.grade, 'small')}</span><span class="tx"><b>${g.name}</b><small>${strength(g)}</small></span>${g.wearer && g.wearer !== who ? `<span class="by" title="${saga.name(g.wearer)}">${face(g.wearer)}</span>` : ''}${!g.wearer && g.level === best && !told && (told = true) ? ASK : ''}</button>`).join('')
+      ? list.map((g, i) => `<button type="button" class="ch-pick gear ${g.wearer === who ? 'on' : ''}" data-piece="${g.serial}" aria-pressed="${g.wearer === who}">${ink('stroke', i + 1, `--c:${g.wearer === who ? 'var(--clot)' : '#33251d'}`)}<span class="pic">${gearPic(g, 96)}${sealOf(g.grade, 'small')}</span><span class="tx"><b>${g.name}</b><small>${strength(g, wearing(saga.hero(who)!, g))}</small></span>${g.wearer && g.wearer !== who ? `<span class="by" title="${saga.name(g.wearer)}">${face(g.wearer)}</span>` : ''}${!g.wearer && g.level === best && !told && (told = true) ? ASK : ''}</button>`).join('')
       : '<p>가진 것이 없습니다. 에피소드를 이기면 나옵니다.</p>';
   }
   function drawOpen() {
