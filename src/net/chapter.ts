@@ -255,7 +255,7 @@ export const chapterOpen = () => call<ChapterBook | null>('chapter_open');
 export const chapterStart = (chapter: number, no: number, team: readonly string[]) =>
   call<ChapterAnswer>('chapter_start', { chapter, no, team, again: false, times: 1 });
 /** 되풀이. 싸우지 않고 그 수만큼 이긴 결과가 바로 온다(stage는 end). 오늘 남은 수보다 많으면 남은 만큼 한다 */
-export const chapterAgain = (chapter: number, no: number, team: readonly string[], times: 1 | 5) =>
+export const chapterAgain = (chapter: number, no: number, team: readonly string[], times: number) =>
   call<ChapterAnswer>('chapter_start', { chapter, no, team, again: true, times });
 /** fight는 run.fight.run.id. trekMoves와 같다 */
 export const chapterMoves = (fight: string, after: number, picks: readonly string[]) => call<ChapterMoved>('chapter_moves', { fight, after, picks });

@@ -109,7 +109,7 @@ export function endPage(stage: Stage): Page {
 
   let busy = false;
   /** 되풀이한다. 다른 기기에서 오늘 것을 다 썼으면 챕터 지도로 간다 */
-  async function repeat(b: HTMLButtonElement, where: typeof at, times: 1 | 5) {
+  async function repeat(b: HTMLButtonElement, where: typeof at, times: number) {
     let some = false;
     if (!(await leave(b, async () => {
       saga.at = where;
@@ -153,7 +153,7 @@ export function endPage(stage: Stage): Page {
       void repeat(b, { chapter: before!.chapter, no: before!.no }, saga.book.again.max - saga.book.again.n > 1 ? MANY : 1);
     });
     click(el, '.re', async (b) => {
-      if (again) return void repeat(b, at, run.again > 1 ? MANY : 1);
+      if (again) return void repeat(b, at, run.again);
       saga.at = at;
       if (await leave(b, () => saga.start())) stage.next();
     });

@@ -147,7 +147,7 @@ export class Saga {
     this.adopt(got.run, got.rules);
   }
   /** 되풀이. 싸우지 않고 바로 결과가 온다 */
-  async again(times: 1 | 5) {
+  async again(times: number) {
     const { chapter, no } = this.at;
     const team = [...this.team];
     const got = await this.send(() => chapterAgain(chapter, no, team, times));

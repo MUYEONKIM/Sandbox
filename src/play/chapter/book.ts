@@ -60,6 +60,12 @@ export function bookPage(stage: Stage): Page {
   }
   /** 고른 에피소드에 나오는, 아직 남은 부탁의 적 */
   const hunted = () => stage.hunts(saga.episode(saga.at)!.fights).filter((h) => h.have < h.count);
+  /** 둘째 되풀이 단추의 수: 남은 부탁의 사냥이 2~4판이면 채워지면 그 수, 아니면 다섯 */
+  function many() {
+    const foes = saga.episode(saga.at)!.fights.flat();
+    const need = Math.max(0, ...hunted().map((h) => Math.ceil((h.count - h.have) / foes.filter((id) => id === h.id).length)));
+    return need >= 2 && need <= 4 ? need : 5;
+  }
   const mean = () => Math.round(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
   function drawInfo() {
     const e = saga.episode(saga.at)!;
@@ -67,7 +73,7 @@ export function bookPage(stage: Stage): Page {
     const before = e.no > 1 ? `${e.chapter}-${e.no - 1}` : `${e.chapter - 1}챕터`;
     const { n, max } = book.again;
     $('.ch-acts').innerHTML = `${e.open ? push('ch-start red', '출발', 5) : `<b class="ch-shut">${before}${e.no > 1 && /[136780]$/.test(before) ? '을' : '를'} 깨면 열림</b>`}
-      ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', '×5', 3)}</div>` : ''}${push('ch-mates', `동료<span class="ch-todo"></span>`, 2)}`;
+      ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', `×${many()}`, 3)}</div>` : ''}${push('ch-mates', `동료<span class="ch-todo"></span>`, 2)}`;
     for (const b of el.querySelectorAll<HTMLButtonElement>('.ch-times')) b.disabled = n >= max;
     drawAsk();
     // 글의 줄 수가 바뀌면 지도의 높이도 바뀐다. 같으면 아무 일도 하지 않는다
@@ -203,7 +209,7 @@ export function bookPage(stage: Stage): Page {
     sound.play(b.matches('.ch-start') ? 'run_take' : 'ui_click');
     press(b);
     b.classList.add('on');
-    const times = b.textContent!.includes('5') ? 5 : 1;
+    const times = b.matches('.ch-times') ? Number(b.textContent!.replace(/\D/g, '')) : 1;
     const ok = await stage.ask(() => (b.matches('.ch-start') ? saga.start() : saga.again(times)));
     if (ok) return stage.next();
     b.classList.remove('on');

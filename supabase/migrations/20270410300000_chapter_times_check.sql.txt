@@ -1,0 +1,9 @@
+-- 읽기만 한다. 20270410300000_chapter_times.sql을 넣은 뒤 모든 칸이 true여야 한다.
+begin read only;
+with f as (select p.oid,replace(pg_get_functiondef(p.oid),chr(13),'') def from pg_proc p where p.pronamespace='public'::regnamespace and p.proname='chapter_start')
+select
+ (select count(*)=1 from f) as one_function,
+ (select bool_and(position('(times between 1 and 5)' in def)>0 and position('(times in (1,5))' in def)=0) from f) as one_to_five,
+ (select bool_and(position('least(times,' in def)>0) from f) as day_limit,
+ (select bool_and(has_function_privilege('authenticated',oid,'execute') and not has_function_privilege('anon',oid,'execute')) from f) as grants;
+rollback;
