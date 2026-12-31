@@ -2,14 +2,14 @@ import '../../play/trek/window.css';
 import { TRIP_AUTO } from '../../play/trip/fight';
 import { botNext, botTurn } from '../tripBot';
 import { sound } from '../../sound/engine';
-import { journeyFight, journeyMoves, type JourneyKey } from '../../net/guestJourney';
+import { journeyFight, journeyMoves, type JourneyFight, type JourneyKey } from '../../net/guestJourney';
 import { TripError } from '../../net/trip';
 import { fightWindow, warmRunFight, type PlainWindowHost } from '../../play/trip/plain';
 import { TripRun } from '../../play/trip/run';
 import { runBack } from '../../play/trip/runBack';
 
-export async function battle(host: PlainWindowHost, key: JourneyKey, alive: () => boolean) {
-  const fight = await journeyFight(key);
+export async function battle(host: PlainWindowHost, key: JourneyKey, alive: () => boolean, resume: JourneyFight | null) {
+  const fight = resume ?? await journeyFight(key);
   if (!fight || !alive()) return null;
   const { land, rules, absent } = fight;
   let row = fight.row;

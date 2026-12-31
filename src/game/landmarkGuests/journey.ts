@@ -1,5 +1,5 @@
 import './finale.css';
-import { journeyActs, journeyReplay, journeyStep, type JourneyStep } from '../../net/guestJourney';
+import { journeyActs, journeyFight, journeyReplay, journeyStep, type JourneyStep } from '../../net/guestJourney';
 import { heartBook, type HeartLine, type HeartScene } from '../../net/heartScene';
 import { loadNpcContent } from '../../net/npcContent';
 import { guestTodos } from '../../net/landmarkEvents';
@@ -123,7 +123,9 @@ export async function playJourney(host: Host, key: JourneyStep, walking: boolean
     if (!step) host.failed();
     return;
   }
-  if (!step.ready && step.kind !== 'fight') {
+  // 때가 지나도 이미 시작한 판은 마칠 수 있다.
+  let resume = step.kind === 'fight' && !step.time ? await journeyFight(step) : null;
+  if (!step.ready && !resume) {
     await say(host, step, step.wait);
     return;
   }
@@ -131,7 +133,8 @@ export async function playJourney(host: Host, key: JourneyStep, walking: boolean
     if (!await say(host, step, step.before)) return;
     const { battle } = await import('./fight');
     while (host.alive()) {
-      const won = await battle(host, step, host.alive);
+      const won = await battle(host, step, host.alive, resume);
+      resume = null;
       if (won === null) { await guestTodos(); return; }
       if (won) {
         await say(host, step, step.after);
@@ -159,6 +162,10 @@ export async function playJourney(host: Host, key: JourneyStep, walking: boolean
   return saved;
 }
 
+function roadLines({ bubbles = {}, road }: JourneyStep & { road?: string[] }) {
+  return (road ?? Object.keys(bubbles)).filter(map => bubbles[map]).map(map => ({ 글: bubbles[map] }));
+}
+
 /** 책장에서는 읽기만 한다. */
 export async function replayJourney(host: Host, id: string) {
   const acts = await journeyActs(id);
@@ -170,7 +177,7 @@ export async function replayJourney(host: Host, id: string) {
       const art = page.hand?.art && images(act.site, page.hand);
       if (!await say(host, page, page.before, art ? art.front.src : undefined)) return true;
       if (!await say(host, page, page.after, art ? art.back.src : undefined)) return true;
-      if ('bubbles' in page && page.bubbles && !await say(host, page, Object.values(page.bubbles).map(글 => ({ 글 })))) return true;
+      if ('bubbles' in page && page.bubbles && !await say(host, page, roadLines(page))) return true;
       if (page.view && !await say(host, page, page.view.lines.map(line => typeof line === 'string' ? { 지문: line } : line))) return true;
     }
   }
