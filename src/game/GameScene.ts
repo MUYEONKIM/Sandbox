@@ -1933,7 +1933,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     let place = next?.press;
-    const textForTalk = next?.talk ? '화살표 아래 사람에게 말 걸기' : undefined;
+    const textForTalk = next?.talk ? '화살표가 가리키는 사람에게 말 걸기' : undefined;
     let text = next?.todo ?? textForTalk ?? task?.todo ?? next?.verb ?? '';
     if (task && !next) {
       if (this.mapId === task.map) {
@@ -3611,7 +3611,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         return;
       }
       this.updateHover();
-      if (pointer.leftButtonDown()) this.restTrail();
+      if (pointer.leftButtonDown()) {
+        this.restTrail();
+        this.dropChase();
+      }
       if (pointer.rightButtonDown()) void this.collectBlock();
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
         const at = this.pointerWorld();
@@ -8043,6 +8046,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.me.update(delta);
     if (wasMoving) this.movedAt = this.time.now;
     if (this.traveling || this.down) return;
+    if (this.mobGoal && !this.canAct) this.dropChase();
     if (this.doorPass) {
       this.advanceDoorPass();
       return;
@@ -8236,6 +8240,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.beginStep(this.me.tile, dir);
     } else if (this.route.length && this.canAct) {
       this.followRoute();
+    } else if (this.mobGoal && this.canAct) {
+      this.chaseMob();
     } else if (this.workGoal && this.canAct) {
       this.reachWork();
     } else if (this.trail?.walking && this.canAct) {
@@ -8387,7 +8393,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.seatGoal = null;
     this.treeGoal = false;
     this.fuelGoal = false;
-    this.mobGoal = null;
+    this.dropChase();
     this.sameWalk = this.walksOn(wx, wy);
     if (!this.sameWalk && this.tapMark(wx, wy, true)) return;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
@@ -8721,6 +8727,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!again) {
       this.journeyGoal = undefined;
       this.storyWalk = false;
+      this.mobGoal = null;
     }
     const goal = (this.road && isRunMap(this.mapId) && this.road.via(to)) || to;
     // 평원에서는 몬스터 곁을 되도록 돌아간다(그 몬스터를 눌렀으면 그대로 간다).
@@ -8782,9 +8789,34 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!goal || !at) return false;
     this.advPending = null;
     this.workGoal = null;
-    this.mobGoal = goal;
     this.walkTo(at);
+    this.mobGoal = goal;
+    this.chased = { at, from: this.me.tile };
     return true;
+  }
+
+  /** 마지막으로 길을 찾은 몬스터의 칸과 그때 내가 선 칸 */
+  private chased?: { at: Tile; from: Tile };
+
+  /** 누른 몬스터의 칸에 다 왔는데 아직 닿지 않았다: 닿을 때까지 따라간다. 몬스터나 내가 칸을 옮겼을 때만 길을 찾는다 */
+  private chaseMob() {
+    const at = this.trip?.chasing ? this.mobGoal?.() : undefined;
+    if (!at) return this.dropChase();
+    const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
+    const from = this.me.tile;
+    if (this.chased && same(this.chased.at, at) && same(this.chased.from, from)) return;
+    this.chased = { at, from };
+    if (same(at, from)) return;
+    this.walkTo(at, true);
+    // 그 칸까지 갈 수 없는 것을 따라 물가나 벽 앞을 오가지 않는다
+    if (this.routeGoal && !same(this.routeGoal, at)) this.dropChase();
+  }
+
+  /** 누른 몬스터를 따라가던 것을 그만둔다 */
+  private dropChase() {
+    if (!this.mobGoal) return;
+    this.mobGoal = null;
+    this.clearRoute();
   }
 
   /** 걸어가는 동안 몬스터가 움직였다: 따라가는 몬스터면 그 칸으로, 아니면 앞이 막힐 때 길을 다시 찾는다. 한 걸음에 한 번만 본다. */
@@ -8793,13 +8825,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!goal) return;
     if (this.mobGoal) {
       const at = this.mobGoal();
-      if (!at) {
-        this.mobGoal = null;
-        this.clearRoute();
-      } else if (at.x !== goal.x || at.y !== goal.y) this.walkTo(at);
+      if (!at) this.dropChase();
+      else if (at.x !== goal.x || at.y !== goal.y) {
+        this.chased = { at, from: this.me.tile };
+        this.walkTo(at, true);
+      }
       return;
     }
-    if (this.route.slice(0, 3).some(({ x, y }) => plain.crowded(x, y))) this.walkTo(goal);
+    if (this.route.slice(0, 3).some(({ x, y }) => plain.crowded(x, y))) this.walkTo(goal, true);
   }
 
   private clearRoute() {
@@ -8827,6 +8860,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const dir = this.keys.takeDirection();
     if (!dir) return;
     this.restTrail();
+    this.dropChase();
     if (dir.dx === this.walk.dir.dx && dir.dy === this.walk.dir.dy) return;
     this.storyWalk = false;
     this.clearRoute();
@@ -10810,7 +10844,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             this.keepViewClear();
           },
           texture: (name) => this.spriteTexture(name),
-          walkTo: (tile) => this.walkTo(tile),
+          walkTo: (tile) => {
+            // 건너편에 닿아 가던 길을 잇는 것이면 누른 몬스터도 이어서 따라간다
+            const at = this.chased?.at;
+            const mob = at && at.x === tile.x && at.y === tile.y ? this.mobGoal : null;
+            this.walkTo(tile);
+            this.mobGoal = mob;
+          },
           mates: () => this.mates.mine(this.session.profile.id),
           seat: (avatar, face) => this.runSeat(avatar, face),
           say: (who, text, ms) => this.tags.say(this.crewTag(who), text, ms),
@@ -12855,7 +12895,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return this.aimQuest(next, false);
     }
     const ended = quests.book?.done.find((q) => q.id === id);
-    if (ended) this.tellSoon(() => this.hud.toast('부탁을 마쳤습니다', [ended.title, gain].filter(Boolean).join(' · '), true, QUEST_TOAST_MS));
+    if (!ended) return;
+    this.tellSoon(() => this.hud.toast('부탁을 마쳤습니다', [ended.title, gain].filter(Boolean).join(' · '), true, QUEST_TOAST_MS));
+    if (this.trail?.key === id) this.endTrail();
+    this.nextQuest();
+  }
+
+  /** 부탁 하나를 마쳤다: 남은 부탁을 위쪽 한 줄에 이어서 보인다(걷지는 않는다). 알리러 갈 것이 먼저다 */
+  private nextQuest() {
+    for (const quest of [...(quests.book?.active ?? [])].sort((a, b) => +b.ready - +a.ready)) {
+      if (this.trail) return;
+      this.aimQuest(quest, false);
+    }
   }
 
   /** 부탁의 장면에서 받은 것. 알림은 대화창이 닫힌 뒤에 한다(afterQuest) */

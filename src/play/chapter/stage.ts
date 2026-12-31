@@ -1,3 +1,4 @@
+import type { Hunt } from '../../game/landmarkGuests/route';
 import type { HeartScene } from '../../net/heartScene';
 import type { TripShell } from '../trip/shell';
 import type { At, Saga } from './client';
@@ -24,6 +25,8 @@ export interface Stage {
   say(text: string, ms?: number): void;
   /** 남아 있는 사냥 부탁의 적이 나오는 에피소드 */
   asked(): readonly At[];
+  /** 이 싸움들에 나오는 부탁의 적. 같은 적은 가장 많이 남은 것 하나 */
+  hunts(fights: readonly (readonly string[])[]): readonly Hunt[];
   /** 이야기 한 편을 지금의 이야기 창으로. 닫았으면 null */
   tell(scene: HeartScene): Promise<Record<string, string> | null>;
   /** 갈림길 원정으로 */

@@ -1,4 +1,5 @@
 import type { ChapterGain } from '../../net/chapter';
+import { guestTasks } from '../../net/landmarkEvents';
 import { sound } from '../../sound/engine';
 import { ink } from '../trip/ink';
 import { load, loadSoon } from '../trip/kit';
@@ -10,7 +11,7 @@ import { bookRun } from '../trip/roadMap';
 import { ATK, HP, named, shard } from '../trek/parts';
 import { lootHtml, tellGear } from './loot';
 import { chapterMap } from './map';
-import { DEF, figureArt, gauge, goals, num, push, ratio, short, standing, TO } from './parts';
+import { DEF, figureArt, gauge, goals, huntText, num, push, ratio, short, standing, TO } from './parts';
 import { calm, click, pageOf, wait, type Page, type Stage } from './stage';
 
 /** 결과가 열린 뒤 누르기를 받기까지. 단추도 그때 나온다 */
@@ -73,12 +74,20 @@ export function endPage(stage: Stage): Page {
   const count = again ? `<span class="ch-count">${end.wins}번 이김</span>` : '';
   const el = pageOf(
     'ch-end',
-    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${worth ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}</header>
+    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${worth ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}<p class="ch-hunt" hidden></p></header>
     <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
   el.classList.toggle('lost', !end.won);
   tellGear(el);
+  /** 부탁의 사냥감이 나온 판이면 이름과 수 한 줄. 방금 이긴 것까지 센 수는 0.5초까지만 기다리고, 늦게 오면 그때 고쳐 쓴다 */
+  const drawHunt = () => {
+    const line = el.querySelector<HTMLElement>('.ch-hunt')!;
+    const list = stage.hunts(run.fights);
+    line.hidden = !list.length;
+    line.innerHTML = list.map(huntText).join('');
+  };
+  guestTasks.addEventListener('change', drawHunt, { signal });
   /** 바로 앞의 이긴 에피소드: 오늘 되풀이할 수 있을 때만 */
   const before = saga.book.episodes.filter((e) => e.wins && (e.chapter < at.chapter || (e.chapter === at.chapter && e.no < at.no))).at(-1);
   const ready = saga.team.find((id) => saga.hero(id));
@@ -189,7 +198,7 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
+    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map.size();
       map.aim(run.no);

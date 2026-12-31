@@ -1,3 +1,4 @@
+import type { Hunt } from '../../game/landmarkGuests/route';
 import { TRIP_ART as Art } from '../trip/art';
 import { ink } from '../trip/ink';
 import { called, maskAt, src } from '../trip/kit';
@@ -22,6 +23,9 @@ export const level = (n: number) => `<span class="ch-lv"><small>Lv.</small><b>${
 
 /** 지금 할 수 있는 일이 있다는 표시 */
 export const ASK = '<b class="ch-ask" aria-label="할 수 있는 일이 있음">!</b>';
+
+/** 부탁의 사냥감과 이긴 수 */
+export const huntText = ({ label, have, count }: Hunt) => `<span>${label} <b>${have}/${count}</b></span>`;
 
 /** 팀의 어느 줄인지: 앞은 싸우는 셋, 뒤는 기다리는 둘. 팀에 없으면 빈다 */
 export const rankTag = (team: readonly string[], id: string) => {

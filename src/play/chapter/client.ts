@@ -152,6 +152,7 @@ export class Saga {
     const team = [...this.team];
     const got = await this.send(() => chapterAgain(chapter, no, team, times));
     this.adopt(got.run, got.rules);
+    this.counted = refreshHunt();
   }
   async next() {
     const { id, step } = this.r;
@@ -178,6 +179,8 @@ export class Saga {
     this.adopt(got.run, got.rules);
     return true;
   }
+  /** 막 이긴 것까지 센 부탁의 수가 왔다 */
+  counted: Promise<unknown> = Promise.resolve();
   /** 결과를 닫고 목록을 새로 받는다 */
   async done() {
     const { id } = this.r;
@@ -333,7 +336,7 @@ export class Saga {
         // 그만둔 싸움의 움직임이 끝나며 늦게 놓인 수
         if (shut) throw new TripError('not now');
         const { row, run } = await chapterMoves(id, after, picks);
-        if (run && row!.status === 'won') refreshHunt();
+        if (run && row!.status === 'won') this.counted = refreshHunt();
         ended = run ?? ended;
         return row!;
       },

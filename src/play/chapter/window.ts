@@ -1,3 +1,4 @@
+import type { Hunt } from '../../game/landmarkGuests/route';
 import type { HeartScene } from '../../net/heartScene';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
@@ -42,8 +43,8 @@ export interface ChapterHost {
   tell(scene: HeartScene): Promise<Record<string, string> | null>;
   /** 갈림길 원정의 창을 연다. 그 창의 [지도]는 home을 부른다 */
   crossroads(home: () => void): PlainWindow;
-  /** 남아 있는 사냥 부탁의 적(id나 이름) */
-  hunted?(): readonly string[];
+  /** 하는 부탁과 이야기의 사냥 */
+  hunts?(): readonly Hunt[];
 }
 
 /**
@@ -117,11 +118,19 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     shell.say(text);
     if (ms) hush = window.setTimeout(() => shell.say(''), ms);
   };
-  /** 부탁의 적이 나오는 에피소드. 열린 것이 앞에 온다 */
+  /** 이 싸움들에 나오는 부탁의 적. 같은 적은 가장 많이 남은 것 하나 */
+  function hunts(fights: readonly (readonly string[])[]): Hunt[] {
+    const all = host.hunts?.() ?? [];
+    if (!all.length || !saga) return [];
+    const foes = new Set(fights.flat());
+    const { foes: names } = saga.book;
+    const left = (h: Hunt) => h.count - h.have;
+    return [...foes].flatMap((id) => all.filter((h) => h.id === id || h.label === names[id]).sort((a, b) => left(b) - left(a)).slice(0, 1));
+  }
+  /** 아직 남은 부탁의 적이 나오는 에피소드. 앞에서부터 */
   function asked(): At[] {
-    const want = new Set(host.hunted?.() ?? []);
-    if (!want.size || !saga) return [];
-    return saga.book.episodes.filter((e) => e.fights.some((f) => f.some((id) => want.has(id) || want.has(saga!.book.foes[id])))).map(({ chapter, no }) => ({ chapter, no }));
+    if (!saga) return [];
+    return saga.book.episodes.filter((e) => hunts(e.fights).some((h) => h.have < h.count)).map(({ chapter, no }) => ({ chapter, no })).sort((a, b) => a.chapter - b.chapter || a.no - b.no);
   }
   const pageFor = (stage: Stage): Page => {
     const run = saga!.run;
@@ -138,7 +147,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     who = id;
     const run = saga!.run;
     const holder = { hold: (_ms: number) => undefined as void };
-    const stage: Stage = { saga: saga!, shell, halts, halt, signal: mark.signal, hold: (ms) => holder.hold(ms), ask: (work) => ask(work, mark.signal), next: (p, h) => void show(p, h), say, asked, tell, crossroads, close: () => modal.close() };
+    const stage: Stage = { saga: saga!, shell, halts, halt, signal: mark.signal, hold: (ms) => holder.hold(ms), ask: (work) => ask(work, mark.signal), next: (p, h) => void show(p, h), say, asked, hunts, tell, crossroads, close: () => modal.close() };
     // 싸움 앞의 이야기와 이긴 뒤의 이야기는 다음 화면보다 먼저다. 한 번 보인 것은 다시 보이지 않는다
     const scenes = run?.stage === 'fight' ? run.before : run?.stage === 'end' ? (run.end?.after ?? []) : [];
     const key = `${run?.id}:${run?.stage}`;
@@ -269,8 +278,8 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
       saga.onReset = () => modal.isOpen && void show();
       saga.onLink = (down) => say(down ? '다시 잇는 중' : '');
       if (import.meta.env.DEV) Object.assign(window, { __saga: saga });
-      // 부탁에서 온 사람은 그 적이 있는 에피소드부터 본다
-      const want = saga.run ? undefined : asked().find((a) => saga!.episode(a)?.open);
+      // 부탁에서 온 사람은 그 적이 있는 열린 에피소드 가운데 가장 뒤의 것부터 본다
+      const want = saga.run ? undefined : asked().filter((a) => saga!.episode(a)?.open).at(-1);
       if (want) saga.at = want;
       void show();
     } catch (e) {

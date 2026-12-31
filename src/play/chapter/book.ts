@@ -3,7 +3,7 @@ import { ink } from '../trip/ink';
 import { load } from '../trip/kit';
 import { paint, press, shake, stamp } from '../trip/motion';
 import { readyBrush } from '../trip/roadInk';
-import { ASK, edges, figureArt, foePic, foesOf, goals, level, mark, push, short, standing, star } from './parts';
+import { ASK, edges, figureArt, foePic, foesOf, goals, huntText, level, mark, push, short, standing, star } from './parts';
 import { chapterMap, type ChapterMap } from './map';
 import { boxed } from './loot';
 import { calm, click, pageOf, type Page, type Stage } from './stage';
@@ -58,10 +58,12 @@ export function bookPage(stage: Stage): Page {
     map.size();
     map.aim(saga.at.no);
   }
+  /** 고른 에피소드에 나오는, 아직 남은 부탁의 적 */
+  const hunted = () => stage.hunts(saga.episode(saga.at)!.fights).filter((h) => h.have < h.count);
   const mean = () => Math.round(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
   function drawInfo() {
     const e = saga.episode(saga.at)!;
-    $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p>${goals(e.stars, e.turns)}<div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}"><small>권장</small><b>Lv. ${e.level}</b></span></div>`;
+    $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p>${goals(e.stars, e.turns)}<div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}">${hunted().map((h) => `<span class="ch-hunt"><b class="ch-ask" aria-label="부탁">!</b>${huntText(h)}</span>`).join('')}<small>권장</small><b>Lv. ${e.level}</b></span></div>`;
     const before = e.no > 1 ? `${e.chapter}-${e.no - 1}` : `${e.chapter - 1}챕터`;
     const { n, max } = book.again;
     $('.ch-acts').innerHTML = `${e.open ? push('ch-start red', '출발', 5) : `<b class="ch-shut">${before}${e.no > 1 && /[136780]$/.test(before) ? '을' : '를'} 깨면 열림</b>`}
@@ -233,6 +235,13 @@ export function bookPage(stage: Stage): Page {
     },
     shown() {
       void saga.packs().then(() => !signal.aborted && drawAsk());
+      // 이기고 바로 돌아왔으면 부탁의 수가 조금 늦게 온다
+      const had = JSON.stringify([stage.asked(), hunted()]);
+      void saga.counted.then(() => {
+        if (signal.aborted || busy || had === JSON.stringify([stage.asked(), hunted()])) return;
+        drawMap();
+        drawInfo();
+      }, () => undefined);
       stamp(el.querySelector('.ch-here > b')!, 220, 120);
       paint($('.ch-info h1'), 240, 60);
       const go = el.querySelector('.ch-start');
