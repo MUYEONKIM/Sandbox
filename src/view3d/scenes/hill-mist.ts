@@ -1,4 +1,4 @@
-import { BackSide, Group, Mesh, SphereGeometry, ShaderMaterial, Vector3 as V } from 'three';
+import { BackSide, Group, Mesh, PlaneGeometry, SphereGeometry, ShaderMaterial, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -48,16 +48,21 @@ export function build(kit: Kit) {
   const post = place.puff('mist-post', 1.13, { depth: .85 });
   post.position.set(vx, -.02, vz);
   scene.add(post);
+  // 원화 왼쪽 위에 남은 화살깃을 빼고, 가로 64.7%에 그려진 축을 가운데에 둔다.
+  const scroll = new PlaneGeometry(1, 1).translate(0, .5, 0);
+  const uv = scroll.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, .294 + .706 * uv.getX(i), .89 * uv.getY(i));
   for (let i = -1; i <= 1; i++) {
-    const m = place.card('mist-scroll', .83, .58, { outside: false });
-    m.position.set(vx + .012, 1.08, vz + i * .012);
+    const m = place.card('mist-scroll', .83 * .706, .59, { outside: false });
+    m.geometry = scroll;
+    m.position.set(vx, 1.08, vz + i * .012);
     m.material.uniforms.lit.value = i ? .95 : .6;
     scene.add(m);
   }
   const vane = new Group();
   for (let i = -2; i <= 2; i++) {
     const m = place.card('mist-bird', 1.53, .69, { flat: true, outside: false });
-    m.position.set(-.016, 0, i * .011);
+    m.position.set(-.026, 0, i * .011);
     m.material.uniforms.lit.value = Math.abs(i) === 2 ? 1.08 : .62;
     vane.add(m);
   }
