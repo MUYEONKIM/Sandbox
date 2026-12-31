@@ -144,7 +144,8 @@ export async function playJourney(host: Host, key: JourneyStep, walking: boolean
         await say(host, step, step.after);
         return step;
       }
-      if (!await say(host, step, step.lost) || !await confirm(host, step.todo, '다시 싸우기')) return;
+      const result = '이번에는 졌습니다';
+      if (!await say(host, step, [{ 지문: result }, ...step.lost]) || !await confirm(host, result, '다시 싸우기')) return;
     }
     return;
   }
