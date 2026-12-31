@@ -10873,6 +10873,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const step = this.currentStep;
       if (!step || destination(step, this.escort) !== step.place) return '찾아가기';
       if (step.kind === 'walk') return '말 걸기';
+      if (step.ready && step.kind === 'fetch' && step.goals.some(goal => goal.kind !== 'hunt')) return '건네기';
       return step.ready && step.hand?.button ? step.hand.button : '말 걸기';
     }
     if (place.id.startsWith('job:')) return this.trail?.place?.fish ? '낚시하기' : (WORK_HINTS[this.mapId] ?? '채집하기');
