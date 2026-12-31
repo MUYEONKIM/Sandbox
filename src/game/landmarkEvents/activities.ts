@@ -109,9 +109,17 @@ export interface Device {
 }
 
 export function mechanism(site: string, b: Board): Device {
-  const {ctx,canvas,icon,line} = b;
-  const {draw,put,tap: listen,drag: follow} = mechanics(site,b);
+  const {ctx,canvas,line} = b;
+  const {draw,put: place,tap: listen,drag: follow} = mechanics(site,b);
   let step=0, t=0, last=-1, misses=0, fine=true, helping=false;
+  // 헛손질한 자리의 물건은 잠깐 흔들린다
+  let press:XY=[0,0], slip:XY=[0,0], slipAt=-1;
+  const jolt=(x:number,y:number)=>{
+    const u=(t-slipAt)/.45;
+    return u<1&&Math.hypot(x-slip[0],y-slip[1])<48?Math.sin(u*22)*8*(1-u):0;
+  };
+  const icon:Board['icon']=(i,[x,y],size)=>b.icon(i,[x+jolt(x,y),y],size);
+  const put:typeof place=(i,x,y,...rest)=>place(i,x+jolt(x,y),y,...rest);
   const advance = () => {
     if (step===3) return;
     sound.play('switch_on');
@@ -124,13 +132,34 @@ export function mechanism(site: string, b: Board): Device {
   };
   // 손을 댔다 뗄 때까지 나아간 것이 없으면 헛손질이다
   let down=false;
-  canvas.addEventListener('pointerdown',()=>{fine=false;down=true;},{capture:true});
+  canvas.addEventListener('pointerdown',e=>{fine=false;down=true;press=b.point(e);},{capture:true});
   const up=()=>{
-    if(down&&!fine)misses++;
+    if(down&&!fine){
+      misses++;
+      slip=press;
+      slipAt=t;
+    }
     down=false;
   };
   canvas.addEventListener('pointerup',up);
   canvas.addEventListener('pointercancel',()=>{down=false;});
+  // 긋는 줄은 손가락을 따라오고, 놓치면 떠난 자리로 되돌아간다
+  let pull:XY|undefined;
+  const tether=([u,v]:XY)=>{
+    if(!pull)return;
+    if(!down){
+      pull=[pull[0]+(u-pull[0])*.3,pull[1]+(v-pull[1])*.3];
+      if(Math.hypot(pull[0]-u,pull[1]-v)<4)pull=undefined;
+    }
+    if(!pull)return;
+    ctx.lineCap='round';
+    for(const [width,color] of [[9,'#7a4a12'],[5,'#fff0a8']] as const){
+      ctx.lineWidth=width;
+      line([u,v],pull,color);
+    }
+    ctx.lineCap='butt';
+    ctx.lineWidth=1;
+  };
   let touch=(_x:number,_y:number)=>{};
   const tap=(fn:(x:number,y:number)=>void)=>{touch=fn;listen(fn);};
   const drag=(fn:(x:number,y:number)=>void)=>{touch=fn;follow(fn);};
@@ -178,11 +207,13 @@ export function mechanism(site: string, b: Board): Device {
   } else if (site==='snow') {
     const tracks:XY[]=[[-80,-62],[-60,-9],[-104,56],[-58,119]];
     drag((x,y)=>{
+      if(down)pull=[x,y];
       const [u,v]=tracks[step+1];
       if(Math.hypot(x-u,y-v)<34)advance();
     });
     next=()=>({kind:'drag',at:tracks[step],to:tracks[step+1]});
     render=()=>{
+      if(step<3)tether(tracks[step]);
       tracks.forEach((pos,i)=>{
         if (i<=step)icon(0,pos,27);
         else if (i===step+1)icon(2,pos,39+Math.cos(5*t)*7);
@@ -199,7 +230,10 @@ export function mechanism(site: string, b: Board): Device {
     next=()=>({kind:'tap',at:[0,plates[ticket[step]]]});
     render=()=>{
       ticket.forEach((plate,i)=>{
-        for(let j=0;j<=i;j++)icon(i<step?0:2,[(j-i/2)*28,plates[plate]],i===step?27+4*Math.sin(5*t):20);
+        // 금빛 발판 위에서 표시의 수가 보이게 어두운 바탕을 깐다
+        ctx.fillStyle='#1c0f08d0';
+        ctx.beginPath();ctx.roundRect(-i*14-20+jolt(0,plates[plate]),plates[plate]-19,i*28+40,38,9);ctx.fill();
+        for(let j=0;j<=i;j++)icon(i<step?0:2,[(j-i/2)*28,plates[plate]],i===step?28+4*Math.sin(5*t):23);
       });
     };
   } else if (['pagoda','geode'].includes(site)) {
@@ -278,6 +312,7 @@ export function mechanism(site: string, b: Board): Device {
     const p:XY[]=site==='tree'?[[18,-121],[56,-59],[-45,6],[65,70]]:[[-102,-86],[6,-38],[-50,42],[88,96]];
     if(site==='white')p.reverse();
     drag((x,y)=>{
+      if(down)pull=[x,y];
       const [u,v]=p[Math.min(step+1,3)];
       if(Math.hypot(x-u,y-v)<34) advance();
     });
@@ -295,6 +330,7 @@ export function mechanism(site: string, b: Board): Device {
         line(p[i-1],p[i],i<=step?'#bcffff':near?'#fff3b8':'#e8dcae');
       });
       ctx.lineWidth=1;
+      if(step<3)tether(p[step]);
       p.forEach(([x,y],i)=>{
         put(i,x,y,29);
       });
@@ -327,7 +363,7 @@ export function mechanism(site: string, b: Board): Device {
       });
     };
   } else if (site==='volcano') {
-    let pressure=0;
+    let pressure=0, needle=0, face:CanvasGradient|undefined;
     tap((_x,y)=>{
       if (y<62||t-last<.15)return;
       pressure=Math.min(1,pressure+.39);
@@ -339,9 +375,30 @@ export function mechanism(site: string, b: Board): Device {
     next=()=>({kind:'tap',at:[0,110]});
     render=()=>{
       if(step!==3)pressure=Math.max(0,pressure-.005);
-      const a=Math.PI*(1+pressure);
-      icon(0,[Math.cos(a)*78,-23+Math.sin(a)*78],30);
-      icon(2,[78,-23],36);
+      needle+=((step===3?1:pressure)-needle)*.35;
+      // 그림의 바늘은 움직이지 않으므로 눈금판을 덮고 새로 그린다
+      if(!face){
+        face=ctx.createRadialGradient(-20,-45,10,0,-25,92);
+        face.addColorStop(0,'#e6dabb');face.addColorStop(.75,'#c6b591');face.addColorStop(1,'#8d7650');
+      }
+      ctx.fillStyle=face;
+      ctx.beginPath();ctx.arc(0,-25,91,0,Math.PI*2);ctx.fill();
+      for(let i=0;i<=20;i++){
+        const a=Math.PI*(1+i/20), r=i%5?79:70;
+        ctx.lineWidth=i%5?2:4;
+        line([Math.cos(a)*r,-25+Math.sin(a)*r],[Math.cos(a)*87,-25+Math.sin(a)*87],'#241710');
+      }
+      icon(2,[78,-25],36);
+      const a=Math.PI*(1+needle), tip:XY=[Math.cos(a)*74,-25+Math.sin(a)*74];
+      for(const [width,color] of [[9,'#241710'],[5,'#a3271b']] as const){
+        ctx.lineWidth=width;
+        line([-Math.cos(a)*18,-25-Math.sin(a)*18],tip,color);
+      }
+      ctx.lineWidth=1;
+      for(const [r,color] of [[13,'#241710'],[9,'#d9a441']] as const){
+        ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-25,r,0,Math.PI*2);ctx.fill();
+      }
+      icon(0,tip,step===3?46:26);
       icon(0,[0,110],36+Math.sin(6*t)*9);
     };
   } else if(site==='bone') {
@@ -367,7 +424,7 @@ export function mechanism(site: string, b: Board): Device {
     render=()=>icon(0,[111,39+bob()],bob()>6?36:15);
   } else if(site==='maple') {
     let leaf:XY=[-94,102];
-    const stack:XY[]=[[-94,102],[53,109],[-110,-117]];
+    const stack:XY[]=[[-94,102],[53,109],[-110,-117]], first=[1,0,2];
     drag((x,y)=>{
       if (!helping&&Math.hypot(x-leaf[0],y-leaf[1])>65)return;
       leaf=[x,y];
@@ -375,8 +432,15 @@ export function mechanism(site: string, b: Board): Device {
     });
     next=()=>({kind:'drag',at:leaf,to:[0,14],r:37});
     render=()=>{
-      for(let i=0;i<step;i++)draw(i,0,14,56,i*.52);
-      if(step<3){icon(2,[0,14],44);put(step,...leaf,37);}
+      // 가운데에 놓지 못한 잎은 제자리로 돌아간다
+      const home=stack[step];
+      if(home&&!down)leaf=[leaf[0]+(home[0]-leaf[0])*.3,leaf[1]+(home[1]-leaf[1])*.3];
+      for(let i=0;i<step;i++)draw(first[i],0,14,56,i*.52);
+      if(step<3){
+        icon(2,[0,14],44);
+        put(first[step],...leaf,37);
+        b.icon(0,[leaf[0]+24,leaf[1]-26],34+5*Math.sin(5*t));
+      }
     };
   } else if (['wind','cliff','buried'].includes(site)) {
     let balance=-2;
@@ -420,7 +484,17 @@ export function mechanism(site: string, b: Board): Device {
     });
     next=()=>({kind:'tap',at:pos(step),r:38});
     render=()=>{
-      for(let i=2;i>=step;i--)put(i,...pos(i),38);
+      for(let i=2;i>=step;i--){
+        const [x,y]=pos(i);
+        // 지금 누를 것에만 반짝이는 빛이 붙고 나머지는 흐리다
+        ctx.globalAlpha=i===step?1:.5;
+        put(i,x,y,38);
+        ctx.globalAlpha=1;
+        if(i===step){
+          b.icon(0,[x+24,y-28],42+8*Math.sin(5*t));
+          b.icon(0,[x-27,y+20],24-6*Math.sin(5*t));
+        }
+      }
     };
   } else {
     const rot=[0,0,0];
