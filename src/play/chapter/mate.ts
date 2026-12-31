@@ -48,7 +48,7 @@ export function matePage(stage: Stage, first?: string): Page {
   let open: 'food' | number | GearSlot | null = null;
   const face = tripKit({ rules: { heroes: {} } } as unknown as TripRun, (id) => saga.name(id)).face;
   let busy = false;
-  const el = pageOf('ch-soul', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="ch-dim"></i><div class="ch-body"></div><header class="ch-name"></header><section class="ch-page"><div class="ch-lvrow"></div><div class="ch-stats"></div><p class="ch-free" hidden></p><div class="ch-skills"></div><div class="ch-foods" hidden></div><div class="ch-worn"></div><p class="ch-rise" hidden></p><div class="ch-does"></div></section><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${rankTag(saga.team, id)}${level(saga.hero(id)!.level)}<span class="ch-todo"></span></button>`).join('')}</div></nav>`, 'ch');
+  const el = pageOf('ch-soul', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="ch-dim"></i><div class="ch-body"></div><header class="ch-name"></header><section class="ch-page"><div class="ch-lvrow"></div><div class="ch-stats"></div><button type="button" class="ch-free" hidden></button><div class="ch-skills"></div><div class="ch-foods" hidden></div><div class="ch-worn"></div><p class="ch-rise" hidden></p><div class="ch-does"></div></section><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${rankTag(saga.team, id)}${level(saga.hero(id)!.level)}<span class="ch-todo"></span></button>`).join('')}</div></nav>`, 'ch');
   const $ = <T extends HTMLElement>(q: string) => el.querySelector<T>(q)!;
   const row = $('.ch-row > div');
 
@@ -89,6 +89,12 @@ export function matePage(stage: Stage, first?: string): Page {
     return f ? { pos: f.pos, list: f.forks, now: f.forks.find((x) => x.id === saga.hero(who)!.forks[f.pos]) } : null;
   };
   const has = (id: string) => crew()!.learned.includes(id) || crew()!.special === id;
+  /** 갈래를 아직 고르지 않은 첫 자리 */
+  const unsplit = () => PLACES.findIndex((_, at) => {
+    const id = held(at);
+    const f = id && has(id) ? branch(id) : null;
+    return f && !f.now;
+  });
   function drawSkills() {
     const box = $('.ch-skills');
     box.hidden = open === 'food' || typeof open === 'string';
@@ -333,6 +339,7 @@ export function matePage(stage: Stage, first?: string): Page {
     if (b.matches('.feed')) return unfold('food');
     if (b.matches('.ch-go.shut')) return unfold(open);
     if (b.matches('.ch-skill')) return unfold(+b.dataset.at!);
+    if (b.matches('.ch-free')) return unfold(Math.max(0, unsplit()));
     if (b.matches('.ch-thing')) return unfold(b.dataset.slot as GearSlot);
     if (b.dataset.fork) return void split(b, b.dataset.fork);
     if (b.matches('.unfork')) return void split(b, null);
