@@ -49,8 +49,9 @@ export class StoryGuide {
     return true;
   }
 
-  get shown() {
-    return !!this.known;
+  /** 한 줄의 아래 끝(화면 px) */
+  get bottom() {
+    return this.line.getBoundingClientRect().bottom;
   }
 
   /** 화면 가장자리의 화살표(화면 px 가운데와 가리키는 각도). 다음 자리가 화면에 보이면 null */

@@ -60,8 +60,9 @@ const LEAP = 9;
 const LEAP_MS = 640;
 /** 바닥 그림 위, 선 것들의 아래 */
 const FLOOR = 60;
-/** 위쪽 한 줄 아래로 화살표가 내려와 서는 높이(화면 px) */
-export const NEXT_TOP = 96;
+/** 위쪽 한 줄의 아래로 화살표가 들어갈 틈(화면 px)과, 한 줄이 어디 있든 지키는 높이 */
+const NEXT_GAP = 44;
+const NEXT_TOP = 96;
 const NEXT_ARROW = 'story-arrow';
 const NEXT_GLOW = 'story-glow';
 
@@ -89,6 +90,13 @@ export class TodoMarks {
   private readonly sheet: (typeof SHEETS)[keyof typeof SHEETS];
   /** 그림을 고친 횟수(성능 확인용) */
   writes = 0;
+  /** 다음 자리의 화살표 끝이 이보다 위로 가지 않는다(화면 px) */
+  nextTop = NEXT_TOP;
+
+  /** 위쪽 한 줄의 아래 끝을 알린다: 화살표는 그 아래에 선다 */
+  under(line: number) {
+    this.nextTop = Math.max(NEXT_TOP, line + NEXT_GAP);
+  }
 
   constructor(private readonly scene: Phaser.Scene, sheet: keyof typeof SHEETS = 'todo') {
     this.sheet = SHEETS[sheet];
@@ -206,7 +214,7 @@ export class TodoMarks {
     }
     const { x, y, lift } = s.mark.glow ?? { x: s.mark.x, y: s.mark.y, lift: 0 };
     const c = tileCenter(x, y);
-    s.glow.setPosition(Math.round(c.x), Math.round(c.y - lift)).setDepth(lift ? depthOf(x, y) - 4 : FLOOR);
+    s.glow.setPosition(Math.round(c.x), Math.round(c.y - lift)).setDepth(lift ? depthOf(x, y) + 11 : FLOOR);
     this.see(s);
     this.place(s);
   }
@@ -232,7 +240,7 @@ export class TodoMarks {
       const up = Math.abs(Math.sin((time * Math.PI) / LEAP_MS));
       // 키 큰 것의 위가 화면 밖이면 보이는 데까지 내려온다
       const { worldView, zoom } = this.scene.cameras.main;
-      s.top = Math.min(Math.max(s.y, worldView.y + NEXT_TOP / zoom), s.y + s.mark.lift);
+      s.top = Math.min(Math.max(s.y, worldView.y + this.nextTop / zoom), s.y + s.mark.lift);
       s.bubble!.y = s.top - up * LEAP;
       s.glow.alpha = 0.95 - up * 0.4;
     }

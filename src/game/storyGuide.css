@@ -68,6 +68,19 @@
   top: 132px;
 }
 
+/* 낮은 가로 화면: 돌리기 단추와 메뉴 사이의 빈자리. 가운데에 두면 다음 자리를 덮는다 */
+@media (max-height: 480px) and (min-width: 641px) {
+  #hud.phone-menu .story-line {
+    top: 6px;
+    left: calc(75vw - 17px);
+    max-width: calc(50vw - 100px);
+  }
+
+  #hud.phone-menu:has(> .story-line:not([hidden])) > .notices {
+    top: 62px;
+  }
+}
+
 /* 좁은 화면에서 퀘스트 목록을 펴면 첫 줄이 같은 말이라 자리를 내준다 */
 @media (max-width: 640px) {
   #hud.phone-menu:has(.q-strip:not(.fold) .q-row) .story-line {

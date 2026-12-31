@@ -403,7 +403,6 @@ import { Plays } from './plays';
 import { markPressed, PressMarks, type Press } from './pressMarks';
 import { Spotlight } from './spotlight';
 import { StoryGuide } from './storyGuide';
-import { NEXT_TOP } from './todoMarks';
 import { firstRoom, landmarkMap, readTask, storyTaskAt } from './storyTasks';
 import { worldDir } from '../iso';
 import {
@@ -1041,8 +1040,8 @@ interface TagBox {
 /** 길 끝 이름이 화면 가장자리에 남는 거리(칸), 화면 가장자리 여유(px), 단추와 작은 지도의 자리를 다시 재는 간격(ms). 제가 정한 것 */
 const WAY_END_NEAR = 16;
 const WAY_EDGE = 8;
-/** 화면 밖의 다음 자리를 가리키는 화살표의 크기(px, storyGuide.css) */
-const STORY_WAY = 56;
+/** 화면 밖의 다음 자리를 가리키는 화살표가 차지하는 크기(px, 비스듬히 돌린 것까지. storyGuide.css) */
+const STORY_WAY = 66;
 /** 다음 자리를 거듭 누른 것으로 보는 시간(ms) */
 const SAME_TAP_MS = 900;
 const WAY_PANEL_MS = 1000;
@@ -1610,6 +1609,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 그 자리로 화면을 옮기는 중 */
   private glance?: Phaser.Tweens.Tween;
   private wayBox: TagBox | null = null;
+  /** 다음 자리의 화살표가 설 수 있는 가장 높은 곳(화면 px) */
+  private storyTop = 0;
   /** 다음 자리를 마지막으로 누른 화면의 자리와, 거듭 누른 것으로 볼 때까지 */
   private storyTap?: Point & { until: number };
 
@@ -1631,7 +1632,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     if (!this.storyGuide && text) this.storyGuide = new StoryGuide(document.getElementById('hud')!, () => this.lookAtStory());
-    if (this.storyGuide?.show(text)) guestTasks.tell(task && { line: task.line, text });
+    if (this.storyGuide?.show(text)) {
+      this.wayPanelAt = 0;
+      guestTasks.tell(task && { line: task.line, text });
+    }
     if (!place) return (this.storyPlace = undefined);
     const { x, y } = place.foot ?? place;
     return (this.storyPlace = { ...place, next: { x, y, lift: this.world.groundLift(Math.floor(x), Math.floor(y)) } });
@@ -1704,19 +1708,30 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const spot = tileCenter(place.x, place.y);
     const x = (spot.x - view.x) * zoom;
     const y = (spot.y - view.y) * zoom;
-    // 그 칸이 보이면 화살표도 보인다(위가 잘리면 화살표가 내려와 선다)
-    const top = Math.max(NEXT_TOP, y - place.lift * zoom);
     this.measurePanels();
+    // 자리 위의 화살표가 선 곳(todoMarks.ts와 같다: 위가 잘리면 바닥까지 내려와 선다)
+    const top = Math.min(Math.max(this.storyTop, y - place.lift * zoom), y);
     // 작은 지도나 퀘스트 목록에 덮인 자리는 화면 밖과 같다
     const covered = this.wayPanels.some((o) => Math.abs(o.x - x) < o.w / 2 && top > o.y - o.h && top - 20 < o.y);
-    if (x > 16 && x < width - 16 && y > NEXT_TOP && top < height - 10 && !covered) {
+    if (x > 16 && x < width - 16 && top > 40 && top < height - 10 && !covered) {
       if (this.wayBox) this.storyGuide.point((this.wayBox = null));
       return;
     }
     const { sprite } = this.me;
     const me = { x: (sprite.x - view.x) * zoom, y: (sprite.y - HEAD_HEIGHT / 2 - view.y) * zoom };
     const size = { w: STORY_WAY, h: STORY_WAY };
-    const at = this.edgeSpot(me, { x, y }, size, (px, py) => !this.wayPanels.some((o) => Math.abs(o.x - px) < (o.w + size.w) / 2 && py > o.y - o.h && py - size.h < o.y));
+    const free = (px: number, py: number) => !this.wayPanels.some((o) => Math.abs(o.x - px) < (o.w + size.w) / 2 && py > o.y - o.h && py - size.h < o.y);
+    let at = this.edgeSpot(me, { x, y }, size, free);
+    // 줄 위에 빈자리가 없거나 내 몸에 붙으면 가장자리에서 위아래로 비켜 선다
+    if (!free(at.x, at.y) || Math.hypot(at.x - me.x, at.y - size.h / 2 - me.y) < 64) {
+      const edge = this.edgeSpot(me, { x, y }, size, () => true);
+      for (let d = 0; d < height; d += 6) {
+        const py = [edge.y + d, edge.y - d].find((v) => v >= WAY_EDGE + size.h && v <= height - WAY_EDGE && free(edge.x, v));
+        if (py === undefined) continue;
+        at = { x: edge.x, y: py };
+        break;
+      }
+    }
     this.wayBox = { x: at.x, y: at.y, ...size };
     this.storyGuide.point({ x: at.x, y: at.y - size.h / 2, angle: Math.atan2(y - me.y, x - me.x) });
   }
@@ -1741,6 +1756,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (now < this.wayPanelAt) return;
     this.wayPanelAt = now + WAY_PANEL_MS;
     this.wayPanels = this.tags.panels();
+    if (this.storyGuide && this.pressMarks) this.storyTop = this.pressMarks.under(this.storyGuide.bottom);
   }
 
   private eventPair(id: string, stand: Tile) {
