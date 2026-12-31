@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
-import { STEP_MS } from '../config';
+import { STEP_MS, TILE_W } from '../config';
 import type { MateNote } from '../net/mates';
 import type { NameTags } from '../ui/nametags';
 import type { Avatar } from './avatar';
+import { tileCenter } from '../iso';
 import type { Tile } from './world';
 
 /**
@@ -98,6 +99,7 @@ export class Mate {
     const { tile, gridFacing: d } = this.owner;
     const len = Math.hypot(d.dx, d.dy) || 1;
     const pet = this.owner.pet?.cell;
+    const mine = tileCenter(tile.x, tile.y);
     let best: Tile | null = null;
     let bestAt = Infinity;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -109,7 +111,11 @@ export class Mate {
       if (!this.owner.petCanStand(to.x, to.y)) continue;
       const along = (dx * d.dx + dy * d.dy) / (len * Math.hypot(dx, dy));
       // 옆이 0, 뒤가 1, 앞이 1.5 가까이. 지금 선 칸은 조금 낫게 쳐서 같은 값끼리 오가지 않는다.
-      const at = (along > 0 ? along * 1.5 : -along) - (from && from.x === to.x && from.y === to.y ? 0.01 : 0);
+      // 화면에서 나와 위아래로 겹치는 칸은 뒤로 미룬다. 그림은 보기에 따라 돌므로 화면의 자리로 잰다.
+      const seen = tileCenter(to.x, to.y);
+      const aside = Math.abs(seen.x - mine.x) / TILE_W;
+      const hides = aside < 0.3 ? 2 : aside < 0.7 && seen.y < mine.y ? 0.35 : 0;
+      const at = (along > 0 ? along * 1.5 : -along) + hides - (from && from.x === to.x && from.y === to.y ? 0.01 : 0);
       if (at < bestAt) {
         bestAt = at;
         best = to;
