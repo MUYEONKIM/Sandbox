@@ -20,6 +20,8 @@ export interface FlowHost {
   halt(why: string, on: boolean): void;
   /** 스킬이 하는 일 한 줄 */
   deed(id: string): string;
+  /** 이기면 이어지는 싸움이 없는지. 있으면 '승리' 대신 다음 싸움을 말한다 */
+  last: boolean;
 }
 export const TRIP_HALT = 'trip-halt';
 

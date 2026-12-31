@@ -47,6 +47,7 @@ export function fightPage(stage: Stage): Page {
     halted: () => stage.halts.size > 0,
     halt: stage.halt,
     deed: (id) => deedOf(trip.skill(id)),
+    last: run.at >= run.fights.length - 1,
   };
 
   let screen: TripScreen | null = null;

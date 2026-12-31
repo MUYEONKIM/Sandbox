@@ -83,3 +83,5 @@
 @media (max-width: 1000px) { .flow .sign { left: 222px; } .flow.boss .sign { left: calc(50% - 60px); top: calc(66px + env(safe-area-inset-top)); --sz: .9; } }
 @media (max-width: 699px) { .flow .sign, .flow.boss .sign { left: 50%; right: auto; margin-left: -128px; top: calc(62px + env(safe-area-inset-top)); --sz: .84; } .flow.boss .sign { top: calc(104px + env(safe-area-inset-top)); margin-left: -60px; --sz: .8; } }
 @media (max-height: 500px) and (min-width: 700px) { .flow .sign { left: 14px; top: 4px; --sz: .8; } .flow.boss .sign { left: auto; right: 8px; top: 52px; --sz: .72; } }
+/* 뒤에 싸움이 더 있을 때의 띠: 말이 길어 글씨가 승리보다 작다 */
+#cut.verdict.ch-onward > b { font-size: 84px; margin-top: 14px; } @media (max-width: 699px) { #cut.verdict.ch-onward > b { font-size: 62px; margin-top: 12px; } } @media (max-height: 500px) and (min-width: 700px) { #cut.verdict.ch-onward > b { font-size: 58px; margin-top: 8px; } }

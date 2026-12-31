@@ -2433,16 +2433,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     stamp(word, 150, 50);
     e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], 640);
   }
-  /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다 */
+  /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다. 뒤에 싸움이 더 있으면 승리라고 하지 않는다 */
   async function verdict(won: boolean) {
+    const next = won && flow && !flow.last;
     draw();
     await wait(won ? (flow ? PACE.won : 200) : 420);
     if (gone()) return;
     busy = false;
     play1(won ? 'trip_win' : 'trip_lose');
     if (won) stage()?.won(boss);
-    cut.innerHTML = `${ink('wide', 0, '', 'w0')}${ink('stroke', 3, `--c:var(--${won ? 'blood' : 'ash'})`, 'w1')}<b>${won ? '승리' : '패배'}</b>`;
-    cut.className = 'on verdict';
+    cut.innerHTML = `${ink('wide', 0, '', 'w0')}${ink('stroke', 3, `--c:var(--${won ? 'blood' : 'ash'})`, 'w1')}<b>${next ? '다음 싸움' : won ? '승리' : '패배'}</b>`;
+    cut.className = `on verdict ${next ? 'ch-onward' : ''}`;
     const [a, b, c] = cut.children;
     paint(a, 240);
     stamp(c, 160, 110);
