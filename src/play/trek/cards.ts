@@ -1,5 +1,5 @@
 import { tripSkill, type TripGift, type TripRules, type TripSkill, type TripState } from '../../game/tripRules';
-import type { TrekCard, TrekMate, TrekView } from '../../net/trek';
+import type { TrekAfter, TrekCard, TrekMate, TrekView } from '../../net/trek';
 import { bagWith } from '../trip/growth';
 import { ink } from '../trip/ink';
 import { GLYPH, sealOf } from '../trip/kit';
@@ -32,6 +32,15 @@ const stateOf = (run: TrekView, gifts: readonly string[], mates: readonly TrekMa
 const scale = (n: number, [now, after]: readonly [number, number]) => Math.floor((n * after) / now + 0.5);
 
 /** 별이 오르면 바뀌는 것 */
+/** 고른 뒤의 규칙: 지금 규칙에 그 사람의 것을 덮는다 */
+const rulesWith = (rules: TripRules, who: string, { hero, skills, gifts, gear }: TrekAfter): TripRules => ({
+  ...rules,
+  heroes: { ...rules.heroes, [who]: hero },
+  skills: { ...rules.skills, ...skills },
+  gifts: rules.gifts.map((g) => gifts.find((n) => n.id === g.id) ?? g),
+  ...((rules.gear || gear) && { gear: { ...rules.gear, ...gear } }),
+});
+
 export interface Growing {
   who: string;
   tier: 2 | 3;
@@ -54,10 +63,12 @@ export function growing(rules: TripRules, run: TrekView, card: Extract<TrekCard,
   const gift = rules.gifts.find((g) => g.id === card.gift)!;
   const skill = gift.skill!;
   const bag = bagOf(run);
-  const [before, after] = [stateOf(run, bag), stateOf(run, bagWith(bag, gift.id))];
-  const at = (s: TripState, id: string) => tripSkill(rules, s, id);
-  const [a, b] = [at(before, skill), at(after, skill)];
-  const grown = (key: keyof TripSkill, n: number) => (FLAT.has(key) ? n : scale(n, HP_KEYS.has(key) ? card.hp : card.atk));
+  const real = card.after;
+  const then = real ? rulesWith(rules, card.who, real) : rules;
+  const mates = real ? run.team.map((m) => (m.id === card.who ? { ...m, hp: real.hp, max: real.max } : m)) : run.team;
+  const before = stateOf(run, bag);
+  const [a, b] = [tripSkill(rules, before, skill), tripSkill(then, stateOf(run, bagWith(bag, gift.id), mates), skill)];
+  const grown = (key: keyof TripSkill, n: number) => (real || FLAT.has(key) ? n : scale(n, HP_KEYS.has(key) ? card.hp : card.atk));
   const pairs = KEYS.map(([key, mark, unit]) => ({ key, mark, was: Number(a[key] ?? 0), now: grown(key, Number(b[key] ?? 0)), unit }));
   // 대상이 바뀌거나 한쪽 숫자가 줄어드는 갈래는 다른 기술이다. 옛 숫자와 견주면 약해진 것으로 읽히므로 새 숫자만 적는다
   const aims = a.to === b.to ? '' : (AIMS[b.to] ?? '');
@@ -68,14 +79,15 @@ export function growing(rules: TripRules, run: TrekView, card: Extract<TrekCard,
     ? pairs.flatMap(({ key, mark, now, unit }) => (now > 0 && key !== 'hits' ? [{ mark, was: 0, now, unit: key === 'dmg' ? hits : unit }] : []))
     : pairs.flatMap(({ mark, was, now, unit }) => (was === now ? [] : [{ mark, was, now, unit }]));
   const hit = strikeOf(rules, card.who);
-  const dmg = hit ? at(before, hit).dmg : 0;
+  const dmg = hit ? tripSkill(rules, before, hit).dmg : 0;
+  const next = !hit ? 0 : real ? tripSkill(then, stateOf(run, bagWith(bag, gift.id), mates), hit).dmg : scale(dmg, card.atk);
   const known = mate.fork && rules.gifts.find((g) => g.id === `u_${mate.fork}`);
   return {
     who: card.who, tier: card.tier, gift, skill, changes, fresh, aims,
     from: known ? known.name : rules.skills[skill].name,
     to: gift.name,
-    atk: [dmg, scale(dmg, card.atk)],
-    life: [mate.max, scale(mate.max, card.hp)],
+    atk: [dmg, next],
+    life: [mate.max, real ? real.max : scale(mate.max, card.hp)],
   };
 }
 /** 그 사람의 첫 공격 */
@@ -88,6 +100,30 @@ const bare = (rules: TripRules, run: TrekView, who: string) => {
 };
 
 export const changed = (list: readonly Change[], most = 3) => list.slice(0, most).map(({ mark, was, now, unit = '' }) => `<span class="w-${mark}">${was ? stat(GLYPH[mark], `${was}${unit}`, `${now}${unit}`) : `<span class="tk-n">${GLYPH[mark]}<b class="up">${now}${unit}</b></span>`}</span>`).join('');
+/** 등급 하나에 오르는 몫(백분율). 서버의 trek_power와 같다 */
+const GRADE_PCT = 4;
+/** 등급이 level로 오르기 전과 뒤의 공격과 체력. 별을 뺀 값이라 다음 판의 동료 카드와 같다 */
+export function raised({ r: run, rules, plain }: Trek, who: string, level: number) {
+  const { pow } = run.team.find((m) => m.id === who)!;
+  const was = 100 + GRADE_PCT * (level - 1);
+  const by = (n: number, pct: number) => Math.floor((n * pct + 50) / 100);
+  /** [지금, 오른 뒤]의 힘(백분율). 장비의 몫은 힘이 클수록 조금씩 준다(서버의 gear_pow) */
+  const pct = (bare: number, worn: number): [number, number] => {
+    const up = by(Math.round((bare * 100) / was), was + GRADE_PCT);
+    return [worn, up + Math.round(((worn - bare) * up * (1200 - up)) / (bare * (1200 - bare)))];
+  };
+  const a = pct(pow.atk[0], plain[who]?.atk ?? pow.atk[0]);
+  const h = pct(pow.hp[0], plain[who]?.hp ?? pow.hp[0]);
+  const hit = strikeOf(rules, who);
+  // 첫 공격이 반올림으로 그대로면 숫자가 오른 다른 공격을 보인다
+  const hits = (rules.heroes[who]?.skills ?? []).filter((id) => rules.skills[id]?.dmg).map((id) => {
+    const raw = Math.round((rules.skills[id].dmg * 100) / pow.atk[1]);
+    const n = rules.skills[id].hits ?? 1;
+    return { skill: id, strike: id === hit, now: by(raw, a[0]), next: by(raw, a[1]), hits: n > 1 ? `×${n}` : '' };
+  });
+  return { atk: hits.find((x) => x.next > x.now) ?? null, life: [by(pow.hp[2], h[0]), by(pow.hp[2], h[1])] as [number, number] };
+}
+
 /** 기술의 표식. 갈래의 표시가 붙는다 */
 export const skillMark = ({ kit }: Stage, { gift, skill }: Growing, tier: number) => `<span class="plus">${kit.icon(skill)}${tier > 1 && gift.sign ? signOf(gift.sign, tier > 2) : ''}</span>`;
 

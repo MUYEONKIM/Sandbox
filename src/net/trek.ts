@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 import type { HeroGrade, RunGear, RunKind, RunNode, RunOdd } from './run';
-import type { TripRules, TripState } from '../game/tripRules';
+import type { TripGift, TripRules, TripState } from '../game/tripRules';
 
 /**
  * 깊은 원정(시험판)의 서버 쪽(SQL 20270407100000_trek.sql). 길, 카드, 전투의 결과, 체력은 서버가 정하고 화면은 고른 것만 보낸다.
@@ -31,11 +31,21 @@ export interface TrekMate {
   pow: { atk: [number, number]; hp: [number, number, number] };
 }
 
+/** 별 카드를 고른 뒤 그 사람의 체력과 규칙. 지금 규칙에 덮어쓰면 고른 뒤의 전투와 같다 */
+export interface TrekAfter {
+  hp: number;
+  max: number;
+  hero: TripRules['heroes'][string];
+  skills: TripRules['skills'];
+  gifts: TripGift[];
+  gear?: TripRules['gear'];
+}
+
 /** 카드 한 장. id를 그대로 trekTake에 보낸다 */
 export type TrekCard =
   | { id: string; kind: 'hero'; who: string }
-  /** gift는 rules.gifts의 갈래(별 둘은 u_, 별 셋은 r_). atk와 hp는 [지금, 고른 뒤](백분율) */
-  | { id: string; kind: 'tier'; who: string; tier: 2 | 3; gift: string; atk: [number, number]; hp: [number, number] }
+  /** gift는 rules.gifts의 갈래(별 둘은 u_, 별 셋은 r_). atk와 hp는 [지금, 고른 뒤](백분율). after는 고른 뒤의 실제 값이다 */
+  | { id: string; kind: 'tier'; who: string; tier: 2 | 3; gift: string; atk: [number, number]; hp: [number, number]; after?: TrekAfter }
   | { id: string; kind: 'item'; gift: string }
   /** 쉼터에만. n은 최대 체력의 백분율 */
   | { id: 'heal'; kind: 'heal'; n: number };
