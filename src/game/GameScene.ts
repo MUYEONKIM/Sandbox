@@ -3621,7 +3621,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (this.clickDoor(at.x, at.y) || this.tapWalkDoor(at.x, at.y, true)) return;
         // 들고 있는 블록을 놓을 수 있는 칸이면 놓기가 먼저다. 아니면 문, 문의 이름, 고리를 누른 것은 그리로 간다.
         const held = this.inventory.selectedStack;
-        const placing = !!held && isBlockItem(held.id) && this.placementSpot(placedBlock(held.id)) !== null;
+        const placing = !isRunMap(this.mapId) && !!held && isBlockItem(held.id) && this.placementSpot(placedBlock(held.id)) !== null;
         if (!placing && (this.tapWalkDoor(at.x, at.y) || this.tapRing(at.x, at.y, false))) return;
         if (this.eventRoom) {
           const g = this.groundAtPoint(at.x, at.y);
@@ -3629,7 +3629,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
         if (this.clickPet() || this.clickFriend()) return;
         // 명소와 원정의 방은 놓을 것이 없으니 바닥을 누르면 그리로 걷는다. 막힌 칸이면 가장 가까운 칸까지
-        if ((this.eventRoom || isLandmarkRoom(this.mapId) || isRunMap(this.mapId)) && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
+        // 원정은 손으로 싸우지 않으니 무엇을 골라 두었든 걷는다
+        if (isRunMap(this.mapId) || ((this.eventRoom || isLandmarkRoom(this.mapId)) && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id)))) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.seated) this.standUp();
           this.walkFloor({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y);
@@ -8088,6 +8089,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
 
     if (wasMoving) this.readyPortrait();
+    if (!this.route.length) this.storyWalk = false;
     if (this.journeyGoal && !this.route.length) {
       const { at, open } = this.journeyGoal;
       this.journeyGoal = undefined;
@@ -8211,6 +8213,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const dir = this.keys.takeDirection();
     if (dir && this.canAct) {
       this.restTrail();
+      this.storyWalk = false;
       this.clearRoute();
       this.road?.via(null);
       this.mobGoal = null;
@@ -8825,6 +8828,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!dir) return;
     this.restTrail();
     if (dir.dx === this.walk.dir.dx && dir.dy === this.walk.dir.dy) return;
+    this.storyWalk = false;
     this.clearRoute();
     this.beginStep(this.walk.from, dir);
   }
@@ -10344,7 +10348,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 연사 무기는 누르고 있는 동안 계속 쏜다. */
   private updateAutoFire() {
     const arm = this.inventory.selectedArm;
-    if (!arm || !WEAPONS[arm.kind].auto || !this.canAct) return;
+    if (!arm || !WEAPONS[arm.kind].auto || !this.canAct || (isRunMap(this.mapId) && !this.firing)) return;
     // 휴대폰은 걸으려고 누른 손가락으로 쏘지 않도록 플레이어를 눌렀을 때만 연사한다.
     const pointer = this.firing ?? this.input.activePointer;
     if (pointer.wasTouch && !this.firing) return;
