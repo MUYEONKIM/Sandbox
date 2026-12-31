@@ -124,7 +124,7 @@ export function endPage(stage: Stage): Page {
       const own = trek.owned[who];
       one.querySelector('.tk-rank')?.remove();
       if (!own?.cost || own.shards < own.cost) continue;
-      one.insertAdjacentHTML('beforeend', `<button type="button" class="tk-rank">${ink('stroke', 3)}<span>등급 올리기</span></button>`);
+      one.querySelector('.nm')!.insertAdjacentHTML('beforeend', `<button type="button" class="tk-rank">${ink('stroke', 3)}<span>등급 올리기</span></button>`);
       const b = one.querySelector<HTMLButtonElement>('.tk-rank')!;
       stamp(b, 200);
       b.onclick = async () => {
