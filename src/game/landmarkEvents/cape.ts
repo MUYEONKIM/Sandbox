@@ -32,5 +32,5 @@ export const cues: Cues = {
   6: ['land/n-boat', 'light', undefined, { watch:[['blink',.56,.26]], focus:[.56,.45] }],
   10: ['ruin/wt-leaves', 'fall', '줍기', { do:'place', direction:'up', how:'젖은 깃털을 둥지에 놓으세요', at:[[.44,.75],[.5,.51]] }],
   13: ['ruin/f-cloudlet', 'slide', undefined, { watch:[['rain',.7,.34]], focus:[.69,.47] }],
-  14: ['ruin/n-lamp', 'light', '켜기', { do:'page', direction:'right', how:'불꽃을 예비등으로 옮기세요', at:[[.35,.43],[.49,.44]] }],
+  14: ['ruin/n-lamp', 'light', '켜기', { do:'page', direction:'right', how:'불꽃을 오른쪽 예비등으로 옮기세요', at:[[.35,.43],[.49,.44]] }],
 };

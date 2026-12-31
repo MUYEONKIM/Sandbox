@@ -25,9 +25,9 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/d-jars', 'roll', undefined, { do:'turn', direction:'down', how:'모래시계를 뒤집으세요', at:[[.5,.5]] }],
+  1: ['ruin/d-jars', 'roll', undefined, { do:'turn', direction:'down', how:'둥글게 끌어 모래시계를 뒤집으세요', at:[[.5,.5]] }],
   2: ['ruin/o-slab', 'grow', undefined, { do:'rub', direction:'right', how:'석판의 먼지를 털어 내세요', at:[[.65,.54]] }],
-  3: ['ruin/d-rose', 'grow', undefined, { do:'pour', direction:'right', how:'항아리를 기울여 씨앗을 꺼내세요', at:[[.46,.42],[.65,.74]] }],
+  3: ['ruin/d-rose', 'grow', undefined, { do:'pour', direction:'right', how:'항아리를 오른쪽으로 기울이세요', at:[[.46,.42],[.65,.74]] }],
   5: ['ruin/f-drop', 'light', undefined, { watch:[['glint',.51,.55],['shimmer',.48,.66]] }],
   6: ['ruin/d-lamp', 'light', undefined, { watch:[['shimmer',.5,.76],['glint',.51,.76]] }],
   10: ['ruin/d-rocks-a', 'slide', '따라가기', { do:'order', direction:'up', how:'발자국을 따라 차례로 누르세요', at:[[.48,.74],[.55,.56],[.51,.43]] }],

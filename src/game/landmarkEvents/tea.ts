@@ -23,7 +23,7 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/b-tea', 'tilt', undefined, { do:'pour', direction:'right', how:'주전자를 기울여 물을 따르세요', at:[[.49,.49],[.6,.61]] }],
+  1: ['ruin/b-tea', 'tilt', undefined, { do:'pour', direction:'right', how:'주전자를 오른쪽으로 기울이세요', at:[[.49,.49],[.6,.61]] }],
   2: ['ruin/b-shoot', 'roll', undefined, { do:'turn', direction:'out', how:'차선을 돌려 거품을 내세요', at:[[.5,.51]] }],
   3: ['ruin/u-wheel', 'roll', undefined, { do:'pull', direction:'down', how:'물레방아 왼쪽 날개를 아래로 미세요', at:[[.41,.4],[.41,.61]] }],
   5: ['ruin/f-puff', 'rise', undefined, { watch:[['haze',.5,.37],['glint',.45,.29]], grow:[[.5,.52]] }],

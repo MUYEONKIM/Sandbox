@@ -30,5 +30,5 @@ export const cues: Cues = {
   6: ['ruin/pr-star-blue', 'light', undefined, { watch:[['shimmer',.51,.7]], grow:[[.43,.78],[.56,.57]], focus:[.5,.59] }],
   10: ['ruin/o-fern', 'slide', '비켜주기', { do:'pull', direction:'up', how:'잎을 달팽이 앞으로 옮기세요', at:[[.49,.73],[.56,.52]] }],
   13: ['ruin/cg-moss', 'grow', undefined, { watch:[['light',.48,.34],['dust',.55,.47]], grow:[[.5,.73]] }],
-  14: ['ruin/f-drop', 'fall', '물주기', { do:'pour', direction:'down', how:'물뿌리개를 기울여 물을 주세요', at:[[.39,.49],[.49,.65]], textTop:true }],
+  14: ['ruin/f-drop', 'fall', '물주기', { do:'pour', direction:'down', how:'물뿌리개를 오른쪽으로 기울이세요', at:[[.39,.49],[.49,.65]], textTop:true }],
 };
