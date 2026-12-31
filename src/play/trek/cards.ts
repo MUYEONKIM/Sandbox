@@ -4,7 +4,8 @@ import { bagWith } from '../trip/growth';
 import { ink } from '../trip/ink';
 import { GLYPH, sealOf } from '../trip/kit';
 import { signOf } from '../trip/forks';
-import { ATK, figure, HP, rising, stars, stat, TO } from './parts';
+import { ATK, figure, HP, rising, stars, stat, tight, TO } from './parts';
+import type { Trek } from './client';
 import { bagOf, type Stage } from './stage';
 
 /** 카드 한 장에 적는 것(2026-12-31). 숫자는 모두 전투가 쓰는 tripSkill로 잰다 */
@@ -31,7 +32,6 @@ const stateOf = (run: TrekView, gifts: readonly string[], mates: readonly TrekMa
   ({ gifts, party: mates.map(({ id, hp, max }) => ({ id, hp, max, shield: 0, boost: 0, acted: false, bond: 0 })), fight: null, step: 0 }) as unknown as TripState;
 const scale = (n: number, [now, after]: readonly [number, number]) => Math.floor((n * after) / now + 0.5);
 
-/** 별이 오르면 바뀌는 것 */
 /** 고른 뒤의 규칙: 지금 규칙에 그 사람의 것을 덮는다 */
 const rulesWith = (rules: TripRules, who: string, { hero, skills, gifts, gear }: TrekAfter): TripRules => ({
   ...rules,
@@ -41,6 +41,7 @@ const rulesWith = (rules: TripRules, who: string, { hero, skills, gifts, gear }:
   ...((rules.gear || gear) && { gear: { ...rules.gear, ...gear } }),
 });
 
+/** 별이 오르면 바뀌는 것 */
 export interface Growing {
   who: string;
   tier: 2 | 3;
@@ -54,7 +55,7 @@ export interface Growing {
   fresh: Change[];
   /** 때리거나 돕는 대상이 바뀌었으면 새 대상 */
   aims: string;
-  /** 공격과 최대 체력 [지금, 고른 뒤]. 별의 몫만이고, 기술이 바뀐 몫은 changes에 있다 */
+  /** 첫 공격과 최대 체력 [지금, 고른 뒤] */
   atk: [number, number];
   life: [number, number];
 }
@@ -99,7 +100,6 @@ const bare = (rules: TripRules, run: TrekView, who: string) => {
   return { atk: hit ? tripSkill(rules, stateOf(run, run.bag, [{ id: who, hp, max: hp } as TrekMate]), hit).dmg : 0, hp };
 };
 
-export const changed = (list: readonly Change[], most = 3) => list.slice(0, most).map(({ mark, was, now, unit = '' }) => `<span class="w-${mark}">${was ? stat(GLYPH[mark], `${was}${unit}`, `${now}${unit}`) : `<span class="tk-n">${GLYPH[mark]}<b class="up">${now}${unit}</b></span>`}</span>`).join('');
 /** 등급 하나에 오르는 몫(백분율). 서버의 trek_power와 같다 */
 const GRADE_PCT = 4;
 /** 등급이 level로 오르기 전과 뒤의 공격과 체력. 별을 뺀 값이라 다음 판의 동료 카드와 같다 */
@@ -124,6 +124,7 @@ export function raised({ r: run, rules, plain }: Trek, who: string, level: numbe
   return { atk: hits.find((x) => x.next > x.now) ?? null, life: [by(pow.hp[2], h[0]), by(pow.hp[2], h[1])] as [number, number] };
 }
 
+export const changed = (list: readonly Change[], most = 3) => list.slice(0, most).map(({ mark, was, now, unit = '' }) => `<span class="w-${mark}">${was ? stat(GLYPH[mark], `${was}${unit}`, `${now}${unit}`) : `<span class="tk-n">${GLYPH[mark]}<b class="up">${now}${unit}</b></span>`}</span>`).join('');
 /** 기술의 표식. 갈래의 표시가 붙는다 */
 export const skillMark = ({ kit }: Stage, { gift, skill }: Growing, tier: number) => `<span class="plus">${kit.icon(skill)}${tier > 1 && gift.sign ? signOf(gift.sign, tier > 2) : ''}</span>`;
 
@@ -148,7 +149,7 @@ export function cardHtml(stage: Stage, run: TrekView, card: TrekCard, n: number)
   }
   if (card.kind === 'item') {
     const g = R.gift(card.gift);
-    return wrap(`thing ${g.fine ? 'fine' : ''}`, `<span class="tk-pot">${ink('splat', 2, '--c:var(--clot)', 'far')}${ink('splat', n)}${kit.giftIcon(card.gift)}</span>`, `<b class="nm">${g.name}</b><span class="tk-does">${g.text}</span>`);
+    return wrap(`thing ${g.fine ? 'fine' : ''}`, `<span class="tk-pot">${ink('splat', 2, '--c:var(--clot)', 'far')}${ink('splat', n)}${kit.giftIcon(card.gift)}</span>`, `<b class="nm">${g.name}</b><span class="tk-does">${tight(g.text)}</span>`);
   }
   return wrap('heal', `<span class="tk-pot">${ink('splat', 2, '--c:#5c6b35', 'far')}${ink('splat', 0)}<i class="tk-fire"></i></span>`, `<b class="nm">모두 회복</b><span class="tk-row">${run.team.map((m) => `<span class="tk-mend">${kit.face(m.id)}<b>${m.hp}</b>${TO}<b class="up">${Math.min(m.max, m.hp + Math.floor((m.max * card.n + 50) / 100))}</b></span>`).join('')}</span>`);
 }

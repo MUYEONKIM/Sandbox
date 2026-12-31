@@ -203,3 +203,16 @@
 /* 새 기록은 첫 땅의 이름 옆에 선다. 머리글이 길어 두 번째 땅의 이름은 좁은 화면에서 한 줄 내려온다 */
 .tk-strip > h2 { display: flex; align-items: center; gap: 22px; }
 @media (min-width: 700px) and (max-width: 1000px) and (min-height: 501px) { .tk-strip:not(.rows) > h2[data-i='1'] { top: 66px; } }
+/* 등급이 오른 자리: 오른 숫자와 새로 배운 것. 더 올릴 수 있으면 단추 위에 선다 */
+.tk-one > .nm > .tk-grew { overflow: visible; max-width: none; } .tk-grew { position: absolute; z-index: 2; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; display: grid; justify-items: center; gap: 5px; width: max-content; padding: 8px 14px; } .nm:has(> .tk-rank) > .tk-grew { bottom: calc(100% + 54px); } .tk-grew > .k { inset: -12px -26px -14px; } .tk-grew > .k.turn { inset: -14px -30px -12px; } .tk-grew > :not(.k) { position: relative; } .tk-grew .tk-row { gap: 4px 14px; --n: 24px; --s: 28px; } .tk-grew .tk-row > span { display: flex; align-items: center; gap: 4px; } .tk-grew > em { font-style: normal; font-size: 21px; line-height: 1.1; color: var(--gold); } .tk-grew > em > small { margin-right: 7px; font-size: .74em; color: var(--dun); }
+@media (max-width: 1250px) { .tk-grew { padding: 4px 8px; gap: 3px; } .tk-grew .tk-row { flex-direction: column; gap: 2px; --n: 19px; --s: 21px; } .tk-grew > em { font-size: 17px; } } @media (max-width: 699px), (max-height: 500px) { .tk-grew { padding: 2px 4px; gap: 1px; } .tk-grew .tk-row { --n: 15px; --s: 16px; } .tk-grew > em { font-size: 14px; } .tk-grew > em > small { display: none; } .tk-grew .tk-to { margin: 0 -2px; } } .tk-one:has(.tk-grew) { z-index: calc(9 - var(--i)); } @media (max-width: 699px) { .tk-grew > .k, .tk-grew > .k.turn { inset: -8px 0; } }
+/* 고른 적: 이름이 붉은 획 위에 있다 */
+.foe.aim .base > b { position: relative; z-index: 0; color: var(--bone); } .foe.aim .base > b::before { content: ''; position: absolute; z-index: -1; inset: -5px -4px -4px -10px; background: var(--clot); -webkit-mask: var(--img-ink-stroke) 0 20% / 100% 600%; mask: var(--img-ink-stroke) 0 20% / 100% 600%; }
+/* 안내의 글은 아래 칸의 숫자에 얹히지 않는다 */
+.tutor:is([data-id=hero], [data-id=card], [data-id=swap]) > .tutor-say { z-index: 0; } .tutor:is([data-id=hero], [data-id=card], [data-id=swap]) > .tutor-say::before { content: ''; position: absolute; z-index: -1; inset: -20px -64px -22px -48px; background: var(--ink); -webkit-mask: var(--img-ink-stroke) 0 20% / 100% 600%; mask: var(--img-ink-stroke) 0 20% / 100% 600%; }
+/* 얻은 것의 줄과 팀의 그림 사이 */
+@media (max-width: 1250px) and (min-height: 501px) { .tk-way > .tk-foot > .tk-team { margin-top: 16px; } }
+/* 내 성장은 끝이 흐려져 아래가 더 있음이 보인다. 낮은 화면에서는 팀의 자리까지 쓴다 */
+.tk-way .gw-in { -webkit-mask: linear-gradient(#000 calc(100% - 30px), #0000); mask: linear-gradient(#000 calc(100% - 30px), #0000); padding-bottom: 34px; }
+@media (max-height: 700px) and (min-width: 700px) and (min-height: 501px) { .tk-way:has(> .gw) > .tk-foot > .tk-team { display: none; } }
+.tk-does { text-wrap: balance; word-break: keep-all; }

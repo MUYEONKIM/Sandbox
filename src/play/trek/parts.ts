@@ -37,6 +37,9 @@ export const rising = (cls = '', n = 0) => `<i class="tk-rise ${cls}" style="--n
 /** 조각 하나(금빛). 면 셋으로 깎인 모양 */
 export const shard = '<svg class="tk-shard" viewBox="0 0 40 56" aria-hidden="true"><path fill="#f3c24d" d="M23 1 37 19 31 45 14 55 3 34 9 12z"/><path fill="#ffe9a4" d="M23 1 9 12 3 34 17 25z"/><path fill="#c98524" d="M37 19 31 45 14 55 24 30z"/></svg>';
 
+/** 낱말과 그 뒤의 숫자가 줄 끝에서 갈라지지 않게 */
+export const tight = (text: string) => text.replace(/ (?=[+−-]?\d)/g, '\u00a0');
+
 /** 앞의 값에서 뒤의 값으로 */
 export const TO = '<i class="tk-to" aria-label="에서"></i>';
 /** 표식과 숫자(바뀌면 화살표와 바뀐 뒤) */

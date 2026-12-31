@@ -7,9 +7,10 @@ import { paint, press, stamp } from '../trip/motion';
 import { arrows } from '../trip/road';
 import { brush, readyBrush, type Point } from '../trip/roadInk';
 import type { TripRun } from '../trip/run';
-import { shardBar } from './cards';
+import { raised, shardBar } from './cards';
+import type { TrekRise } from './client';
 import { meet } from './meet';
-import { act, figure, named, rising, shard } from './parts';
+import { act, ATK, figure, HP, named, rising, shard, stat } from './parts';
 import { click, pageOf, type Page, type Stage } from './stage';
 
 /** 머리글: 어디서 이기고 졌는지. 야영지에서 스스로 돌아온 판만 '돌아왔습니다'다 */
@@ -25,9 +26,9 @@ function titleOf({ rules }: TripRun, run: TrekView): string {
 const MARK = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 } as const;
 /** 한 땅의 자리 일곱: 여섯 층과 군주 */
 const SLOTS = 7;
-/** 길이 오르내리는 높이(띠 높이의 비율) */
 /** 결과가 열린 뒤 누르기를 받기까지. 단추도 그때 나온다 */
 const HOLD_MS = 1500;
+/** 길이 오르내리는 높이(띠 높이의 비율) */
 const WAVE = [0.63, 0.72, 0.66, 0.52, 0.47, 0.58, 0.5];
 const slotOf = (floor: number) => (floor >= 8 ? SLOTS - 1 : floor - 1);
 
@@ -62,7 +63,7 @@ export function endPage(stage: Stage): Page {
     return `<div class="tk-one" data-id="${who}" style="--i:${i}">${rising('', i)}<span class="tk-pic">${figure(who, tier)}</span><b class="nm">${own ? sealOf(own.grade, 'small') : ''}<span>${kit.short(who)}</span></b><span class="tk-fill" data-was="${s.was}" data-now="${now}">${shardBar(now, own?.cost ?? 0, s.was)}</span><span class="tk-plus ${s.got + more ? '' : 'none'}">${shard}${s.got + more ? `<b>+${s.got + more}</b>` : ''}</span><span class="tk-done">${goals.map((g) => `<em>${ink('tick', 0, '--c:var(--gold)')}${g.text}</em>`).join('')}</span></div>`;
   };
   // 이번에 만난 사람은 그림자 대신 얼굴과 이름으로 선다
-  const meetBar = (b: (typeof run.bars)[number], i: number) => `<div class="tk-one unknown" style="--i:${mates.length + i}">${rising('', i + 1)}${run.joined.includes(b.who) ? `<span class="tk-pic">${figure(b.who, 1)}</span>` : '<i class="shade"></i><i class="ask"></i>'}<b class="nm"><span>${run.joined.includes(b.who) ? (trek.owned[b.who]?.name ?? kit.short(b.who)) : trek.landName(b.land)}</span></b><span class="tk-fill" data-was="${b.was}" data-now="${b.n}">${shardBar(b.n, b.need, b.was)}</span><span class="tk-plus"><b>+${b.n - b.was}</b></span></div>`;
+  const meetBar = (b: (typeof run.bars)[number], i: number) => `<div class="tk-one unknown" style="--i:${mates.length + i}">${rising('', i + 1)}${run.joined.includes(b.who) ? `<span class="tk-pic">${figure(b.who, 1)}</span>` : '<i class="shade"></i><i class="ask"></i>'}<b class="nm"><span>${run.joined.includes(b.who) ? (trek.owned[b.who]?.name ?? kit.short(b.who)) : trek.landName(b.land)}</span></b><span class="tk-fill" data-was="${b.was}" data-now="${b.n}">${shardBar(b.n, b.need, b.was)}</span><span class="tk-plus ${b.n > b.was ? '' : 'none'}"><b>+${b.n - b.was}</b></span></div>`;
   const el = pageOf(
     'tk-end',
     `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}${!i && end.fresh && run.wins ? `<span class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</span>` : ''}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
@@ -128,6 +129,14 @@ export function endPage(stage: Stage): Page {
   });
   arrows(shell.root, () => (el.isConnected ? [again, ...el.querySelectorAll<HTMLButtonElement>('.tk-rank, .town')] : []));
 
+  /** 등급이 오른 자리에 오른 공격과 체력, 새로 배운 것의 이름 */
+  function grew(one: HTMLElement, who: string, { level, opened }: TrekRise) {
+    const { atk, life } = raised(trek, who, level);
+    const name = one.querySelector('.nm')!;
+    name.querySelector('.tk-grew')?.remove();
+    name.insertAdjacentHTML('beforeend', `<span class="tk-grew">${ink('claw', 1)}${ink('claw', 1, '', 'turn')}<span class="tk-row">${atk ? `<span>${stat(atk.strike ? ATK : kit.icon(atk.skill), `${atk.now}${atk.hits}`, `${atk.next}${atk.hits}`)}</span>` : ''}${stat(HP, ...life)}</span>${opened.map((n) => `<em><small>새로 배움</small>${n}</em>`).join('')}</span>`);
+    name.querySelectorAll('.tk-grew > :not(.k)').forEach((x, i) => stamp(x, 240, 120 + i * 140));
+  }
   /** 조각이 모이면 그 자리에서 등급을 올린다 */
   function offers() {
     for (const one of el.querySelectorAll<HTMLElement>('.tk-one[data-id]')) {
@@ -143,13 +152,15 @@ export function endPage(stage: Stage): Page {
         busy = true;
         sound.play('ui_click');
         press(b);
-        if (await stage.ask(() => trek.promote(who))) {
+        let rose: TrekRise | null = null;
+        if (await stage.ask(async () => void (rose = await trek.promote(who)))) {
           const { grade, shards, cost } = trek.owned[who];
           one.querySelector('.nm > .seal')!.outerHTML = sealOf(grade, 'small');
           one.querySelector('.tk-fill')!.innerHTML = shardBar(shards, cost);
           sound.play('trip_star_3');
           stamp(one.querySelector('.nm > .seal')!, 260);
           offers();
+          grew(one, who, rose!);
         }
         busy = false;
       };

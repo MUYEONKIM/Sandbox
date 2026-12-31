@@ -1,11 +1,17 @@
 import { TripError, type TripWords } from '../../net/trip';
-import { heroPromote, type RunOdd } from '../../net/run';
+import { heroOpen, heroPromote, type RunOdd } from '../../net/run';
 import {
   trekDone, trekGo, trekLord, trekMoves, trekOdd, trekOpen, trekQuit, trekReroll, trekStart, trekTake,
   type TrekAnswer, type TrekBar, type TrekBest, type TrekBook, type TrekOwned, type TrekView,
 } from '../../net/trek';
 import type { TripRules } from '../../game/tripRules';
 import { TripRun } from '../trip/run';
+
+/** 등급을 올린 뒤: 오른 다음의 단계와 그 단계에서 새로 배운 것의 이름 */
+export interface TrekRise {
+  level: number;
+  opened: string[];
+}
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
 /** 서버의 판이 내가 아는 것과 다르다는 거절: 다시 받아야 한다 */
@@ -29,6 +35,9 @@ export class Trek {
   front: string[] = [];
   onReset: () => void = () => undefined;
   onLink: (down: boolean) => void = () => undefined;
+
+  /** 별이 오르기 전의 힘(백분율, 장비까지). 별 셋이면 mate.pow에서 별의 몫을 떼어 낼 수 없어 적어 둔다 */
+  readonly plain: Record<string, { atk: number; hp: number }> = {};
 
   private line: Promise<unknown> = Promise.resolve();
   private down = false;
@@ -58,6 +67,8 @@ export class Trek {
     this.owned = { ...this.owned, ...run.owned };
     this.bars = run.bars;
     this.best = run.best;
+    if (was?.id !== run.id) for (const id of Object.keys(this.plain)) delete this.plain[id];
+    for (const { id, tier, pow } of run.team) if (tier === 1 || (tier === 2 && !this.plain[id])) this.plain[id] = { atk: pow.atk[1], hp: pow.hp[1] };
     // 새 동료가 들어오거나 다른 판이면 서버의 것으로, 아니면 고쳐 둔 것을 그대로 쓴다
     const mates = run.team.slice(1).map((m) => m.id);
     const need = Math.min(2, mates.length);
@@ -167,10 +178,12 @@ export class Trek {
     if (this.run?.id === id) this.run = null;
   }
   /** 등급을 올린다. 조각과 다음 값은 서버가 준 것으로 바꾼다 */
-  async promote(who: string) {
+  async promote(who: string): Promise<TrekRise> {
     const got = (await heroPromote(who, this.owned[who].grade))[who];
     if (got?.grade) this.owned[who] = { ...this.owned[who], grade: got.grade, shards: got.shards, cost: got.cost };
-    return this.owned[who];
+    // 이름을 받지 못해도 등급은 올랐다
+    const moves = await heroOpen().then((b) => Object.values(b.moves), () => []);
+    return { level: got.level, opened: moves.filter((m) => m.hero === who && m.grade === got.level).map((m) => m.name) };
   }
 
   /** 쉬는 사람을 누르면 들어오고 먼저 들어온 사람이 쉰다. 싸우는 사람을 누르면 쉬고, 쉬던 가장 성한 사람이 들어온다. 바꿀 사람이 없으면 false */

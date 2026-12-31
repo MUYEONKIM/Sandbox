@@ -2,6 +2,7 @@ import { sound } from '../../sound/engine';
 import { ink } from '../trip/ink';
 import type { TripKit } from '../trip/kit';
 import type { TripRun } from '../trip/run';
+import { tight } from './parts';
 
 /** 지도와 내 성장의 아래 칸에 놓인 얻은 것들(2026-12-31). 누르거나 마우스를 대면 이름과 하는 일이 위에 뜬다 */
 export const thingsHtml = (R: TripRun, kit: TripKit, bag: readonly string[]) =>
@@ -19,7 +20,7 @@ export function tellThings(el: HTMLElement, root: ShadowRoot, R: TripRun, signal
     if (!b) return;
     const g = R.gift(b.dataset.id!);
     tip!.querySelector('b')!.textContent = g.name;
-    tip!.querySelector('span')!.textContent = g.text;
+    tip!.querySelector('span')!.textContent = tight(g.text);
   }
   for (const b of things) {
     b.addEventListener('click', () => {
