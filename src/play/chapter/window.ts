@@ -50,6 +50,7 @@ export interface ChapterHost {
 export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWindow {
   const shell = tripShell(host.parent, '동료 원정', { help: () => chapterHelp(saga?.chapter(saga.run?.chapter ?? saga.at.chapter)?.region), cover: host.cover });
   const { modal, root } = shell;
+  modal.box.classList.add('ch-window');
   const style = document.createElement('style');
   style.textContent = `${roadSkin}\n${riteSkin}\n${letterSkin}\n${trekSkin}\n${skin}`;
   const shade = document.createElement('i');

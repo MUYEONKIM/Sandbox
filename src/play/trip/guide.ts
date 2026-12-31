@@ -269,11 +269,11 @@ export async function palGuide(root: ShadowRoot, button: Element, stop: AbortSig
   if (await lamp.show({ at: () => [button], text: '', through: true })) lamp.done();
   else lamp.close();
 }
-/** 깨기 칸이 처음 보일 때 */
+/** 주황 눈금이 처음 보일 때 */
 export async function breakGuide(root: ShadowRoot, row: Element, stop: AbortSignal) {
   if (guided('brk')) return;
   const lamp = new Lamp(root, 'brk', stop);
-  if (await lamp.show({ at: () => [row], text: '이 칸을 모두 깨면 휘청하고, 큰 공격이 멈춥니다.' })) lamp.done();
+  if (await lamp.show({ at: () => [row], text: '이 눈금을 모두 없애면 휘청하고, 큰 공격이 멈춥니다.' })) lamp.done();
   else lamp.close();
 }
 /** 전투 화면이 안내에 보여 주는 것(fight.ts) */

@@ -12,7 +12,7 @@ const WORDS: readonly Word[] = [
   ['pull', '적의 방패를 벗기고', '적의 방패를 벗깁니다'],
   ['pass', '넘친 피해를 옆의 적에게 주고', '넘친 피해를 옆의 적에게 줍니다'],
   ['delay', '공격을 한 차례 미루고', '공격을 한 차례 미룹니다'],
-  ['brk', '깨기 칸을 더 깨고', '깨기 칸을 더 깹니다'],
+  ['brk', '주황 눈금을 더 지우고', '주황 눈금을 더 지웁니다'],
   ['mark', '틈을 내고', '틈을 냅니다'],
   ['burn', '불을 붙이고', '불을 붙입니다'],
   ['weak', '힘을 빼고', '힘을 뺍니다'],
@@ -73,7 +73,7 @@ const EMPTY = { dmg: 0, hits: 1, brk: 0, burn: 0, mark: 0, weak: 0, vs_burn: 0, 
 export function skillOf(hero: ChapterHero, book: HeroBook, id: string, fork?: { patch: Patch } | null): TripSkill {
   const m = book.moves[id];
   const { traits, level } = book.roster[hero.id];
-  const might = hero.mul ?? { atk: 6 * hero.stats.atk, hp: 6 * hero.stats.atk };
+  const might = hero.mul;
   const perks: Record<string, number> = {};
   for (const t of traits) for (const [k, n] of Object.entries(scaled(book.moves[t].effect, might))) perks[k] = (perks[k] ?? 0) + Number(n);
   const best = m.act === 'special' && level === 5 ? m.fine : null;

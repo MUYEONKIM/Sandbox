@@ -5018,7 +5018,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (fresh && boss) void arrive();
   // ── 처음 안내(guide.ts): 기기마다 한 번, 또는 ? 안의 다시 보기 ──
   let tutor: { close(): void } | null = null;
-  /** 깨기 칸이 처음 보일 때 한 번. 첫 전투의 안내나 저절로가 도는 동안에는 나오지 않는다 */
+  /** 주황 눈금이 처음 보일 때 한 번. 첫 전투의 안내나 저절로가 도는 동안에는 나오지 않는다 */
   function teachBreak() {
     if (busy || theirs || gone() || R.over || !guided('fight') || guided('brk')) return;
     const i = R.fight!.foes.findIndex((f) => f.hp > 0 && !f.broken && f.brk > 0 && R.moveOf(f).t === 'big');
