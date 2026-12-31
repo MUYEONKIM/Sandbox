@@ -1329,6 +1329,17 @@
   }
 }
 
+/* 큰 행동 단추가 떠 있으면 알림은 둘까지, 낮은 마우스 창(단추가 발밑)이면 하나만 둔다. 맨 아래 것이 남는다 */
+#hud:has(> .pickup-hint:not([hidden])) .toast:nth-last-child(n + 3) {
+  display: none;
+}
+
+@media (pointer: fine) and (max-height: 690px) {
+  #hud:has(> .pickup-hint:not([hidden])) .toast:nth-last-child(n + 2) {
+    display: none;
+  }
+}
+
 /* 지도 머리: 다른 창과 같은 나무 판 */
 .chapter-map-head {
   color: var(--paper-light);

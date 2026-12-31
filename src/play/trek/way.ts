@@ -9,7 +9,7 @@ import { trekGuide } from './guide';
 import { artOf } from './parts';
 import { thingsHtml, tellThings } from './things';
 import { calm, pageOf, roadRun, wait, type Page, type Stage } from './stage';
-import { teamHtml } from './team';
+import { lined, teamHtml } from './team';
 
 /** 누른 뒤 붓이 칸까지 가는 시간 */
 const DRAW_MS = 360;
@@ -20,9 +20,9 @@ export function wayPage(stage: Stage): Page {
   const run = trek.r;
   const view = roadRun(run, trek.front);
   const map = roadMap(R, view, trek.landName(run.land));
-  const el = pageOf('way', `<div class="tk-foot">${ink('pool', 0, '', 'spill')}<div class="tk-have">${thingsHtml(R, kit, view.bag)}${growthButton()}</div>${teamHtml(stage, { front: trek.front })}</div>`, 'tk-way');
+  const el = pageOf('way', `<div class="tk-foot">${ink('pool', 0, '', 'spill')}<div class="tk-have">${thingsHtml(R, kit, view.bag)}${growthButton()}</div>${teamHtml(stage, { swap: true })}</div>`, 'tk-way');
   // 내 성장은 팀 모두의 것을 적는다
-  const shut = growthOver(el, shell.root, R, { ...view, party: run.team.slice(1).map((m) => m.id) }, true);
+  const shut = growthOver(el, shell.root, R, { ...view, party: lined(trek).slice(1).map((m) => m.id) }, true);
   tellThings(el, shell.root, (b) => R.gift(b.dataset.id!), signal);
   el.prepend(map.el);
   const mates = [...el.querySelectorAll<HTMLButtonElement>('.tk-mate')];
