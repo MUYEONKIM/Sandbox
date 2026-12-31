@@ -265,12 +265,16 @@ export class GuestRoom {
     return true;
   }
 
+  /** 누른 자리가 그 사람인가 */
+  hit(tile: Tile, x: number, y: number) {
+    if (!this.open) return false;
+    const at = tileCenter(this.seat.x, this.seat.y);
+    return (tile.x === this.seat.x && tile.y === this.seat.y) || (Math.abs(x - at.x) < 12 && y > at.y - 42 && y < at.y + 5);
+  }
+
   /** 누른 자리가 그 사람이면 설 칸을 준다. 이미 곁이면 바로 말을 건다 */
   tap(tile: Tile, x: number, y: number): Tile | 'met' | undefined {
-    if (!this.open) return undefined;
-    const at = tileCenter(this.seat.x, this.seat.y);
-    const hit = (tile.x === this.seat.x && tile.y === this.seat.y) || (Math.abs(x - at.x) < 12 && y > at.y - 42 && y < at.y + 5);
-    if (!hit) return undefined;
+    if (!this.hit(tile, x, y)) return undefined;
     if (this.key()) return 'met';
     if (this.approach) return this.approach;
     const me = this.host.here();

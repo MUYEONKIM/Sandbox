@@ -1,0 +1,98 @@
+/* 하던 이야기의 할 일 한 줄(storyGuide.ts): 위쪽 가운데. 누르면 화면이 그 자리를 비춘다 */
+#hud .story-line {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 440px));
+  padding: 9px 16px 10px;
+  color: var(--paper-light);
+  text-shadow: var(--thick);
+  font: var(--t-title);
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+  background: none;
+  border: 0;
+  border-image: url('../ui/skin/plate.png') 3 fill / 6px / 0 repeat;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#hud .story-line[hidden],
+#hud .story-way[hidden] {
+  display: none;
+}
+
+#hud .story-line:hover {
+  filter: brightness(1.06);
+}
+
+#hud .story-line.new {
+  animation: story-new 1.5s ease-out;
+}
+
+@keyframes story-new {
+  0% { filter: brightness(1); transform: translateX(-50%) scale(0.92); }
+  14% { filter: brightness(1.45) drop-shadow(0 0 10px #ffd75e); transform: translateX(-50%) scale(1.09); }
+  40% { filter: brightness(1.2) drop-shadow(0 0 8px #ffd75e); transform: translateX(-50%); }
+  100% { filter: brightness(1); transform: translateX(-50%); }
+}
+
+/* 넓은 화면의 바깥 맵에서는 [귀환하기]가 가운데라 그 아래에 선다 */
+@media (min-width: 1601px) {
+  #hud:not(.phone-menu):has(> .hill-return:not([hidden])) .story-line {
+    top: 66px;
+  }
+}
+
+/* 입장 알림과 연결 알림은 그 아래로 */
+#hud:has(> .story-line:not([hidden])) > .notices {
+  top: 122px;
+}
+
+#hud:has(> .story-line:not([hidden])) > .connection {
+  top: 84px;
+}
+
+/* 휴대폰: 돌리기 단추 아래, 작은 지도 왼쪽 */
+#hud.phone-menu .story-line {
+  top: 58px;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 7px 12px 8px;
+}
+
+#hud.phone-menu:has(> .story-line:not([hidden])) > .notices {
+  top: 132px;
+}
+
+/* 좁은 화면에서 퀘스트 목록을 펴면 첫 줄이 같은 말이라 자리를 내준다 */
+@media (max-width: 640px) {
+  #hud.phone-menu:has(.q-strip:not(.fold) .q-row) .story-line {
+    visibility: hidden;
+  }
+}
+
+/* 다음 자리가 화면 밖일 때 가장자리의 화살표 */
+#hud .story-way {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  width: 51px;
+  height: 54px;
+  padding: 0;
+  background: center / 100% 100% no-repeat;
+  border: 0;
+  image-rendering: pixelated;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: story-way 0.64s ease-in-out infinite alternate;
+}
+
+@keyframes story-way {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
+}
