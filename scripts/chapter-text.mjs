@@ -1,17 +1,25 @@
-// 에피소드의 장면(이야기 작업자의 episodes.json)을 SQL로: node scripts/chapter-text.mjs <episodes.json> <나올 .sql>
+// 에피소드의 장면(이야기 작업자의 episodes.json)을 SQL로: node scripts/chapter-text.mjs <episodes.json> <나올 .sql> [이미 들어간 부의 episodes.json]
 // 에피소드가 가리키는 장면 id(before, after, known)는 20270409100000_chapters.sql(1~3챕터)과 20270410100000_chapters_two.sql(4~7챕터)에 있다. 여기는 새 장면의 글만 넣는다.
+// 셋째를 주면 이미 들어간 장면 가운데 그 장소의 그림(nook-, bg-)을 쓰는 것의 배경만 고치는 줄이 끝에 붙는다.
 import { readFileSync, writeFileSync } from 'node:fs';
-const [, , from, to] = process.argv;
+const [, , from, to, before] = process.argv;
 const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh', 4: 'cliff', 5: 'prism', 6: 'cloud', 7: 'star' };
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
 const list = JSON.parse(readFileSync(from, 'utf8')).filter((e) => e.script);
 const ids = new Set(list.map((e) => e.id));
 if (ids.size !== list.length || list.some((e) => !/^e\d+\.\d+\.[ab]$/.test(e.id) || !REGION[e.chapter] || !e.title || !e.backdrop)) throw Error('꼴이 다른 장면');
 const rows = list.map((e) => ` (${q(e.id)},'episode',${q(`e${e.chapter}.${e.no}`)},${e.id.endsWith('a') ? 1 : 2},${10000 + e.chapter * 100 + e.no * 2 + (e.id.endsWith('a') ? 0 : 1)},${q(REGION[e.chapter])},${q(e.when === 'before' ? 'begin' : 'won')},${q(e.title)},${q(e.slot)},${q(e.backdrop)},${q(e.fact)},${q(JSON.stringify(e.script))},false)`);
+const placed = before ? JSON.parse(readFileSync(before, 'utf8')).filter((e) => e.script && !/^(land|camp)-/.test(e.backdrop)) : [];
+if (placed.some((e) => ids.has(e.id))) throw Error('두 부에 같은 장면');
+const fix = placed.length ? `-- 먼저 들어간 장면의 배경: 그 장소의 그림
+update public.content_story_scenes s set backdrop=v.backdrop from (values
+${placed.map((e) => ` (${q(e.id)},${q(e.backdrop)})`).join(',\n')}
+) v(id,backdrop) where s.id=v.id and s.section='episode';
+` : '';
 writeFileSync(to, `-- 챕터 원정의 이야기(scripts/chapter-text.mjs가 만든다). enabled=false: 갈림길 원정이 고르지 않고 chapter_story만 읽는다
 insert into public.content_story_scenes(id,section,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled) values
 ${rows.join(',\n')}
 on conflict(id) do update set section=excluded.section,series=excluded.series,seq=excluded.seq,sort=excluded.sort,region=excluded.region,cue=excluded.cue,
  title=excluded.title,slot=excluded.slot,backdrop=excluded.backdrop,fact=excluded.fact,script=excluded.script,enabled=excluded.enabled;
-`);
-console.log(`장면 ${list.length}개`);
+${fix}`);
+console.log(`장면 ${list.length}개, 배경만 ${placed.length}개`);
