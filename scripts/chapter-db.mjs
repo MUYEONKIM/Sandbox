@@ -6,7 +6,7 @@ export const { botTurn, botNext, botActs } = await import('../src/game/tripBot.t
 export const { tripNew, tripPlay, tripSkill } = await import('../src/game/tripRules.ts');
 hooks.deregister();
 
-const args = ['exec', '-i', 'supabase_db_iso-sandbox', 'psql', '-U', 'postgres', '-d', process.env.PGDB ?? 'postgres', '-X', '-q', '-t', '-A'];
+const args = ['exec', '-i', 'supabase_db_iso-sandbox', 'psql', '-U', process.env.PGROLE ?? 'postgres', '-d', process.env.PGDB ?? 'postgres', '-X', '-q', '-t', '-A'];
 export function psql(input) {
   const out = spawnSync('docker', [...args, '-v', 'ON_ERROR_STOP=1'], { input, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
