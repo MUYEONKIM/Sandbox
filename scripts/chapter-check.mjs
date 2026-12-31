@@ -129,7 +129,7 @@ await rpc(`chapter_done('${last.id}')`);
 book = await rpc('chapter_open()'); sample.after = book;
 ok('다 끝낸 뒤', isDeepStrictEqual(book.now, { chapter: 3, no: 10 }) && book.again.n === 30 && book.run === null);
 for (const e of book.episodes) for (const id of [...e.before, ...e.after]) { if (/^e/.test(id) && !psql(`select 1 from content_story_scenes where id=${lit(id)}`)) continue; await rpc(`chapter_story(${lit(id)})`); }
-writeFileSync(process.env.OUT ?? 'nul', JSON.stringify(sample, null, 1));
+if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(sample, null, 1));
 console.log(`견준 부름 ${compared}, 틀린 것 ${fails.length}`); for (const f of fails) console.log('  ✗', f);
 process.exitCode = fails.length ? 1 : 0;
 db.close();
