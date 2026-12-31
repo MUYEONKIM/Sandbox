@@ -16,13 +16,21 @@ const LOOP = 56;
 /** 이 칸 안으로 다가가면 조용히 소리가 난다. 다음 소리까지의 간격(ms) */
 const HEAR = 12;
 const HEAR_GAP_MS = 21_000;
-const VOICE: Record<SignKind, SfxKey> = { beam: 'run_glint', bell: 'trip_ring', window: 'run_puff', ghost: 'trip_veil', spring: 'run_drip', breath: 'run_breath' };
+const VOICE: Record<SignKind, SfxKey> = { beam: 'run_glint', bell: 'trip_ring', window: 'run_puff', ghost: 'trip_veil', spring: 'run_drip', breath: 'run_breath',
+  v07: 'run_puff', v08: 'run_drip', v09: 'trip_ring', v10: 'run_glint', v11: 'trip_ring', v12: 'run_puff', v13: 'run_breath' };
 
 /**
  * 종류마다 건물 그림에서 빛, 물, 김이 나는 자리. from은 서버가 준 칸에서 재는 칸까지, marks는 화면 방향마다(한 벌뿐이면 네 방향이 같다) 그 칸의 땅에서 잰 px다.
  * beam은 빛이 새는 틈, bell은 고리의 가운데와 층마다의 [x, y, 너비], window는 굴뚝과 창의 네 귀, ghost는 바닥과 틈의 [x, y, 너비, 높이], spring은 물자리, breath는 입 [x, y, 방향]과 지붕
  */
 const PLACE: Record<SignKind, { from: readonly [number, number]; marks: readonly (readonly (readonly number[])[])[] }> = {
+  v07: { from: [0, 0], marks: [[[0, -17]], [[-5, -17]], [[0, -17]], [[5, -17]]] },
+  v08: { from: [0, 0], marks: [[[0, -16]], [[-5, -16]], [[0, -16]], [[5, -16]]] },
+  v09: { from: [0, 0], marks: [[[0, -22]], [[-5, -22]], [[0, -22]], [[5, -22]]] },
+  v10: { from: [0, 0], marks: [[[0, -38]], [[-5, -38]], [[0, -38]], [[5, -38]]] },
+  v11: { from: [0, 0], marks: [[[0, -31]], [[-5, -31]], [[0, -31]], [[5, -31]]] },
+  v12: { from: [0, 0], marks: [[[0, -4]], [[-5, -4]], [[0, -4]], [[5, -4]]] },
+  v13: { from: [0, 0], marks: [[[0, -22]], [[-5, -22]], [[0, -22]], [[5, -22]]] },
   beam: { from: [-1, -3], marks: [
     [[0, -3]],
     [[-32, -19]],
@@ -172,7 +180,7 @@ export class GuestSigns {
       } else if (sign.kind === 'spring') {
         const made = await sheet('jet', JET_W, JET_H, LOOP, ['jet']);
         if (made) for (const mark of marks) add(made, mark, JET_W / 2, JET_H - 20, 0, false);
-      } else {
+      } else if (sign.kind === 'breath') {
         const [mouth, roof] = marks;
         const over = await sheet('veil', VEIL_W, VEIL_H, LOOP, ['veil']);
         if (over && roof) add(over, roof, VEIL_W / 2, VEIL_H - 20, 0.02);
@@ -181,6 +189,9 @@ export class GuestSigns {
           const flip = (mouth[2] ?? -1) > 0;
           add(made, mouth, flip ? 28 : MIST_W - 28, 28, 0, false).image.setFlipX(flip);
         }
+      } else {
+        const made = await sheet(sign.kind, 48, 40, LOOP, [sign.kind]);
+        if (made) add(made, marks[0], 24, 20);
       }
       if (!alive()) return;
     }

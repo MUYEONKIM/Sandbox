@@ -333,14 +333,23 @@ export const TRIP_ART = {
   crew: ['barista', 'smith', 'doctor', 'stargazer', 'explorer', 'chef'],
   /** 지역의 열넷: faces-folk.webp(14×3)의 세로줄 차례 */
   folk: ['shepherd', 'trapper', 'lamplighter', 'watcher', 'mirrorkeeper', 'rosekeeper', 'ringsmith', 'duneguide', 'cavepainter', 'letterdiver', 'eggkeeper', 'glassblower', 'gatekeeper', 'namekeeper'],
-  /** 랜드마크의 손님: faces-guests.webp(6×3)의 세로줄 차례. 아직 못 만났으면 이름도 그림도 화면에 두지 않는다 */
-  guests: ['visitor_01', 'visitor_02', 'visitor_03', 'visitor_04', 'visitor_05', 'visitor_06'],
+  /** 랜드마크의 손님: faces-guests.webp(6×3), faces-next7.webp(7×3)의 세로줄 차례. 아직 못 만났으면 이름도 그림도 화면에 두지 않는다 */
+  guests: ['visitor_01', 'visitor_02', 'visitor_03', 'visitor_04', 'visitor_05', 'visitor_06', 'visitor_07', 'visitor_08', 'visitor_09', 'visitor_10', 'visitor_11', 'visitor_12', 'visitor_13'],
+  nextSigns: { bank: 54, bud: 55, pass: 56, send: 57, join: 58, pull: 59, pin: 69 } as Record<string, number>,
+  nextProps: 'scoop sack millstone axle pod leaf jar gull cuff goblet tray key chair staff rib print arrow bow mitten'.split(' '),
   /** marks-guests.webp(12×6)의 칸 가운데 기술이 아닌 것: 다른 모습의 네 표식과 새 효과의 표식. 손님이 화면에 나올 때만 받는다 */
   guestSigns: { visitor_06_1d: 54, visitor_06_2d: 55, visitor_06_3d: 56, visitor_06_4d: 57, mirror: 58, chime: 59, encore: 60, shelling: 61, spring: 62, beast: 63, human: 64, toll: 65 } as Record<string, number>,
   /** props-guests.webp(3×3)의 칸: 손에 쥔 것과 칸 위의 작은 것. 한 가지 색으로 칠하는 붓 그림이다 */
   guestProps: ['blade', 'broom', 'pagoda', 'lantern', 'cannon', 'reticle', 'spade', 'claws', 'well'],
   /** 필살기에 크게 나오는 그린 그림: ult-<사람>.webp에서의 자리 [사람, 왼쪽, 위, 너비, 높이(모두 0~1)]와 너비÷높이. 그 사람이 함께 간 판에서만 받는다 */
   guestUlts: {
+    g7_hill: ['visitor_07', 0, 0, 1, 1, 720 / 505],
+    g7_spring: ['visitor_08', 0, 0, 1, 1, 900 / 600],
+    g7_beacon: ['visitor_09', 0, 0, 1, 1, 810 / 543],
+    g7_galaxy: ['visitor_10', 0, 0, 1, 1, 510 / 840],
+    g7_organ: ['visitor_11', 0, 0, 1, 1, 900 / 634],
+    g7_giant: ['visitor_12', 0, 0, 1, 1, 900 / 652],
+    g7_moonbow: ['visitor_13', 0, 0, 1, 1, 900 / 676],
     shard: ['visitor_01', 0, 0, 1, 1, 420 / 832],
     tower: ['visitor_02', 0, 0, 560 / 968, 1, 560 / 841],
     toller: ['visitor_02', 568 / 968, 0, 400 / 968, 404 / 841, 400 / 404],

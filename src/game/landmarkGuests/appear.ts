@@ -1,3 +1,4 @@
+import * as signs from './signPlots';
 import type { SignKind } from '../../net/landmarkEvents';
 import type { SfxKey } from '../../sound/catalog';
 import { clamp, ease, lot, TAU, type Plot } from './dots';
@@ -218,7 +219,30 @@ const wing: Appear = {
   sounds: [[0, 'run_breath'], [0.24, 'trip_wing'], [0.56, 'run_thaw']],
 };
 
-export const APPEAR: Readonly<Record<SignKind, Appear>> = { beam: facet, bell: toll, window: carriage, ghost: tide, spring: well, breath: wing };
+function arrival(plot: Plot, ms: number, voice: SfxKey, sits = false): Appear {
+  return {
+    ms, w: 112, h: 96, foot: [56, 78], seat: [0, 1], sits: sits || undefined,
+    plot(x, y, t, put) {
+      for (const s of [-1, 1]) {
+        const u = x - 32 - s * step(ease(t, .06, .74) * 24);
+        const v = y - 37 + step(24 * Math.sin(t * Math.PI));
+        if (u >= 0 && u < 48 && v >= 0 && v < 40) plot(u, v, t, (c, a) => put(c, a * (1 - ease(t, .7, 1))));
+      }
+    },
+    who: t => ({ dy: step(9 * (1 - ease(t, .2, .74))), alpha: ease(t, .18, .62) }),
+    sounds: [[.2, voice]],
+  };
+}
+
+export const APPEAR: Readonly<Record<SignKind, Appear>> = { beam: facet, bell: toll, window: carriage, ghost: tide, spring: well, breath: wing,
+  v07: arrival(signs.v07, 1300, 'run_puff'),
+  v08: arrival(signs.v08, 1600, 'run_drip'),
+  v09: arrival(signs.v09, 1400, 'trip_ring'),
+  v10: arrival(signs.v10, 1500, 'run_glint'),
+  v11: arrival(signs.v11, 1700, 'trip_ring'),
+  v12: arrival(signs.v12, 1200, 'run_puff'),
+  v13: arrival(signs.v13, 1450, 'run_breath', true),
+};
 
 /** 수정 속의 얼굴: 옆모습, 반쯤 돌아선 모습, 이쪽을 보는 모습(장 셋). 만나기 전의 며칠 동안 비친다 */
 export const FACE = { w: 34, h: 40, n: 3 };

@@ -5,7 +5,7 @@ import * as signs from './signPlots';
 
 /** 그림 셈의 이름과 값: 스레드 사이에는 함수를 넘길 수 없다 */
 export type PlotRef =
-  | readonly ['beam' | 'ring' | 'puff' | 'jet' | 'veil' | 'mist' | 'face']
+  | readonly ['beam' | 'ring' | 'puff' | 'jet' | 'veil' | 'mist' | 'face' | 'v07' | 'v08' | 'v09' | 'v10' | 'v11' | 'v12' | 'v13']
   | readonly ['storey', number]
   | readonly ['pane', readonly (readonly number[])[]]
   | readonly ['pool' | 'flame', number, number]

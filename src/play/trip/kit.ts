@@ -12,11 +12,11 @@ import type { TripSkill } from '../../game/tripRules';
 export const maskAt = (i: number, cols: number, rows: number) => `--p:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 /** 작은 표식(states.webp). 색은 글씨 색을 따른다 */
 const G = (i: number) => `<i class="g" style="${maskAt(i, 5, 6)}" aria-hidden="true"></i>`;
-export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.depths).map(([k, i]) => [k, `<i class="g ab-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.seals).map(([k, i]) => [k, `<i class="g jd-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.sips).map(([k, i]) => [k, `<i class="g vl-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.scales).map(([k, i]) => [k, `<i class="g dr-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.mires).map(([k, i]) => [k, `<i class="g bn-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.embers).map(([k, i]) => [k, `<i class="g vc-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries({ taunt: 'taunt', counter: 'counter', delay: 'delay', summon: 'summon', drain: 'drain', convert: 'convert' }).map(([k, at]) => [k, `<i class="g mr" style="${maskAt(Art.more[at], 6, 9)}" aria-hidden="true"></i>`]), ...Object.entries(Art.guestSigns).map(([k, i]) => [k, `<i class="g gs" style="${maskAt(i, 12, 6)}" aria-hidden="true"></i>`]), ...['trace', 'recall', 'cool'].map((k) => [k, `<i class="g fk" style="${maskAt(Art.own[k], 12, 7)}" aria-hidden="true"></i>`])]);
+export const GLYPH: Record<string, string> = Object.fromEntries([...Object.entries(Art.states).map(([k, i]) => [k, G(i)]), ...Object.entries(Art.lights).map(([k, i]) => [k, `<i class="g lt" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.storms).map(([k, i]) => [k, `<i class="g ct" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.signs).map(([k, i]) => [k, `<i class="g sn" style="${maskAt(i, 4, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.echoes).map(([k, i]) => [k, `<i class="g cv-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.depths).map(([k, i]) => [k, `<i class="g ab-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.seals).map(([k, i]) => [k, `<i class="g jd-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.sips).map(([k, i]) => [k, `<i class="g vl-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.scales).map(([k, i]) => [k, `<i class="g dr-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.mires).map(([k, i]) => [k, `<i class="g bn-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries(Art.embers).map(([k, i]) => [k, `<i class="g vc-g" style="${maskAt(i, 2, 2)}" aria-hidden="true"></i>`]), ...Object.entries({ taunt: 'taunt', counter: 'counter', delay: 'delay', summon: 'summon', drain: 'drain', convert: 'convert' }).map(([k, at]) => [k, `<i class="g mr" style="${maskAt(Art.more[at], 6, 9)}" aria-hidden="true"></i>`]), ...Object.entries(Art.nextSigns).map(([k, i]) => [k, `<i class="g gs next7" style="${maskAt(i, 12, 6)}" aria-hidden="true"></i>`]), ...Object.entries(Art.guestSigns).map(([k, i]) => [k, `<i class="g gs" style="${maskAt(i, 12, 6)}" aria-hidden="true"></i>`]), ...['trace', 'recall', 'cool'].map((k) => [k, `<i class="g fk" style="${maskAt(Art.own[k], 12, 7)}" aria-hidden="true"></i>`])]);
 /** 기술, 물건, 장비 자리의 붓 표식 */
 export const markOf = (skill: string) => {
   const own = guestMark(skill);
-  if (own >= 0) return `<i class="ic gs" style="${maskAt(own, 12, 6)}"></i>`;
+  if (own >= 0) return `<i class="ic gs${Art.guests.indexOf(skill.slice(0, skill.lastIndexOf('_'))) >= 6 ? ' next7' : ''}" style="${maskAt(own, 12, 6)}"></i>`;
   const id = folkMark(skill);
   if (id in Art.own) return `<i class="ic fk" style="${maskAt(Art.own[id], 12, 7)}"></i>`;
   return id in Art.icons || !(id in Art.more) ? `<i class="ic" style="${maskAt(Art.icons[id] ?? 0, 6, 6)}"></i>` : `<i class="ic mr" style="${maskAt(Art.more[id], 6, 9)}"></i>`;
@@ -70,6 +70,13 @@ const HEADS: Record<string, [number, number, number]> = {
   visitor_03: [0.53, 0.030, 0.275],
   visitor_04: [0.48, 0.080, 0.275],
   visitor_05: [0.485, 0.060, 0.275],
+  visitor_07: [0.50, 0.045, 0.275],
+  visitor_08: [0.50, 0.045, 0.275],
+  visitor_09: [0.50, 0.045, 0.275],
+  visitor_10: [0.50, 0.045, 0.275],
+  visitor_11: [0.50, 0.045, 0.275],
+  visitor_12: [0.50, 0.045, 0.275],
+  visitor_13: [0.50, 0.045, 0.275],
   visitor_06: [0.52, 0.060, 0.275],
 };
 
@@ -187,6 +194,7 @@ export function tripKit(R: TripRun, names?: (id: string) => string | undefined) 
     if (id === 'me') return `<i class="face me" style="background-image:url(${src('me')})"></i>`;
     if (!pictured(id)) return `<i class="face bare" data-tone="${id}">${called(name(id)).slice(0, 1)}</i>`;
     const guest = Art.guests.indexOf(id);
+    if (guest >= 6) return `<i class="face guest next7" data-tone="${id}" style="${cell(guest - 6 + mood * 7, 7, 3)}"></i>`;
     if (guest >= 0) return `<i class="face guest" data-tone="${id}" style="${cell(guest + mood * 6, 6, 3)}"></i>`;
     const at = Art.crew.indexOf(id);
     return at < 0 ? `<i class="face folk" data-tone="${id}" style="${cell(Art.folk.indexOf(id) + mood * 14, 14, 3)}"></i>` : `<i class="face" data-tone="${id}" style="${cell(at + mood * 6, 6, 3)}"></i>`;

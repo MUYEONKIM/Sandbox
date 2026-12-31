@@ -36,7 +36,7 @@ export type Guest =
   /** 하루에 한 걸음씩 가까워진다. today면 오늘 몫은 끝났다 */
   | { id: string; state: 'step'; at: number; step: number; of: number; today: boolean };
 
-export type SignKind = 'beam' | 'bell' | 'window' | 'ghost' | 'spring' | 'breath';
+export type SignKind = 'beam' | 'bell' | 'window' | 'ghost' | 'spring' | 'breath' | 'v07' | 'v08' | 'v09' | 'v10' | 'v11' | 'v12' | 'v13';
 
 export interface Signs {
   signs: { x: number; y: number; kind: SignKind }[];

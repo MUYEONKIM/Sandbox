@@ -9,6 +9,13 @@
 [data-tone=me] { --tone: #1f8a86; --tone2: #125e66; } [data-tone=barista] { --tone: #d59a2c; --tone2: #a56a1c; } [data-tone=smith] { --tone: #b5432f; --tone2: #7f2a2a; }
 [data-tone=doctor] { --tone: #69b2d8; --tone2: #3f80ad; } [data-tone=stargazer] { --tone: #4a62b8; --tone2: #2e3f86; } [data-tone=explorer] { --tone: #ee7a2e; --tone2: #b9501f; } [data-tone=chef] { --tone: #5c9440; --tone2: #38662f; }
 [data-tone=shepherd] { --tone: #c9b27a; --tone2: #8a6f3c; } [data-tone=trapper] { --tone: #7d8f4a; --tone2: #4c5a2c; } [data-tone=lamplighter] { --tone: #e2b04a; --tone2: #6f5a24; } [data-tone=watcher] { --tone: #8b98ac; --tone2: #55617a; } [data-tone=mirrorkeeper] { --tone: #9fd0cf; --tone2: #5a8790; } [data-tone=rosekeeper] { --tone: #d98a94; --tone2: #8f4a58; } [data-tone=ringsmith] { --tone: #c89a4a; --tone2: #4f4a86; } [data-tone=duneguide] { --tone: #d8a868; --tone2: #94632f; } [data-tone=cavepainter] { --tone: #c0704a; --tone2: #6f3a28; } [data-tone=letterdiver] { --tone: #4f9aa8; --tone2: #265a6c; } [data-tone=eggkeeper] { --tone: #b8623a; --tone2: #6c2f24; } [data-tone=glassblower] { --tone: #f0904a; --tone2: #8c3a24; } [data-tone=gatekeeper] { --tone: #a84a3c; --tone2: #55201f; } [data-tone=namekeeper] { --tone: #8a6f9c; --tone2: #4c3a60; }
+[data-tone=visitor_07] { --tone: #e0a83c; --tone2: #79532a; }
+[data-tone=visitor_08] { --tone: #e86a9c; --tone2: #854060; }
+[data-tone=visitor_09] { --tone: #e8582c; --tone2: #863532; }
+[data-tone=visitor_10] { --tone: #3c64d8; --tone2: #263269; }
+[data-tone=visitor_11] { --tone: #b0283c; --tone2: #5e2036; }
+[data-tone=visitor_12] { --tone: #a88c5c; --tone2: #554432; }
+[data-tone=visitor_13] { --tone: #b8a8d0; --tone2: #54395f; }
 [data-tone=visitor_01] { --tone: #a98ad6; --tone2: #4e3a78; } [data-tone=visitor_02] { --tone: #6f9a4e; --tone2: #2f5038; } [data-tone=visitor_03] { --tone: #d9a03c; --tone2: #2c2f56; } [data-tone=visitor_04] { --tone: #3fa396; --tone2: #6b2b30; } [data-tone=visitor_05] { --tone: #e0a93a; --tone2: #2f5f9c; } [data-tone=visitor_06] { --tone: #8fb4e2; --tone2: #37508c; }
 /* 글자마다 그 크기를 기준으로 띄운다. */
 :host, * { letter-spacing: .055em; }
@@ -33,7 +40,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .seal { display: inline-block; flex: none; width: var(--seal, 40px); height: var(--seal, 40px); background: var(--img-seals) 0 0 / 300% 200% no-repeat; image-rendering: auto; } .seal.small { background-image: var(--img-seals-small); } .seal.big { background-image: var(--img-seals-big); }
 /* 작은 얼굴: 붓으로 문지른 모양으로 오린다 */
 .face { display: inline-block; flex: none; width: var(--s, 28px); height: var(--s, 28px); background: var(--umber) var(--img-faces) 0 0 / 600% 300% no-repeat; -webkit-mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; mask: var(--img-ink-face) 0 0 / 100% 300% no-repeat; }
-.face.folk { background-image: var(--img-faces-folk); background-size: 1400% 300%; } .face.guest { background-color: var(--tone2); background-image: var(--img-faces-guests); } .face.bare { display: inline-grid; place-items: center; background: var(--tone2); color: var(--bone); font: 400 calc(var(--s, 28px) * .56)/1 var(--head); }
+.face.folk { background-image: var(--img-faces-folk); background-size: 1400% 300%; } .face.guest { background-color: var(--tone2); background-image: var(--img-faces-guests); } .face.guest.next7 { background-image: var(--img-faces-next7); background-size: 700% 300%; } .ic.gs.next7, .g.gs.next7 { --sheet: var(--img-marks-next7); } .face.bare { display: inline-grid; place-items: center; background: var(--tone2); color: var(--bone); font: 400 calc(var(--s, 28px) * .56)/1 var(--head); }
 .face.me { background-color: #b08d62; background-size: 214% auto; background-position: 44% 0; }
 .plus { position: relative; display: inline-grid; } .plus .g { position: absolute; right: -4%; bottom: 0; width: 42%; height: 42%; color: var(--fire); }
 .pt { position: relative; width: var(--w); aspect-ratio: 2 / 3; flex: none; } .pt > img { width: 100%; height: 100%; }
