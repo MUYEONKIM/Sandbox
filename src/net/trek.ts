@@ -60,6 +60,8 @@ export interface TrekOwned {
 export interface TrekBar {
   land: string;
   who: string;
+  /** 이 판 전의 수. n은 끝 화면에서 이 판의 몫을 더한 수(그 전에는 was와 같다) */
+  was: number;
   n: number;
   need: number;
 }
@@ -130,7 +132,7 @@ export interface TrekView {
   best: TrekBest | null;
   /** 지금 돌아가면 받을 것 */
   loot: { shards: Record<string, number>; gear: RunGear[] };
-  /** 팀과 카드에 나온 동료 */
+  /** 팀, 카드에 나온 동료, 이 판에서 만난 사람(joined) */
   owned: Record<string, TrekOwned>;
   bars: TrekBar[];
   /** 이 판에서 만난 사람 */
