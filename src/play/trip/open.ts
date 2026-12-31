@@ -57,9 +57,9 @@ export function openTripWindow(ctx: PlayContext): PlayWindow {
     quitAsk?.close();
     document.removeEventListener('visibilitychange', onHide);
     screen?.destroy();
-    run?.close();
+    const saved = run?.close();
     if (guestTasks.journeys.some(step => step.goals.some(g => g.kind === 'hunt'))) {
-      void run?.flush().then(() => guestTodos());
+      void saved?.then(() => guestTodos());
     }
     sound.overlay(null);
   });

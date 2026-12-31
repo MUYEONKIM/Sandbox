@@ -429,5 +429,6 @@ export class TripRun {
     this.closed = true;
     // 보내는 중인 묶음이 있으면 그 뒤에 남은 것까지
     leaving = this.flush().then(() => (this.fails ? undefined : this.flush()));
+    return leaving;
   }
 }
