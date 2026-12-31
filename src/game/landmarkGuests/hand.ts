@@ -1,4 +1,5 @@
 import '../landmarkEvents/stage.css';
+import '../landmarkEvents/painting.css';
 import './hand.css';
 import { reveal, type Reveal } from '../landmarkEvents/reveal';
 import { assetUrl } from '../../assetUrl';
@@ -150,8 +151,15 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   box.classList.add('act-closeup');
   const { front, back, parts } = pictures;
   const view = element('lm-view', box);
-  // 방 그림은 캔버스 없이 두 장을 포개어 쓴다.
-  const field = element('lm-field', box, painting ? 'div' : 'canvas');
+  const kind = hand.do;
+  const at = hand.pairs?.length ? hand.pairs.flat() : SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
+  // 화면에 보이는 변화와 막대가 함께 끝나도록, 따로 움직일 조각이 없으면 방 그림과 같은 방식으로 연다.
+  let direction = painting?.direction;
+  if (!painting && !parts.length && at.length === 2 && (kind === 'page' || kind === 'pull')) {
+    const dx = at[1][0]-at[0][0], dy = at[1][1]-at[0][1];
+    direction = Math.abs(dx)*1.6 > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+  }
+  const field = element('lm-field', box, painting || direction ? 'div' : 'canvas');
   const ctx = field instanceof HTMLCanvasElement ? field.getContext('2d')! : undefined;
   const gleam = element('act-gleam', box);
   const goal = element('act-gleam', box);
@@ -161,9 +169,7 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   close.setAttribute('aria-label', '닫기');
   close.onclick = () => modal.close();
   let unhook: (() => void) | undefined = painting ? undefined : closeOnBack(() => modal.close());
-  const kind = hand.do;
-  const at = hand.pairs?.length ? hand.pairs.flat() : SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
-  const layers = painting && reveal(field, back.src, painting.direction);
+  const layers = ctx ? undefined : reveal(field, back.src, direction);
   // 한 줄로 놓인 물건은 두 자리 사이까지 열어 가장자리가 남지 않게 한다.
   const ordered = (axis: 0 | 1) => kind === 'order' && at.every((p, i) =>
     !i || (p[axis] > at[i-1][axis] && Math.abs(p[1-axis] - at[0][1-axis]) <= .06));
