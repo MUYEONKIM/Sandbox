@@ -1,0 +1,4 @@
+/* 깊은 원정의 창 바깥(2026-12-31): 켜 둔 저절로는 불빛 획이다. 안쪽 모양은 trek.css */
+#hud .trip-corner .tk-auto[aria-pressed='true'] { color: #1c100b; }
+#hud .trip-corner .tk-auto[aria-pressed='true']::before { background: #f08a35; }
+@media (max-width: 460px) { #hud .trip-corner .tk-auto { margin-right: 6px; padding: 0 16px 0 8px; font-size: 18px; } #hud .trip-corner .tk-auto ~ .trip-wide { margin-right: 8px; padding: 0 16px 0 8px; font-size: 18px; } }
