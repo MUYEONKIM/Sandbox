@@ -57,6 +57,39 @@ export function images(site: string, hand: Hand) {
   return { front: load(art ?? '', '-lock'), back: load(art + 'b', ''), parts };
 }
 
+type Gesture = NonNullable<JourneyStep['hand']>;
+const textPage = (hand: Gesture) => hand.textAt ? { ...hand.textAt, turn: 0 } : PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
+
+export async function letterArt(hand: Gesture, back: HTMLImageElement, box: HTMLElement) {
+  const lines = hand.text;
+  if (!lines?.length) return;
+  await back.decode();
+  if (!box.isConnected) return;
+  const letter = document.createElement('canvas');
+  letter.width = back.naturalWidth;
+  letter.height = back.naturalHeight;
+  const pen = letter.getContext('2d')!;
+  pen.drawImage(back,0,0);
+  pen.scale(letter.width/1280,letter.height/800);
+  const { x: cx, y: cy, w, size, ink, turn } = textPage(hand);
+  pen.fillStyle = ink;
+  pen.font = size + 'px ' + getComputedStyle(box).fontFamily;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  // 가로로 쓰고, 자리보다 길면 낱말에서 줄을 바꾼다. 좁은 휴대폰에서도 한눈에 든다
+  const rows = lines.flatMap(line => line.split(' ').reduce<string[]>((made, word) => {
+    const joined = made.length ? made[made.length-1] + ' ' + word : word;
+    if (made.length && pen.measureText(joined).width <= w * (hand.textAt ? 1.14 : 1)) made[made.length-1] = joined;
+    else made.push(word);
+    return made;
+  }, []));
+  pen.translate(cx, cy);
+  pen.rotate(turn);
+  rows.forEach((row,i) => pen.fillText(row, 0, (i - (rows.length-1)/2) * size * 1.45, w));
+  const blob = await new Promise<Blob | null>(resolve => letter.toBlob(resolve));
+  return blob ? { letter, url: URL.createObjectURL(blob) } : undefined;
+}
+
 export function prepare(site: string, act: Act) {
   if (act.seq === 5) return;
   const pictures = images(site, act.hand);
@@ -83,7 +116,7 @@ interface Painting {
 }
 
 /** 그림 기준 좌표. 좁은 화면은 지금 잡을 부분을 따라 잘라 내고, 손을 댄 동안은 고정한다. */
-export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnType<typeof images>, after: ((url: string) => Promise<void>) | Painting, closed?: () => void) {
+export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after: ((url: string) => Promise<void>) | Painting, closed?: () => void) {
   const painting = typeof after === 'function' ? undefined : after;
   const modal = painting?.modal ?? new Modal(document.getElementById('hud')!, 'lm-stage', '', 'paper');
   const { box } = modal;
@@ -104,6 +137,10 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
   const kind = hand.do;
   const at = hand.pairs?.length ? hand.pairs.flat() : SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
   const layers = painting && reveal(field, back.src, painting.direction);
+  // 한 줄로 놓인 물건은 두 자리 사이까지 열어 가장자리가 남지 않게 한다.
+  const ordered = (axis: 0 | 1) => kind === 'order' && at.every((p, i) =>
+    !i || (p[axis] > at[i-1][axis] && Math.abs(p[1-axis] - at[0][1-axis]) <= .06));
+  const across = ordered(0), down = ordered(1);
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
   const demo = new HandShow(box);
@@ -115,35 +152,13 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
   let changed = true;
   let letter: HTMLCanvasElement | undefined;
   let written: string | undefined;
-  const page = hand.textAt ? { ...hand.textAt, turn: 0 } : PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
+  const page = textPage(hand);
   if (hand.text?.length) {
-    const lines = hand.text;
-    void back.decode().then(() => {
-      if (!modal.isOpen) return;
-      letter = document.createElement('canvas');
-      letter.width = back.naturalWidth;
-      letter.height = back.naturalHeight;
-      const pen = letter.getContext('2d')!;
-      pen.drawImage(back,0,0);
-      pen.scale(letter.width/1280,letter.height/800);
-      const { x: cx, y: cy, w, size, ink, turn } = page;
-      pen.fillStyle = ink;
-      pen.font = size + 'px ' + getComputedStyle(box).fontFamily;
-      pen.textAlign = 'center';
-      pen.textBaseline = 'middle';
-      // 가로로 쓰고, 자리보다 길면 낱말에서 줄을 바꾼다. 좁은 휴대폰에서도 한눈에 든다
-      const rows = lines.flatMap(line => line.split(' ').reduce<string[]>((made, word) => {
-        const joined = made.length ? made[made.length-1] + ' ' + word : word;
-        if (made.length && pen.measureText(joined).width <= w) made[made.length-1] = joined;
-        else made.push(word);
-        return made;
-      }, []));
-      pen.translate(cx, cy);
-      pen.rotate(turn);
-      rows.forEach((row,i) => pen.fillText(row, 0, (i - (rows.length-1)/2) * size * 1.45));
-      letter.toBlob(blob => {
-        if (blob && modal.isOpen) written = URL.createObjectURL(blob);
-      });
+    void letterArt(hand, back, box).then(art => {
+      if (!art) return;
+      if (!modal.isOpen) return URL.revokeObjectURL(art.url);
+      letter = art.letter;
+      written = art.url;
       changed = true;
     }).catch(() => {});
   }
@@ -260,7 +275,11 @@ export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnT
       } else if (order) {
         // 먼저 누른 자리만 뒤 그림으로 열어 둔다.
         ctx.beginPath();
-        for (let i = 0; i < step; i++) {
+        if (step && (across || down)) {
+          const axis = across ? 0 : 1;
+          const cut = step === at.length ? 1 : (at[step-1][axis] + at[step][axis])/2;
+          ctx.rect(x, y, across ? width*cut : width, down ? height*cut : height);
+        } else for (let i = 0; i < step; i++) {
           const [a,b] = at[i];
           const cx = x+a*width, cy = y+b*height;
           ctx.moveTo(cx+width*.061,cy);

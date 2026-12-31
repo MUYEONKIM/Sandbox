@@ -10,7 +10,7 @@ import { closeOnBack, lookAround } from '../../view3d/look';
 import { VIEW3D_ON } from '../../view3d/on';
 import type { scenes } from '../../view3d/scenes';
 import { storyPortrait } from '../npcPortrait';
-import { handle, images } from './hand';
+import { handle, images, letterArt } from './hand';
 
 interface Host {
   parent: HTMLElement;
@@ -179,9 +179,16 @@ export async function replayJourney(host: Host, id: string) {
     for (const page of [act, ...steps.filter(s => s.act === act.seq)]) {
       const art = page.hand?.art && images(act.site, page.hand);
       if (!await say(host, page, page.before, art ? art.front.src : undefined)) return true;
-      if (!await say(host, page, page.after, art ? art.back.src : undefined)) return true;
+      const lines = page.view?.lines.map(line => typeof line === 'string' ? { 글: line } : line);
+      if ('seq' in page && lines && !await say(host, page, lines)) return true;
+      const letter = art && page.hand?.text ? await letterArt(page.hand, art.back, host.parent).catch(() => undefined) : undefined;
+      try {
+        if (!await say(host, page, page.after, letter?.url ?? (art ? art.back.src : undefined))) return true;
+      } finally {
+        if (letter) URL.revokeObjectURL(letter.url);
+      }
       if ('bubbles' in page && page.bubbles && !await say(host, page, roadLines(page))) return true;
-      if (page.view && !await say(host, page, page.view.lines.map(line => typeof line === 'string' ? { 지문: line } : line))) return true;
+      if (!('seq' in page) && lines && !await say(host, page, lines)) return true;
     }
   }
   return true;

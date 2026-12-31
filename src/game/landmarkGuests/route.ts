@@ -8,7 +8,7 @@ export function guestName(person: { id: string; hand?: Hand }) {
 }
 
 export function progress(step: JourneyStep) {
-  return step.goals.map(g => g.label + ' ' + Math.min(g.have, g.count) + '/' + g.count).join(' · ');
+  return step.goals.map(g => g.label + '\u00a0' + Math.min(g.have, g.count) + '/' + g.count).join(' · ');
 }
 
 export function destination(step: JourneyStep, walking?: JourneyStep) {
@@ -20,7 +20,7 @@ export function journeyText(step: JourneyStep, all = false) {
   const missing = step.goals.find(g => g.have < g.count);
   const todo = missing?.todo || step.todo;
   if (all && step.goals.length) return todo + ' · ' + progress(step);
-  return missing ? todo + ' · ' + missing.have + '/' + missing.count : todo;
+  return missing ? todo + '\u00a0·\u00a0' + missing.have + '/' + missing.count : todo;
 }
 
 export function refreshHunt() {
