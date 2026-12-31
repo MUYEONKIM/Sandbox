@@ -1,9 +1,9 @@
 // 에피소드의 장면(이야기 작업자의 episodes.json)을 SQL로: node scripts/chapter-text.mjs <episodes.json> <나올 .sql> [이미 들어간 부의 episodes.json]
-// 에피소드가 가리키는 장면 id(before, after, known)는 20270409100000_chapters.sql(1~3챕터)과 20270410100000_chapters_two.sql(4~7챕터)에 있다. 여기는 새 장면의 글만 넣는다.
+// 에피소드가 가리키는 장면 id(before, after, known)는 20270409100000_chapters.sql(1~3챕터)과 20270410100000_chapters_two.sql(4~7챕터), 20270411100000_chapters_three.sql(8~10챕터)에 있다. 여기는 새 장면의 글만 넣는다.
 // 셋째를 주면 이미 들어간 장면 가운데 그 장소의 그림(nook-, bg-)을 쓰는 것의 배경만 고치는 줄이 끝에 붙는다.
 import { readFileSync, writeFileSync } from 'node:fs';
 const [, , from, to, before] = process.argv;
-const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh', 4: 'cliff', 5: 'prism', 6: 'cloud', 7: 'star' };
+const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh', 4: 'cliff', 5: 'prism', 6: 'cloud', 7: 'star', 8: 'bone', 9: 'cave', 10: 'abyss' };
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
 const list = JSON.parse(readFileSync(from, 'utf8')).filter((e) => e.script);
 const ids = new Set(list.map((e) => e.id));

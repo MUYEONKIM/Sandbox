@@ -33,8 +33,8 @@ export const episodes = base.episodes.map((e) => {
 const SIX = ['smith', 'doctor', 'explorer', 'chef', 'barista', 'stargazer'];
 const town = [[100, 100], [123, 121], [140, 140]];
 /** 그 레벨에 있을 법한 등급, 하트, 장비(R 0, SR 1…의 무기와 옷) */
-export const gradeOf = (level, c) => +(process.env.GRADE ?? (c > 5 ? 2 : c > 3 || level > 20 ? 1 : 0));
-const life = (account, level, c, grade) => (account === 2 ? { ...(c > 3 ? { grade: 3, hearts: 5, gear: 3 } : { grade: 2, hearts: 3, gear: 1 }), ...JSON.parse(process.env.LIFE ?? '{}') }
+export const gradeOf = (level, c) => +(process.env.GRADE ?? (c > 9 ? 4 : c > 7 ? 3 : c > 5 ? 2 : c > 3 || level > 20 ? 1 : 0));
+const life = (account, level, c, grade) => (account === 2 ? { ...(c > 7 ? { grade: c > 9 ? 5 : 4, hearts: 5, gear: 3 } : c > 3 ? { grade: 3, hearts: 5, gear: 3 } : { grade: 2, hearts: 3, gear: 1 }), ...JSON.parse(process.env.LIFE ?? '{}') }
   : { grade, hearts: c > 3 ? account * 2 : account, gear: !account ? -1 : c > 3 ? (c > 5 ? 2 : 1) : level > 20 ? 1 : level > 5 ? 0 : -1 });
 /** 규칙은 계정, 레벨, 챕터(땅의 규칙), 등급마다 하나다 */
 const keyOf = (account, level, c, grade = gradeOf(level, c)) => `${account}:${level}:${c}:${grade}`;
@@ -147,7 +147,7 @@ export { base, made, rand };
 const P = (x) => String(Math.round(x * 100)).padStart(3);
 
 if (mode === 'table') {
-  const n = +(rest[0] ?? 60), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), bots = nums(rest[2], [0, 1, 2]), accounts = nums(rest[3], [1]);
+  const n = +(rest[0] ?? 60), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), bots = nums(rest[2], [0, 1, 2]), accounts = nums(rest[3], [1]);
   seed += chapters[0] * 1000 + bots[0] * 100 + accounts[0];
   const list = episodes.filter((e) => chapters.includes(e.chapter));
   const at = (e, d) => Math.max(1, e.level + d);
@@ -157,23 +157,24 @@ if (mode === 'table') {
     console.log(JSON.stringify({ e: `${e.chapter}-${e.no}`, kind: e.kind, a, b, lo: lo.rate, eq: eq.rate, ...(up && { up: up.rate }), hi: hi.rate, turns: +eq.turns.toFixed(1), each: eq.each.map((x) => +x.toFixed(1)), safe: eq.safe, swift: eq.swift }));
   }
 } else if (mode === 'tune') {
-  const n = +(rest[0] ?? 120), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), rounds = +(rest[2] ?? 9), only = nums(rest[3], null);
+  const n = +(rest[0] ?? 120), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), rounds = +(rest[2] ?? 9), only = nums(rest[3], null);
   seed += chapters[0] * 1000 + (only?.[0] ?? 0);
   const list = episodes.filter((e) => chapters.includes(e.chapter) && (!only || only.includes(e.no)));
   load(list.map((e) => keyOf(0, e.level, e.chapter)));
   // [보통 봇의 승률, 서투른 봇의 승률, 앞의 싸움의 차례, 마지막 싸움의 차례]. 두 승률이 함께 가까워지는 세기를 찾고, 뒤쪽 여러 번의 평균을 쓴다
-  const goal = { fight: [0.95, 0.9, 2.7, 3], elite: [0.82, 0.4, 2.7, 5], boss: [0.72, 0.4, 1.9, 7.5] };
+  // 8챕터부터는 서투른 봇을 갈래를 고른 팀으로 따로 재므로(wall) 보통 봇만 본다
+  const goalOf = (e) => (e.chapter > 7 ? { fight: [0.95, null, 2.7, 3], elite: [0.68, null, 2.7, 6.5], boss: [0.68, null, 2, 9.5] } : { fight: [0.95, 0.9, 2.7, 3], elite: [0.82, 0.4, 2.7, 5], boss: [0.72, 0.4, 1.9, 7.5] })[e.kind];
   const logit = (p, g) => Math.max(-2.5, Math.min(2.5, Math.log((p + 0.02) / (1.02 - p)) - Math.log(g / (1 - g))));
   for (const e of list) {
     // 마지막 싸움이 고비다. 강적과 군주의 판은 앞의 싸움을 더 약하게
-    const last = e.fights.length - 1, lead = e.kind === 'fight' ? 0.92 : 0.75, [mid, raw, short, long] = goal[e.kind];
+    const last = e.fights.length - 1, lead = e.kind === 'fight' ? 0.92 : 0.75, [mid, raw, short, long] = goalOf(e);
     const set = (atk, hp) => e.fights.forEach((f, k) => { f.atk = Math.max(5, Math.round(k === last ? atk : atk * lead)); f.hp = Math.max(20, Math.round(hp[k])); });
     let atk = Math.log(e.fights[last].atk), hp = e.fights.map((f) => Math.log(f.hp));
     const kept = [], seen = [];
     for (let i = 0; i < rounds; i++) {
       set(Math.exp(atk), hp.map(Math.exp));
-      const eq = many(0, e, e.level, 1, n), dull = many(0, e, e.level, 0, n);
-      const gap = (logit(eq.rate, mid) + logit(dull.rate, raw)) / 2;
+      const eq = many(0, e, e.level, 1, n), dull = many(0, e, e.level, 0, raw === null ? 20 : n);
+      const gap = raw === null ? logit(eq.rate, mid) : (logit(eq.rate, mid) + logit(dull.rate, raw)) / 2;
       if (i >= rounds / 2) { kept.push([atk, ...hp]); seen.push([eq.rate, dull.rate, ...eq.each]); }
       hp = hp.map((h, k) => { const want = k === last ? long : short, got = eq.each[k] || want; return h + Math.max(-0.4, Math.min(0.4, (0.9 / (1 + i * 0.15)) * Math.log(want / got))); });
       atk += Math.max(-0.4, Math.min(0.4, (gap * 0.18) / (1 + i * 0.2)));
@@ -186,7 +187,7 @@ if (mode === 'table') {
 
 // ── 동료마다의 편차 ──
 if (mode === 'mates') {
-  const n = +(rest[0] ?? 12), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), a = 1;
+  const n = +(rest[0] ?? 12), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), a = 1;
   seed += chapters[0] * 1000;
   const only = nums(rest[2], null), list = episodes.filter((e) => chapters.includes(e.chapter) && (!only || only.includes(e.no)));
   load(list.map((e) => keyOf(a, e.level, e.chapter)));
@@ -220,7 +221,7 @@ if (mode === 'road') {
       let left = 1800, again = set.again_day;
       for (const id of ids) gain(id, meal * 90);
       const settle = (e, won, tries, fresh, rep, o) => {
-        if (fresh && e.no === 10 && e.chapter < 7) w.top = e.chapter + 1;
+        if (fresh && e.no === 10 && e.chapter < episodes.at(-1).chapter) w.top = e.chapter + 1;
         if (o?.won) {
           const had = (w.stars[e.chapter] ??= {});
           had[e.no] = (had[e.no] ?? 1) | 1 | (o.fell ? 0 : 2) | (o.turns <= e.turns ? 4 : 0);
