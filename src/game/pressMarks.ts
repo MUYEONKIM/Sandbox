@@ -97,6 +97,11 @@ export class PressMarks {
     this.epoch++;
   }
 
+  /** 다음 프레임에 바로 다시 묻는다 */
+  soon() {
+    this.nextAt = 0;
+  }
+
   /** 월드 좌표에 있는 느낌표의 것. 손가락이면 넓게 본다 */
   at(wx: number, wy: number, touch: boolean): Press | undefined {
     const id = this.marks.at(wx, wy, (touch ? REACH : REACH / 2) / this.scene.cameras.main.zoom);

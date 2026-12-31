@@ -76,9 +76,20 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
       }
     }
   }
+  /** 좁은 화면에서는 줄을 누르면 목록을 접는다: 가는 길의 한 줄과 화살표가 목록에 가리지 않게 */
+  const narrow = matchMedia('(max-width: 640px)');
+  function away() {
+    if (folded || !narrow.matches) return;
+    folded = true;
+    paint();
+  }
   function row(parent: HTMLElement, q: Entry) {
     const b = button(parent, 'q-row' + (q.ready ? ' ready' : '') + (q.id === selected && modal ? ' q-selected' : ''), '', () => {
-      if (!modal) return q.ready && quests.aim ? quests.aim(q.next) : toggle(q.id);
+      if (!modal) {
+        if (!q.ready || !quests.aim) return toggle(q.id);
+        away();
+        return quests.aim(q.next);
+      }
       selected = q.id;
       confirm = '';
       paint();
@@ -96,6 +107,7 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     for (const line of guestTasks.lines) {
       const b = button(parent, 'q-row q-story', '', () => {
         modal?.close();
+        away();
         guestTasks.aim(line);
       });
       element('q-name', b).textContent = guestTasks.now?.line === line ? guestTasks.now.text : line;
@@ -142,6 +154,7 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
         else { confirm = selected; paint(); }
       }, () => {
         modal?.close();
+        away();
         quests.aim?.(current.next);
       });
     });
