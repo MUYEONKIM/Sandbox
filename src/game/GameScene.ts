@@ -9532,7 +9532,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     sound.play('level_up');
     this.session.refreshPresence();
     if (!animated) this.showLevel(this.session.profile.id, level);
-    const up = `레벨 업! Lv. ${formatNumber(level)}`;
+    const up = `마을 레벨 업! Lv. ${formatNumber(level)}`;
     this.hud.toast(up, `다음 레벨까지 경험치 ${formatNumber(levelNeed(level))}`, false, undefined, { key: 'level', add: [], title: () => up });
   }
 
