@@ -80,7 +80,7 @@ export function endPage(stage: Stage): Page {
   );
   el.classList.toggle('lost', !end.won);
   tellGear(el);
-  /** 부탁의 사냥감이 나온 판이면 이름과 수 한 줄. 방금 이긴 것까지 센 수가 오면 고쳐 쓴다 */
+  /** 부탁의 사냥감이 나온 판이면 이름과 수 한 줄. 방금 이긴 것까지 센 수는 0.5초까지만 기다리고, 늦게 오면 그때 고쳐 쓴다 */
   const drawHunt = () => {
     const line = el.querySelector<HTMLElement>('.ch-hunt')!;
     const list = stage.hunts(run.fights);
@@ -198,7 +198,7 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), saga.counted.then(drawHunt, drawHunt), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
+    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map.size();
       map.aim(run.no);
