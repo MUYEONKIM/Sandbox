@@ -1,4 +1,7 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three';
+import type { Object3D } from 'three';
+import { HandShow } from '../../game/landmarkEvents/coach';
+import { element } from '../../ui/dom';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -9,6 +12,39 @@ const art = pictures('hill', [...['far', 'bell', 'gate', 'bamboo', 'crane'].map(
 export const load = art.load;
 
 const beam = 3.42, back = -1.75, bellX = -.92, rest = .34, knock = -.06;
+
+/** 첫 타종 전까지만 당목을 잡는 곳을 짚는다. 시점과 창 크기가 바뀔 때만 다시 잰다. */
+function showPull(kit: Kit, grip: Object3D) {
+  const how = element('act-how', kit.layer);
+  how.style.top = 'calc(max(env(safe-area-inset-top), 10px) + 64px)';
+  element('act-how-text', how).textContent = '통나무를 오른쪽으로 당겼다 놓으세요';
+  const hand = new HandShow(kit.layer);
+  const mark = new V();
+  let frame = 0;
+  const point = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const { x, y } = grip.getWorldPosition(mark).project(kit.camera);
+      const left = (1 + x) * innerWidth / 2, top = (1 - y) * innerHeight / 2;
+      if (left < 0 || left > innerWidth - 48 || top < 0 || top > innerHeight) return hand.hide();
+      hand.play({ kind:'drag', at:[left,top], to:[Math.min(innerWidth - 32, left + innerHeight * .23),top] });
+    });
+  };
+  const hide = () => { cancelAnimationFrame(frame); hand.hide(); };
+  const observer = new ResizeObserver(point);
+  observer.observe(kit.layer);
+  kit.layer.addEventListener('pointerdown', hide);
+  kit.layer.addEventListener('pointerup', point);
+  kit.layer.addEventListener('pointercancel', point);
+  return () => {
+    observer.disconnect();
+    kit.layer.removeEventListener('pointerdown', hide);
+    kit.layer.removeEventListener('pointerup', point);
+    kit.layer.removeEventListener('pointercancel', point);
+    hide();
+    how.remove();
+  };
+}
 
 /** 탑 꼭대기의 종루. 당목을 끌어당겼다 놓으면 종이 울리고, 울림이 안개를 밀어 학이 날아오른다 */
 export function build(kit: Kit) {
@@ -132,12 +168,13 @@ export function build(kit: Kit) {
   const bird = new BufferGeometry();
   bird.setAttribute('position', new Float32BufferAttribute(wings, 3));
   bird.setAttribute('uv', new Float32BufferAttribute(wuv, 2));
-  const cranes = Array.from({ length: 9 }, (_, i) => {
+  const feathers = { value: u.tone.value.clone().lerp(new V(1, 1, 1), .56) };
+  const cranes = Array.from({ length: 5 }, (_, i) => {
     const beat = { value: 0 }, size = { value: 1 }, bank = { value: 0 };
     const m = new Mesh(bird, new ShaderMaterial({
-      uniforms: { ...u, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide, alphaToCoverage: true,
+      uniforms: { ...u, tone: feathers, map: { value: place.texture('pagoda-crane') }, beat, size, bank }, side: DoubleSide, alphaToCoverage: true,
       vertexShader: `uniform float beat,size,bank;varying vec2 v;varying float d,up;
-        void main(){v=uv;float x=position.x,a=abs(x),f=sin(beat);vec2 p=vec2(x*(1.-.12*abs(f)*a),position.y*.58+a*a*f*.3);up=f*a;
+        void main(){v=uv;float x=position.x,a=abs(x),f=sin(beat);vec2 p=vec2(x*(1.-.12*abs(f)*a),position.y*1.15+a*a*f*.3);up=f*a;
           p=mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*p*size;vec4 q=modelViewMatrix*vec4(0.,0.,0.,1.);q.xy+=p;d=-q.z;gl_Position=projectionMatrix*q;}`,
       fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;uniform float reach,thick;varying vec2 v;varying float d,up;
         void main(){vec4 t=cut(map,v);t.a=edgeOf(t.a,.5);if(t.a<=0.)discard;gl_FragColor=vec4(mix(grade(t.rgb*(1.02-.16*up)),haze,thick*(1.-exp(-d/reach))),t.a);}`,
@@ -145,24 +182,27 @@ export function build(kit: Kit) {
     m.frustumCulled = false;
     m.visible = false;
     scene.add(m);
-    return { m, beat, size, bank, side: i % 2 ? 1 : -1, wait: .1 + i * .3 + rand() * .2, from: new V((i % 2 ? 1 : -1) * (.4 + rand() * 4.6), -5 - rand() * 1.5, -9 - rand() * 9), go: 0, pace: .2 + rand() * .04, big: 2 + rand() * .8, flap: rand() * 6 };
+    const side = i % 2 ? 1 : -1;
+    return { m, beat, size, bank, side, wait: .1 + i * .54, from: new V(side * (.35 + rand() * .8), -2.8 - rand(), -7 - rand() * 3), go: 0, pace: .16 + rand() * .03, big: 1.65 + rand() * .4, flap: rand() * 6 };
   });
   const leaves = place.motes(70, new V(18, 12, 16), { at: new V(0, 0, -8), color: dark ? 0x7ea0a8 : 0xa9cf6a, alpha: .85, size: .09, sway: 1.1, speed: new V(.7, -.5, .1) });
 
-  let off = 0, vel = 0, held = false, toll = 0, sway = 0, swayV = 0, ring = 9, flight = 0, strikes = 0, shake = 0, asleep = 0;
+  let stopGuide = kit.acted ? undefined : showPull(kit, grip);
+  let off = 0, vel = 0, held = false, toll = 0, sway = 0, swayV = 0, ring = 9, flight = 0, shake = 0, asleep = 0;
   const strike = (force: number) => {
     toll = force;
     ring = 0;
     wave.value = 0;
     swayV -= force * .55;
     shake = force;
-    strikes++;
+    stopGuide?.();
+    stopGuide = undefined;
     kit.acted?.();
     asleep = 0;
     // 낮은 종: 어긋난 두 음이 서로 밀며 길게 운다
     for (const [k, g, long] of [[1, .2, 7], [1.012, .15, 7], [2.02, .1, 5], [2.74, .06, 3.4], [4.1, .035, 2.2], [5.6, .02, 1.2]]) place.note(98 * k, { long: long * (.5 + force * .5), gain: g * (.35 + force * .65), rise: .006 });
     place.note(190, { to: 80, long: .12, gain: .12 * force, wave: 'triangle' });
-    if (force > .28 && flight <= 0) { flight = 16; for (const c of cranes) c.go = -c.wait; }
+    if (flight <= 0) { flight = 16; for (const c of cranes) c.go = -c.wait; }
   };
   place.grab(grip, {
     down() { held = true; vel = 0; place.note(170, { to: 140, long: .09, gain: .04, wave: 'triangle' }); },
@@ -229,10 +269,10 @@ export function build(kit: Kit) {
         if (flight <= 0) { c.m.visible = false; continue; }
         c.go += dt;
         const k = c.go * c.pace;
-        c.m.visible = k > 0 && k < 1.6;
+        c.m.visible = k > 0 && k < 1.1;
         if (!c.m.visible) continue;
         const turn = k * 2.2;
-        c.m.position.set(c.from.x * (1 + k * .5) + c.side * Math.sin(turn) * 2.6, c.from.y + 15.5 * smooth(0, .75, k) + k * 5, c.from.z + 6 * Math.sin(k * 2.6) - k * 16);
+        c.m.position.set(c.from.x - c.side * Math.sin(turn) * 2.8, c.from.y + 9 * smooth(0, .83, k) + k * 4, c.from.z - k * 6);
         c.size.value = c.big;
         c.flap += dt * (k < .5 ? 8.5 : 4.6 + 2 * Math.sin(k * 9));
         c.beat.value = c.flap;
@@ -249,6 +289,6 @@ export function build(kit: Kit) {
       creak(clamp(Math.abs(off - before) / Math.max(dt, .004) * .025, 0, .05), 230 + off * 120);
       rustle(.006 + .02 * (wave.value >= 0 ? Math.exp(-wave.value * 7) : 0) + .012 * smooth(16, 12, flight) * smooth(0, 6, flight));
     },
-    dispose() { bird.dispose(); place.dispose(); },
+    dispose() { stopGuide?.(); bird.dispose(); place.dispose(); },
   };
 }
