@@ -23,12 +23,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/y-petals', 'rise', undefined, { do:'page', direction:'left', how:'책장을 왼쪽으로 넘기세요', at:[[.53,.46],[.42,.46]] }],
+  1: ['ruin/y-petals', 'rise', undefined, { do:'page', direction:'fade', how:'책장을 왼쪽으로 넘기세요', at:[[.53,.46],[.42,.46]] }],
   2: ['ruin/v-char', 'light', undefined, { do:'hold', direction:'out', how:'숯을 꾹 눌러 불을 피우세요', at:[[.5,.62]] }],
-  3: ['ruin/wt-nuts', 'roll', undefined, { do:'pour', direction:'right', how:'바구니를 오른쪽으로 기울이세요', at:[[.46,.58],[.57,.64]] }],
+  3: ['ruin/wt-nuts', 'roll', undefined, { do:'pour', direction:'fade', how:'바구니를 오른쪽으로 기울이세요', at:[[.46,.58],[.57,.64]] }],
   5: ['ruin/f-drop', 'fall', undefined, { watch:[['glint',.49,.84]], grow:[[.5,.52]], focus:[.49,.65] }],
   6: ['ruin/y-star', 'light', undefined, { watch:[['shimmer',.5,.44]], focus:[.5,.42] }],
-  10: ['ruin/y-books', 'tilt', '덮기', { do:'order', direction:'right', how:'흩어진 종이를 왼쪽부터 누르세요', at:[[.35,.3],[.49,.35],[.63,.41]] }],
+  10: ['ruin/y-books', 'tilt', '덮기', { do:'order', direction:'fade', how:'흩어진 종이를 왼쪽부터 누르세요', at:[[.35,.3],[.49,.35],[.63,.41]] }],
   13: ['ruin/y-petals', 'fall', undefined, { watch:[['breeze',.62,.35]], grow:[[.66,.12]], focus:[.63,.38] }],
-  14: ['ruin/oc-broom', 'rise', '쓸기', { do:'pull', direction:'up', how:'굴뚝을 막은 나뭇가지를 뽑으세요', at:[[.49,.42],[.49,.25]] }],
+  14: ['ruin/oc-broom', 'rise', '쓸기', { do:'pull', direction:'fade', how:'굴뚝을 막은 나뭇가지를 뽑으세요', at:[[.49,.42],[.49,.25]] }],
 };

@@ -5,7 +5,7 @@ export const script: Script = {
     'throne': [0, '보기'],
     'rack': [1, '치기'],
     'brazier': [3, '켜기'],
-    'visor': [4, '돌리기'],
+    'visor': [4, '세우기'],
     'guard': [5, '보기'],
     'table': [7, '읽기'],
     'npc-1': [9, '말걸기'],
@@ -26,11 +26,11 @@ export const script: Script = {
 
 export const cues: Cues = {
   1: ['ruin/oc-banner', 'rise', undefined, { do:'order', direction:'right', how:'건반을 차례로 누르세요', at:[[.48,.78],[.56,.77]] }],
-  2: ['ruin/oc-helmet', 'tilt', undefined, { do:'pull', direction:'up', how:'투구를 위로 들어 보세요', at:[[.44,.42],[.44,.23]] }],
+  2: ['ruin/oc-helmet', 'tilt', undefined, { do:'pull', direction:'fade', how:'투구를 위로 들어 보세요', at:[[.44,.42],[.44,.23]] }],
   3: ['ruin/oc-lamp', 'light', undefined, { do:'hold', direction:'out', how:'심지를 꾹 눌러 불을 켜세요', at:[[.47,.23]] }],
   5: ['land/oc-window-b', 'shade', undefined, { watch:[['light',.51,.61]], grow:[[.49,.18]] }],
   6: ['city/mk-bowls', 'shade', undefined, { watch:[['haze',.51,.48]], grow:[[.5,.32]] }],
-  10: ['camp/chair', 'slide', '옮기기', { do:'place', direction:'up', how:'의자를 식탁 맞은편에 놓으세요', at:[[.5,.61],[.71,.4]] }],
+  10: ['camp/chair', 'slide', '옮기기', { do:'place', direction:'fade', how:'의자를 식탁 맞은편에 놓으세요', at:[[.5,.61],[.71,.4]] }],
   13: ['ruin/i-cotton', 'fall', undefined, { watch:[['snow',.5,.51]], grow:[[.48,.63]] }],
   14: ['ruin/oc-lamp', 'light', '밝히기', { do:'rub', direction:'right', how:'성냥을 문질러 촛불을 켜세요', at:[[.43,.79]] }],
 };

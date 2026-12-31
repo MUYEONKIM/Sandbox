@@ -91,7 +91,7 @@ function watch(box: HTMLElement, art: HTMLImageElement, clear: HTMLImageElement 
 const isCutout = (kind: Motion) => kind === 'swim' || kind === 'leap' || kind === 'tumble';
 
 export function openPainting(site: string, event: number, scene: Painting, verb: string, sky: string,
-  finish: (box: HTMLElement, signal: AbortSignal, auto: boolean) => void, failed: () => void) {
+  finish: (box: HTMLElement, signal: AbortSignal, auto: boolean) => void, failed: () => void, title: string) {
   const modal = new Modal(document.getElementById('hud')!, 'lm-stage lm-painting', '', 'paper');
   const { box } = modal;
   const cover = element('lm-view lm-loading', box);
@@ -124,6 +124,7 @@ export function openPainting(site: string, event: number, scene: Painting, verb:
   const front = picture(name);
   const load = async () => {
     if ('watch' in scene) {
+      element('act-how-text', element('act-how', box)).textContent = title;
       const clear = scene.grow && !matchMedia('(prefers-reduced-motion: reduce)').matches ? picture(name + 'a') : undefined;
       const moving = scene.watch.some(([kind]) => isCutout(kind)) ? picture(name + 'p') : undefined;
       await Promise.all([front.decode(), clear?.decode(), moving?.decode()]);

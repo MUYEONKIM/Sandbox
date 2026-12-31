@@ -32,5 +32,5 @@ export const cues: Cues = {
   6: ['ruin/f-mist', 'rise', undefined, { watch:[['aurora',.5,.2]] }],
   10: ['ruin/f-cloudlet', 'rise', '불기', { do:'pull', direction:'right', how:'입김을 오른쪽으로 불어 주세요', at:[[.55,.47],[.76,.44]] }],
   13: ['ruin/i-spike', 'grow', undefined, { watch:[['glint',.54,.48]], grow:[[.54,.82]] }],
-  14: ['ruin/i-cotton', 'fall', '메우기', { do:'place', direction:'right', how:'눈을 옮겨 금 간 곳을 메우세요', at:[[.18,.58],[.38,.57]] }],
+  14: ['ruin/i-cotton', 'fall', '메우기', { do:'place', direction:'fade', how:'눈을 옮겨 금 간 곳을 메우세요', at:[[.18,.58],[.38,.57]] }],
 };

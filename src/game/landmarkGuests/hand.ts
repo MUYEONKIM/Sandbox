@@ -149,7 +149,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   let diff: number[] = [];
   const away = (k: number, [u,v]: Point) => Math.hypot((k%32+.5)/32*1.6 - u*1.6, (Math.floor(k/32)+.5)/20 - v);
   const target = () => at[Math.min(step, at.length - 1)];
-  const end = () => at[Math.min(step + 1, at.length - 1)];
+  // 꾹 누르는 그림에서는 같은 손잡이의 여러 자리를 짚을 수 있다.
+  const end = () => kind === 'hold' ? target() : at[Math.min(step + 1, at.length - 1)];
   const handlePoint = (): Point => {
     if (moving) return moving;
     const [u,v] = target(), [a,b] = end();
@@ -333,6 +334,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   };
   const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
   const radius = () => Math.max(41,height*.085);
+  const nearGrip = (p: Point, range: number) => at.some(a => distance(p,a) <= radius()*range);
   const reach = () => height * (rub ? .17 : .13);
   /** 지나간 칸을 닦는다. 이미 닦았거나 먼지가 없는 칸이면 가장 가까운 먼지를 닦아, 어디를 문질러도 넓어진다 */
   const wipe = (p: Point) => {
@@ -437,7 +439,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     last = point(e);
     const [u,v] = target(), [hu,hv] = handlePoint();
     // 끌고 돌리고 문지르는 것은 움직인 만큼 나아가니 그림 어디에서 시작해도 된다. 하나를 짚는 것만 자리를 본다
-    if ((order || kind === 'hold') && distance(last,[hu,hv]) > radius() * (order ? 1.4 : 2.8)) {
+    if ((order && distance(last,[hu,hv]) > radius()*1.4) || (kind === 'hold' && !nearGrip(last,2.8))) {
       touchedAt -= REST_MS;
       return;
     }
@@ -465,7 +467,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   field.onpointermove = e => {
     if (solved || e.pointerId !== pointer) return;
     const p = point(e), [u,v] = target(), [a,b] = end();
-    if (kind === 'hold' && distance(p,target()) > radius()*3.6) return release();
+    if (kind === 'hold' && !nearGrip(p,3.6)) return release();
     if (rub) {
       // 빠르게 문질러도 지나간 자리가 빠지지 않게 사이를 채운다
       const n = Math.ceil(Math.max(Math.abs(p[0]-last[0])*32,Math.abs(p[1]-last[1])*20)*2) || 1;
@@ -489,6 +491,9 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       update(value > .94 ? 1 : value);
     }
     last = p;
+  };
+  field.onpointerup = e => {
+    if (painting && e.pointerId === pointer && kind === 'hold' && progress+(performance.now()-clock)/4800 >= .8) update(1);
   };
   field.onlostpointercapture = e => {
     if (e.pointerId === pointer) release();
