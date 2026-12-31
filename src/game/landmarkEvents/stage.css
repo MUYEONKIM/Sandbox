@@ -136,12 +136,24 @@
   background:radial-gradient(ellipse closest-side,#fff4af88,transparent);
   box-shadow:0 0 20px #ffe985a1,inset 0 0 16px #ffde768c;
 }
-.lm-ended .play-key.played::after {
-  content:""; position:absolute; inset:-62% 6% 40%; pointer-events:none;
-  background:radial-gradient(ellipse closest-side,#ffe49acf,transparent);
-  animation:play-chime 2.2s ease-in-out infinite alternate;
+.play-bell {
+  position:absolute; top:0; height:100%; translate:-50% 0; transform-origin:50% 10%;
+  pointer-events:none; background-repeat:no-repeat;
+  mask-image:radial-gradient(ellipse 50% 45% at 50% 48%,black 85%,transparent);
 }
-@keyframes play-chime { to { transform:translateY(-24%); opacity:.32 } }
+.lm-play .play-key { z-index:1 }
+.play-note {
+  position:absolute; left:50%; top:0; opacity:0; pointer-events:none;
+  color:#fff9bb; font:bold clamp(30px,6vmin,56px)/1 "Segoe UI Symbol",serif;
+  text-shadow:0 2px 4px #713604,0 0 8px #ffb828,0 0 20px #ffe080;
+}
+.lm-ended .play-note {
+  opacity:1; transform:translate(-50%,-100%);
+  animation-name:play-chime; animation-duration:1.8s; animation-iteration-count:infinite;
+  animation-direction:alternate; animation-timing-function:ease-in-out;
+}
+@keyframes play-chime { to { transform:translate(-34%,-155%) rotate(12deg); color:white } }
+@media (prefers-reduced-motion:reduce) { .lm-ended .play-note { animation:none } }
 .play-sky {
   position:absolute; width:min(73vw,74dvh); height:calc(100% - 230px);
   touch-action:none;

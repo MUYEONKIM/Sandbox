@@ -27,10 +27,10 @@ export const script: Script = {
 export const cues: Cues = {
   1: ['ruin/bv-ribs', 'tilt', undefined, { do:'order', direction:'right', how:'갈비뼈를 차례로 두드리세요', at:[[.37,.48],[.5,.51],[.61,.55]] }],
   2: ['ruin/bv-lamp', 'rise', undefined, { do:'rub', direction:'out', how:'재를 문질러 불씨를 살리세요', at:[[.55,.77]], textTop:true }],
-  3: ['ruin/bv-bone', 'grow', undefined, { do:'pull', direction:'up', how:'턱뼈를 위로 들어 올리세요', at:[[.5,.57],[.5,.32]] }],
+  3: ['ruin/bv-bone', 'grow', undefined, { do:'pull', direction:'fade', how:'턱뼈를 위로 들어 올리세요', at:[[.5,.57],[.5,.32]] }],
   5: ['ruin/bv-claw', 'light', undefined, { watch:[['light',.5,.59]], grow:[[.19,.28],[.72,.27]] }],
   6: ['ruin/bv-ribs', 'shade', undefined, { watch:[['flicker',.37,.73]], grow:[[.37,.73]] }],
   10: ['ruin/bv-lamp', 'light', '비추기', { do:'turn', direction:'right', how:'횃불을 돌려 발자국을 비추세요', at:[[.44,.56]] }],
   13: ['ruin/bv-grass', 'roll', undefined, { watch:[['tumble',.5,.73]] }],
-  14: ['ruin/d-cloth', 'rise', '펼치기', { do:'place', direction:'right', how:'천을 오른쪽으로 펼치세요', at:[[.38,.52],[.6,.52]] }],
+  14: ['ruin/d-cloth', 'rise', '펼치기', { do:'place', direction:'fade', how:'천을 오른쪽으로 펼치세요', at:[[.38,.52],[.6,.52]] }],
 };
