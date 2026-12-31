@@ -43,6 +43,36 @@ const SPOTS: Record<string, Point[]> = {
   'visitor_04-4': [[.5,.7]],
   'visitor_05-2': [[.612,.66],[.42,.54]],
 };
+/** 등간격으로 자를 수 없는 그림의 중간 단계. 빈 영역은 한 덩어리인 그림을 끝에서만 바꾼다. */
+const ORDER_CLIPS: Record<string, Point[][]> = {
+  'visitor_04-3': [[], []],
+  'visitor_07-5': [
+    [[0,0],[1,0],[1,.35],[0,.35]],
+    [[0,0],[1,0],[1,.67],[0,.67]],
+  ],
+  'visitor_09-5': [
+    [[0,0],[.265,0],[.265,.645],[.407,.645],[.36,1],[0,1]],
+    [[0,0],[.435,0],[.435,.645],[.48,.645],[.44,1],[0,1]],
+    [[0,0],[.605,0],[.605,.645],[.638,1],[0,1]],
+  ],
+  'visitor_10-6': [
+    [],
+    [[.5,0],[1,0],[1,.35],[.5,.35]],
+    [[.5,0],[1,0],[1,.7],[.6,.7],[.6,.4],[.5,.4]],
+    [[.5,0],[1,0],[1,.7],[.39,.7],[.39,.5],[.5,.5]],
+  ],
+  'visitor_11-5': [[[0,0],[.485,0],[.485,.86],[1,.86],[1,.905],[0,.941]]],
+  'visitor_12-5': [
+    [[0,0],[.37,0],[.37,.48],[.29,.8],[.29,1],[0,1]],
+    [[0,0],[.64,0],[.64,.48],[.565,.8],[.565,1],[0,1]],
+  ],
+  'visitor_13-3': [[], []],
+  'visitor_13-7': [
+    [],
+    [[0,0],[.36,0],[.36,1],[0,1]],
+    [[0,0],[.65,0],[.65,1],[0,1]],
+  ],
+};
 /** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
 const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
@@ -174,6 +204,8 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   const ordered = (axis: 0 | 1) => kind === 'order' && at.every((p, i) =>
     !i || (p[axis] > at[i-1][axis] && Math.abs(p[1-axis] - at[0][1-axis]) <= .06));
   const across = ordered(0), down = ordered(1);
+  const clips = ORDER_CLIPS[hand.art ?? ''];
+  const aboveButton = kind === 'order' && (hand.art === 'visitor_09-5' || hand.art === 'visitor_11-5');
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
   const demo = new HandShow(box);
@@ -241,6 +273,8 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
         ({ low, high, scale } = frame([target()]));
       }
     }
+    // 아래쪽에서도 그림이 바뀌면 공통 단추 위로 그 부분까지 들어오게 한다.
+    if (aboveButton) scale = Math.min(scale, (h-cover.bottom)/800);
     width = 1280 * scale;
     height = 800 * scale;
     if (place || (painting && (kind === 'pull' || kind === 'page' || kind === 'pour'))) {
@@ -251,11 +285,11 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
       u = (at[0][0]+at[1][0])/2;
     }
     changed = true;
-    x = Math.round(Math.max(w-width, Math.min(0, w/2 - width*u)));
+    x = Math.round(width < w ? (w-width)/2 : Math.max(w-width, Math.min(0, w/2 - width*u)));
     const middle = (cover.top + h - cover.bottom) / 2;
     const from = h - cover.bottom - 14 - height * low, to = cover.top + 14 - height * high;
     y = Math.max(Math.min(from, to), Math.min(Math.max(from, to), middle - height*v));
-    y = Math.round(Math.max(h-height, Math.min(0, y)));
+    y = aboveButton ? 0 : Math.round(Math.max(h-height, Math.min(0, y)));
     view.style.backgroundSize = width+'px '+height+'px';
     view.style.backgroundPosition = x+'px '+y+'px';
     if (layers) {
@@ -321,7 +355,10 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
       } else if (order) {
         // 먼저 누른 자리만 뒤 그림으로 열어 둔다.
         ctx.beginPath();
-        if (step && (across || down)) {
+        const clip = clips?.[step-1];
+        if (clip) {
+          for (const [a,b] of clip) ctx.lineTo(x+a*width, y+b*height);
+        } else if (step && (across || down)) {
           const axis = across ? 0 : 1;
           const cut = step === at.length ? 1 : (at[step-1][axis] + at[step][axis])/2;
           ctx.rect(x, y, across ? width*cut : width, down ? height*cut : height);
