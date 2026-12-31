@@ -17,3 +17,9 @@
   animation:act-light 1.1s ease-in-out infinite alternate;
 }
 @keyframes act-light { from { opacity:.25 } to { opacity:.93 } }
+.act-changed { animation:act-changed 1.2s ease-out }
+@keyframes act-changed {
+  0% { transform:scale(1.12); filter:brightness(1.9) }
+  45% { transform:scale(1.05); filter:brightness(1.12) }
+  100% { transform:none; filter:none }
+}

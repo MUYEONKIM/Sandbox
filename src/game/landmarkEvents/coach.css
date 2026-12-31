@@ -1,0 +1,132 @@
+/* 손으로 하는 장면과 장치 위에 얹는 것(coach.ts): 위의 한 줄, 얼마나 됐는지, 시범을 보이는 손, 아래의 큰 단추 */
+.act-how {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 50%;
+  max-width: min(620px, calc(100% - 136px));
+  width: max-content;
+  padding: 8px 18px 10px;
+  color: var(--paper-light);
+  text-shadow: var(--thick);
+  text-align: center;
+  word-break: keep-all;
+  border-image: url('../../ui/skin/plate.png') 3 fill / 6px / 0 repeat;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.act-how-text {
+  font: var(--t-title);
+  line-height: 1.25;
+}
+
+.act-bar,
+.act-pips {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  margin: 6px auto 0;
+}
+
+.act-bar {
+  width: 150px;
+  max-width: 100%;
+  height: 8px;
+  background: #2c170c;
+}
+
+.act-bar i {
+  width: 100%;
+  background: #ffc545;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+.act-pips i {
+  width: 22px;
+  height: 8px;
+  background: #2c170c;
+}
+
+.act-pips i.on {
+  background: #ffc545;
+}
+
+.act-how.done {
+  animation: act-done 0.7s ease-out;
+}
+
+@keyframes act-done {
+  20% { filter: brightness(1.5) drop-shadow(0 0 10px #ffd75e); }
+}
+
+.act-hand {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 60px;
+  height: 60px;
+  /* 집게손가락 끝이 가리키는 자리에 온다(guideArt.ts HAND_TIP) */
+  margin: -4px 0 0 -15px;
+  transform-origin: 15px 4px;
+  background: center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #0006);
+  pointer-events: none;
+}
+
+.act-hand[hidden],
+.act-do[hidden] {
+  display: none !important;
+}
+
+#hud .modal-backdrop .act-do {
+  position: absolute;
+  z-index: 3;
+  bottom: 16px;
+  left: 50%;
+  min-width: 168px;
+  height: 58px;
+  padding: 0 28px 4px;
+  color: var(--paper-light);
+  font: var(--t-title);
+  text-shadow: var(--thick);
+  background: none;
+  border: 0;
+  border-image: url('../../ui/skin/act.png') 3 3 5 3 fill / 6px 6px 10px / 0 stretch;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+#hud .modal-backdrop .act-do:disabled {
+  filter: brightness(0.86);
+  cursor: default;
+}
+
+.act-do.glow {
+  animation: act-glow 1.6s ease-out;
+}
+
+@keyframes act-glow {
+  0%, 50% { filter: none; }
+  20%, 70% { filter: brightness(1.35) drop-shadow(0 0 14px #ffdf6b); }
+}
+
+@media (max-height: 480px) {
+  .act-how {
+    top: 6px;
+    padding: 4px 14px 6px;
+  }
+
+  .act-bar,
+  .act-pips {
+    margin-top: 3px;
+  }
+
+  #hud .modal-backdrop .act-do {
+    bottom: 6px;
+    height: 46px;
+  }
+}

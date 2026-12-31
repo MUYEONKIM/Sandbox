@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { tileCenter, viewTurn } from '../iso';
+import { arrowArt, glowArt } from '../art/guideArt';
+import { depthOf, tileCenter, viewTurn } from '../iso';
 
 /**
  * 할 일 표시(2026-12-29): 지금 할 수 있는 일이 있는 물건 위에만 뜨는 도트 말풍선. 목장과 과수원이 함께 쓴다.
@@ -29,8 +30,10 @@ export interface TodoMark {
   guide?: boolean;
   /** 말풍선 없이 작은 그림만(BARE에 든 것) */
   bare?: boolean;
-  /** 느낌표(pressMarks.ts): 새것은 금색으로 통통 뛰고, 본 것은 작고 옅게 멈춰 있다 */
-  bang?: 'new' | 'seen';
+  /** 느낌표(pressMarks.ts): 새것은 금색으로 통통 뛰고, 본 것은 작고 옅게 멈춰 있다. next는 하던 이야기의 다음 자리: 큰 금빛 화살표 */
+  bang?: 'new' | 'seen' | 'next';
+  /** next와 함께: 바닥의 빛이 깔리는 칸과 그 땅의 높이 */
+  glow?: { x: number; y: number; lift: number };
 }
 
 /** 그림 한 장: 칸 크기와, 물건 위에 오는 점(꼬리 끝)의 y */
@@ -52,13 +55,26 @@ const ICON_FRAMES = new Map<MarkIcon, number>([
 const DEPTH = 90000;
 const TICK_MS = 100;
 const BOB_MS = 600;
+/** 다음 자리의 화살표가 뛰는 높이(px)와 한 번 뛰는 시간(ms) */
+const LEAP = 9;
+const LEAP_MS = 640;
+/** 바닥 그림 위, 선 것들의 아래 */
+const FLOOR = 60;
+/** 위쪽 한 줄의 아래로 화살표가 들어갈 틈(화면 px)과, 한 줄이 어디 있든 지키는 높이 */
+const NEXT_GAP = 44;
+const NEXT_TOP = 96;
+const NEXT_ARROW = 'story-arrow';
+const NEXT_GLOW = 'story-glow';
 
 interface Shown {
   mark: TodoMark;
   bubble?: Phaser.GameObjects.Image;
   arrow?: Phaser.GameObjects.Image;
+  glow?: Phaser.GameObjects.Image;
   x: number;
   y: number;
+  /** 다음 자리의 화살표가 실제로 선 높이 */
+  top?: number;
   on: boolean;
 }
 
@@ -74,6 +90,24 @@ export class TodoMarks {
   private readonly sheet: (typeof SHEETS)[keyof typeof SHEETS];
   /** 그림을 고친 횟수(성능 확인용) */
   writes = 0;
+  /** 다음 자리의 화살표 끝이 이보다 위로 가지 않는다(화면 px) */
+  nextTop = NEXT_TOP;
+
+  /** 아래 큰 단추의 화면 네모. 화살표가 겹치면 그 아래로 비켜 선다 */
+  block?: { left: number; right: number; top: number; bottom: number };
+
+  /** 다음 자리의 화살표 끝이 설 높이(모두 화면 px). head는 그 위, foot은 바닥 */
+  stand(x: number, head: number, foot: number) {
+    const top = Math.min(Math.max(head, this.nextTop), foot);
+    const b = this.block;
+    if (!b || x < b.left - 16 || x > b.right + 16 || top < b.top || top - NEXT_GAP > b.bottom) return top;
+    return Math.min(b.bottom + NEXT_GAP, foot);
+  }
+
+  /** 위쪽 한 줄의 아래 끝을 알린다: 화살표는 그 아래에 선다 */
+  under(line: number) {
+    this.nextTop = Math.max(NEXT_TOP, line + NEXT_GAP);
+  }
 
   constructor(private readonly scene: Phaser.Scene, sheet: keyof typeof SHEETS = 'todo') {
     this.sheet = SHEETS[sheet];
@@ -102,7 +136,7 @@ export class TodoMarks {
     for (const mark of marks) {
       const old = this.shown.get(mark.id);
       const m = old?.mark;
-      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide && !m.bare === !mark.bare && m.bang === mark.bang) continue;
+      if (m && m.x === mark.x && m.y === mark.y && m.lift === mark.lift && m.icon === mark.icon && !m.guide === !mark.guide && !m.bare === !mark.bare && m.bang === mark.bang && m.glow?.x === mark.glow?.x && m.glow?.y === mark.glow?.y) continue;
       const s: Shown = old ?? { mark, x: 0, y: 0, on: false };
       s.mark = mark;
       this.shown.set(mark.id, s);
@@ -138,7 +172,7 @@ export class TodoMarks {
       if (!s.on) continue;
       const { bare, guide, bang } = s.mark;
       const dx = Math.abs(s.x - wx);
-      const dy = Math.abs(s.y - (bang ? 9 : bare ? 6 : 14) - wy);
+      const dy = Math.abs((s.top ?? s.y) - (bang === 'next' ? 14 : bang ? 9 : bare ? 6 : 14) - wy);
       if (bang ? dx > reach || dy > reach : dx > (bare ? 10 : 15) || dy > (guide ? 26 : bare ? 10 : 16)) continue;
       if (dx + dy < near) { near = dx + dy; best = id; }
     }
@@ -153,6 +187,16 @@ export class TodoMarks {
     s.x = Math.round(c.x);
     s.y = Math.round(c.y - lift);
     this.writes++;
+    if (bang === 'next') {
+      this.next(s);
+      return;
+    }
+    if (s.glow) {
+      // 다음 자리였던 것이 보통 느낌표로 돌아간다
+      s.glow.destroy();
+      s.bubble?.destroy();
+      s.glow = s.bubble = s.top = undefined;
+    }
     if (icon || bang) {
       s.bubble ??= this.scene.add.image(0, 0, key).setOrigin(0.5, tail / h).setDepth(DEPTH);
       s.bubble.setFrame(!icon ? Number(bang === 'seen') : bare && BARE.includes(icon) ? ARROW + 1 + BARE.indexOf(icon) : ICON_FRAMES.get(icon)!);
@@ -169,6 +213,23 @@ export class TodoMarks {
     this.place(s);
   }
 
+  /** 하던 이야기의 다음 자리: 화살표와 바닥의 빛 */
+  private next(s: Shown) {
+    const { textures, add } = this.scene;
+    if (!textures.exists(NEXT_ARROW)) textures.addCanvas(NEXT_ARROW, arrowArt());
+    if (!textures.exists(NEXT_GLOW)) textures.addCanvas(NEXT_GLOW, glowArt());
+    if (!s.glow) {
+      s.bubble?.destroy();
+      s.bubble = add.image(0, 0, NEXT_ARROW).setOrigin(0.5, 1).setDepth(DEPTH + 2);
+      s.glow = add.image(0, 0, NEXT_GLOW);
+    }
+    const { x, y, lift } = s.mark.glow ?? { x: s.mark.x, y: s.mark.y, lift: 0 };
+    const c = tileCenter(x, y);
+    s.glow.setPosition(Math.round(c.x), Math.round(c.y - lift)).setDepth(lift ? depthOf(x, y) + 11 : FLOOR);
+    this.see(s);
+    this.place(s);
+  }
+
   private place(s: Shown) {
     s.bubble?.setPosition(s.x, s.y - (!s.mark.bang ? this.bob : s.mark.bang === 'new' ? this.hop : 0));
     // 화살표는 말풍선과 엇갈려 움직여 먼저 눈에 든다.
@@ -180,10 +241,21 @@ export class TodoMarks {
     s.on = !this.hidden && s.x > v.x - W && s.x < v.right + W && s.y > v.y && s.y < v.bottom + H * 2;
     if (s.bubble && s.bubble.visible !== s.on) s.bubble.setVisible(s.on);
     if (s.arrow && s.arrow.visible !== s.on) s.arrow.setVisible(s.on);
+    if (s.glow && s.glow.visible !== s.on) s.glow.setVisible(s.on);
   }
 
   private tick(time: number) {
-    if (!this.shown.size || time - this.last < TICK_MS) return;
+    if (!this.shown.size) return;
+    for (const s of this.shown.values()) {
+      if (s.mark.bang !== 'next' || !s.on || !s.glow) continue;
+      const up = Math.abs(Math.sin((time * Math.PI) / LEAP_MS));
+      // 키 큰 것의 위가 화면 밖이면 보이는 데까지 내려온다
+      const { worldView, zoom } = this.scene.cameras.main;
+      s.top = worldView.y + this.stand((s.x - worldView.x) * zoom, (s.y - worldView.y) * zoom, (s.y + s.mark.lift - worldView.y) * zoom) / zoom;
+      s.bubble!.y = s.top - up * LEAP;
+      s.glow.alpha = 0.95 - up * 0.4;
+    }
+    if (time - this.last < TICK_MS) return;
     this.last = time;
     if (this.turn !== viewTurn()) {
       this.turn = viewTurn();
@@ -204,6 +276,7 @@ export class TodoMarks {
   }
 
   private drop(s: Shown) {
+    s.glow?.destroy();
     s.bubble?.destroy();
     s.arrow?.destroy();
   }

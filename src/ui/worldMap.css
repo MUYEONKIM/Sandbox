@@ -111,3 +111,19 @@
     touch-action: none;
   }
 }
+
+/* 하던 이야기의 자리를 짚는 금빛 화살표(퀘스트 줄을 눌렀을 때) */
+.world-map-pin {
+  position: absolute;
+  width: 34px;
+  height: 36px;
+  margin: -38px 0 0 -17px;
+  background: center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 6px #ffd75e);
+  animation: world-map-pin 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes world-map-pin {
+  to { transform: translateY(-9px); }
+}

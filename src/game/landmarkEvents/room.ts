@@ -15,6 +15,7 @@ import { ROOM_AT } from '../cityRooms';
 import { alphaMask } from '../alphaMask';
 import type { GuestRoom } from '../landmarkGuests/room';
 import { markPressed, type Press } from '../pressMarks';
+import { Spotlight } from '../spotlight';
 import { constellation, incident, inRoomTalk, readTrace, showStage } from './stage';
 
 type Tile = { x: number; y: number };
@@ -48,6 +49,8 @@ interface Host {
   /** 문과 나가는 칸에서 가까운가 */
   door(tile: Tile): boolean;
   meet(guest: Guest, background?: string): Promise<boolean | undefined>;
+  /** 이 랜드마크의 이야기를 하던 중인가 */
+  story(): boolean;
 }
 
 const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
@@ -105,18 +108,40 @@ export class EventRoom {
   private pictures?: ReturnType<typeof import('../landmarkGuests/hand').prepare>;
 
   get nextRoom() { return this.visit?.door?.room; }
+
+  /** 이야기가 넘어가는 중이다: 다음 자리는 다 넘어간 뒤에 보인다 */
+  get turning() { return this.busy; }
+
+  /** 이 방에 하던 이야기의 다음 자리가 있다. 그동안 낮에 들른 사람은 보이지 않는다 */
+  private get inStory() {
+    const guest = this.visit?.guest;
+    return guest?.state === 'act' && (this.ready || guest.seq > 1 || this.host.story());
+  }
+
+  /** 하던 이야기의 다음 자리. 먼저 그 사람의 말을 듣고(talk), 그다음 물건을 만진다 */
+  next(): { talk: boolean; verb: string; press: Press } | undefined {
+    if (!this.inStory) return undefined;
+    const { prop } = this;
+    if (this.ready && prop) return { talk: false, verb: prop.verb, press: { id: this.pressId(prop), x: prop.x, y: prop.y, lift: this.topOf(prop),
+      foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
+    const who = this.guests?.press();
+    return who && { talk: true, verb: '말 걸기', press: { ...who, id: `${this.map}:guest`, press: () => void this.tap(who,NaN,NaN) } };
+  }
+
   /** 지금 자리의 귀띔을 이미 보았다. 그 자리를 떠나거나 귀띔이 바뀌면 다시 살펴볼 수 있다 */
   private peeked = false;
   /** 흔들리는 물건이 원래 있던 자리 */
   private rest: [Strip,number,number][] = [];
   private tops = new Map<string,number>();
-  private veil?: Phaser.GameObjects.Graphics;
+  private readonly veil: Spotlight;
   private tale?: Tale;
   /** 띠에 글이 떠 있는 일과, 도감에 막 적은 일 */
   private telling?: number;
   private fresh?: number;
 
-  constructor(private host: Host, private site: string) {}
+  constructor(private host: Host, private site: string) {
+    this.veil = new Spotlight(host.scene);
+  }
 
   async enter(map: string, spots: readonly Spot[], script: Script, cues: Cues = {}) {
     this.cues = cues;
@@ -126,6 +151,12 @@ export class EventRoom {
     this.map = map;
     this.sky.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '.webp';
     this.icon.src = import.meta.env.BASE_URL + 'landmark-events/icons.webp';
+    // 장치의 그림: 여는 순간 빈 채로 보이지 않게 미리 받아 둔다
+    if (Object.values(script[map]).some(rule => rule[0] === 4)) {
+      const lock = new Image();
+      lock.fetchPriority = 'low';
+      lock.src = import.meta.env.BASE_URL + 'landmark-events/' + this.site + '-lock.webp';
+    }
     void Promise.all([this.sky.decode(),this.icon.decode()]).then(() => {
       if (!this.stopped && this.visit) this.relayout();
     }).catch(() => {});
@@ -196,7 +227,7 @@ export class EventRoom {
       const scene = this.host.scene;
       // 같은 주민이 밖에서 움직일 때도 이 텍스처의 프레임을 쓴다.
       if (!scene.textures.exists(name)) scene.textures.addSpriteSheet(name, sprite(name), { frameWidth: 22, frameHeight: 40 });
-      this.visitor = scene.add.image(0,0,name,0).setOrigin(.5,.93);
+      this.visitor = scene.add.image(0,0,name,0).setOrigin(.5,.93).setVisible(!this.inStory);
       this.relayout();
     }
   }
@@ -331,7 +362,7 @@ export class EventRoom {
       this.relayout();
       void landmarkBook.load();
       this.modal = finale(act, this.site, on => this.host.scene.cameras.main.setVisible(!on), () => void this.conclude(act, ''));
-    });
+    }, { how: act.hand.how ?? v.events[4][3] ?? act.hand.button, verb: act.hand.button });
   }
 
   /** 만남이 끝났다: 서버에서 다시 받아 그 자리에 있는 사람으로 둔다 */
@@ -577,30 +608,9 @@ export class EventRoom {
     for (const [o,x,y] of this.rest) o.setPosition(x,y);
   }
 
-  /** 누른 자리만 밝게 두고 둘레를 1초쯤 어둡게 한다. 막은 한 장이고 끝나면 지운다 */
   private spotlight(a: Action) {
-    const p = center(a), scene = this.host.scene;
-    this.clearVeil();
-    const g = this.veil = scene.add.graphics().setPosition(p.x,p.y-14).setDepth(95000).setAlpha(0);
-    const oval = (r: number) => Array.from({length:33},(_,i): [number,number] => [Math.cos(i*Math.PI/16)*r, Math.sin(i*Math.PI/16)*r*.62]);
-    const far = 2400;
-    // 바깥 네모(또는 큰 타원)에서 안쪽 타원으로 들어가 한 바퀴 돌고 나온다: 구멍 뚫린 고리 셋
-    const ring = (outer: [number,number][], inner: number, alpha: number) => {
-      g.fillStyle(0x080614,alpha).beginPath().moveTo(...outer[0]);
-      for (const at of [...outer.slice(1),...oval(inner).reverse()]) g.lineTo(...at);
-      g.closePath().fillPath();
-    };
-    ring([[far,0],[far,far],[-far,far],[-far,-far],[far,-far],[far,0]],104,.66);
-    ring(oval(104),86,.44);
-    ring(oval(86),70,.22);
-    scene.tweens.chain({ targets:g, tweens:[{alpha:1,duration:220},{alpha:1,duration:560},{alpha:0,duration:420}], onComplete:()=>this.clearVeil() });
-  }
-
-  private clearVeil() {
-    if (!this.veil) return;
-    this.host.scene.tweens.killTweensOf(this.veil);
-    this.veil.destroy();
-    this.veil = undefined;
+    const p = center(a);
+    this.veil.show(p.x,p.y-14);
   }
 
   /** 누른 것의 이름과 글을 띠로 보인다. 서버의 글에는 마침표가 없다 */
@@ -715,7 +725,7 @@ export class EventRoom {
     this.walking?.abort();
     this.guests?.leave();
     this.tale?.close();
-    this.clearVeil();
+    this.veil.clear();
     this.removeWash();
     window.clearTimeout(this.resetTimer);
     this.motion?.stop();
@@ -729,7 +739,8 @@ export class EventRoom {
 
   /** 지금 할 수 있는 일과 살펴볼 자리. 둘이서 하는 일은 동료가 함께 있을 때만이다 */
   private get live() {
-    const list = this.actions.filter(a => a.wait || a.event !== 12 || !!this.host.mate());
+    const { inStory } = this;
+    const list = this.actions.filter(a => a.event === 9 ? !inStory : a.wait || a.event !== 12 || !!this.host.mate());
     if (!this.prop) return list;
     const prop = this.prop;
     return [prop, ...list.filter(a => !at(a, prop))];
@@ -738,7 +749,8 @@ export class EventRoom {
   /** 그 자리에서 살펴보면 나올 귀띔. 이미 보았으면 원래 하는 일이 먼저다 */
   private peek(a: Action) {
     const look = this.visit?.look;
-    return a.wait ?? (look?.at === a.event && !this.peeked ? look.text : undefined);
+    // 이야기를 시작한 뒤에는 귀띔 대신 다음 자리가 바로 보인다(next)
+    return a.wait ?? (look?.at === a.event && !this.peeked && !this.host.story() ? look.text : undefined);
   }
 
   /** 한 칸 걸을 때마다: 살펴본 자리를 떠났으면 다시 살펴볼 수 있다 */
@@ -753,6 +765,7 @@ export class EventRoom {
   presses(): Press[] {
     const seen = this.visit?.seen;
     if (!seen) return [];
+    this.visitor?.setVisible(!this.inStory);
     const guest = this.ready ? undefined : this.guests?.press();
     return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), x: a.x, y: a.y, lift: this.topOf(a),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
@@ -805,8 +818,8 @@ export class EventRoom {
         warmPlace(place);
       }
     }
-    if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? LOOK;
-    const met = this.guests?.hint();
+    if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? (this.next() ? '말걸기' : LOOK);
+    const met = this.ready ? undefined : this.guests?.hint();
     if (met) return met;
     if (a && this.peek(a)) return LOOK;
     const name = a && this.title(a.event);
@@ -821,15 +834,17 @@ export class EventRoom {
 
   key() {
     const a = this.beside();
-    if (!(this.ready && a === this.prop) && this.guests?.key()) return true;
+    if (!this.ready && this.guests?.key()) return true;
     if (a) this.open(a);
     return !!a;
   }
 
-  tap(tile: Tile, x: number, y: number) {
+  tap(tile: Tile, x: number, y: number): boolean {
     this.goal = undefined;
     this.guestGoal = undefined;
-    const met = this.guests?.tap(tile,x,y);
+    // 말을 다 들은 뒤에는 그 사람을 눌러도 다음 할 일로 간다. 같은 말을 되풀이하지 않는다
+    if (this.ready && this.prop && !at(tile,this.prop) && this.guests?.hit(tile,x,y)) return this.tap(this.prop,NaN,NaN);
+    const met = this.ready ? undefined : this.guests?.tap(tile,x,y);
     if (met === 'met') return true;
     if (met) {
       this.guestGoal = met;
@@ -868,7 +883,11 @@ export class EventRoom {
     this.host.face(a);
     if (a === this.prop && v.guest?.state === 'act') {
       if (this.ready) void this.useProp(v.guest, v);
-      else this.host.tell(v.guest.hint);
+      else {
+        const next = this.next();
+        if (next) next.press.press();
+        else this.host.tell(v.guest.hint);
+      }
       return;
     }
     const hint = this.peek(a);
@@ -920,7 +939,7 @@ export class EventRoom {
         this.pendingSay = undefined;
       };
       const stage = () => {
-        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed);
+        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb });
       };
       const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
       if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage });
@@ -928,7 +947,7 @@ export class EventRoom {
       return;
     }
     if (event === 7 || event === 8 || event === 9) {
-      this.modal = event === 9 ? inRoomTalk(v,this.host.names()) : readTrace(this.site,v.events[event][1],event===8);
+      this.modal = event === 9 ? inRoomTalk(v,this.host.names()) : readTrace(v.events[event][0].replace(/^✎ /,''),v.events[event][1]);
       finish();
       return;
     }

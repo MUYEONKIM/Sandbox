@@ -1,9 +1,9 @@
 import type { Entry } from '../net/quests';
 import { storyPortrait } from '../game/npcPortrait';
 import { element } from './dom';
-import { task } from './quests';
+import { task, todoLine } from './quests';
 
-export function questDetail(pages: HTMLElement, current: Entry, done: boolean, confirm: boolean, quit: () => void) {
+export function questDetail(pages: HTMLElement, current: Entry, done: boolean, confirm: boolean, quit: () => void, go: () => void) {
   const detail = element('q-detail', pages);
   element('q-heading', detail).textContent = current.title;
   const cast = element('q-cast', detail);
@@ -15,9 +15,15 @@ export function questDetail(pages: HTMLElement, current: Entry, done: boolean, c
     });
     element('', member).textContent = name;
   }
+  const todo = done ? undefined : todoLine(current);
+  if (todo && current.ready) {
+    const button = element('q-go', detail, 'button');
+    button.textContent = todo;
+    button.onclick = go;
+  } else if (todo) element('q-todo', detail).textContent = todo;
   for (const line of current.story.slice(-3)) element('q-story', detail).textContent = line;
-  for (const g of current.goals) element('q-goal', detail).textContent = task(g);
-  if (current.ready && !current.goals.some(g => g.to === current.next)) {
+  if (!todo || current.goals.length > 1) for (const g of current.goals) element('q-goal', detail).textContent = task(g);
+  if (!todo && current.ready && !current.goals.some(g => g.to === current.next)) {
     element('q-goal', detail).textContent = current.cast[current.next];
   }
   if (done) return;

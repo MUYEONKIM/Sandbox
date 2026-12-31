@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { scenes, type SceneModule } from './scenes';
+import type { PerspectiveCamera } from 'three';
+import { scenes, type SceneModule, type World } from './scenes';
 import { kstHour, phaseOf, type DayPhase } from '../game/daylight';
 
 export interface Options {
@@ -9,7 +10,7 @@ export interface Options {
   seat?: number;
   neighbor?(): Phaser.Textures.Frame | undefined;
   angle?: number;
-  ready?(): void;
+  ready?(world: World, camera: PerspectiveCamera): void;
   acted?(): void;
   failed?(): void;
   since: number;

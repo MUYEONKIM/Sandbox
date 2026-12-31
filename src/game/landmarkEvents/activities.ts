@@ -66,33 +66,117 @@ function mechanics(site: string, b: Board) {
     canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fn(...point(e)); };
     canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) fn(...point(e)); };
   };
-  return {draw,tap,drag};
+  /** 누를 물건: 어두운 둥근 판과 금빛 테 위에 놓는다 */
+  const put = (i: number,x: number,y: number,r: number,size=r*1.65,angle=0) => {
+    ctx.fillStyle='#180d08d9';
+    ctx.strokeStyle='#c1913f';
+    ctx.lineWidth=2.5;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth=1;
+    draw(i,x,y,size,angle);
+  };
+  return {draw,put,tap,drag};
 }
 
-export function mechanism(site: string, b: Board): Painter {
+/** 장치에서 다음에 할 손짓. ok가 false면 아직 때가 아니라 기다린다 */
+export interface Move {
+  kind: 'tap' | 'hold' | 'drag' | 'rub';
+  at: XY;
+  to?: XY;
+  ok?: boolean;
+  /** 누를 것을 두르는 금빛 테의 반지름. 없으면 30 */
+  r?: number;
+}
+
+export interface Device {
+  paint: Painter;
+  /** 끝낸 칸(0~3) */
+  steps(): number;
+  /** 다음에 할 것. 끝났으면 없다 */
+  next(): Move | undefined;
+  /** 스스로 한 걸음. 되풀이해 부르면 끝난다 */
+  help(): void;
+  /** 헛손질한 수 */
+  misses(): number;
+}
+
+export function mechanism(site: string, b: Board): Device {
   const {ctx,canvas,icon,line} = b;
-  const {draw,tap,drag} = mechanics(site,b);
-  let step=0, t=0, last=-1;
+  const {draw,put,tap: listen,drag: follow} = mechanics(site,b);
+  let step=0, t=0, last=-1, misses=0, fine=true, helping=false;
   const advance = () => {
     if (step===3) return;
     sound.play('switch_on');
     last=t;
+    fine=true;
     if (++step===3) {
       canvas.onpointerdown=canvas.onpointermove=null;
       b.finish();
     }
   };
+  // 손을 댔다 뗄 때까지 나아간 것이 없으면 헛손질이다
+  let down=false;
+  canvas.addEventListener('pointerdown',()=>{fine=false;down=true;},{capture:true});
+  const up=()=>{
+    if(down&&!fine)misses++;
+    down=false;
+  };
+  canvas.addEventListener('pointerup',up);
+  canvas.addEventListener('pointercancel',()=>{down=false;});
+  let touch=(_x:number,_y:number)=>{};
+  const tap=(fn:(x:number,y:number)=>void)=>{touch=fn;listen(fn);};
+  const drag=(fn:(x:number,y:number)=>void)=>{touch=fn;follow(fn);};
   const notes = (i:number)=>sound.play((['sk_cup','level_tick','pickup'] as const)[i]);
   const slots = [-85,0,85];
-  const hit = (x:number) => slots.findIndex(v=>Math.abs(v-x)<37);
+  const hit = (x:number) => slots.findIndex(v=>Math.abs(v-x)<43);
   const order = site==='pagoda' ? [2,0,1] : [0,2,1];
-  let render: Painter;
-  if (site==='snow') {
+  let render: Painter, next: () => Move;
+  let help=()=>{const {at,to}=next();touch(...(to??at));};
+  if (site==='sky') {
+    const polar=(angle:number,r:number):XY=>[r*Math.cos(angle),r*Math.sin(angle)];
+    const radii=[49,78,106], target=[1.1,3.8,5.5];
+    const angles=target.map((a,i)=>a-(i%2?-1:1)*Math.PI/3);
+    tap((x,y)=>{
+      const [u,v]=polar(angles[step],radii[step]);
+      if(Math.abs(Math.hypot(x,y)-radii[step])<=20||Math.hypot(x-u,y-v)<34)advance();
+    });
+    next=()=>({kind:'tap',at:polar(angles[step],radii[step])});
+    render=()=>radii.forEach((r,i)=>{
+      const a=target[i];
+      if(i>=step)icon(2,polar(a,r),34);
+      icon(1,polar(i<step?a:angles[i],r),i===step?34+3*Math.sin(4*t):31);
+      if(i<step)icon(0,polar(a,r),24);
+    });
+  } else if (site==='wreck') {
+    const wave=()=>Math.sin(t*2.4);
+    tap((x,y)=>{
+      if(Math.hypot(x-step*77+77,y)>34)return;
+      if(wave()<.22&&!helping){sound.play('fish_cast');return;}
+      advance();
+    });
+    next=()=>({kind:'tap',at:[step*77-77,0],ok:wave()>=.22});
+    render=()=>{
+      for(let i=0;i<3;i++)icon(i<step?4:3,[i*77-77,i<step?-24:0],i===step?62+Math.sin(4*t)*4:55);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-118,-112,236,219,9);
+      ctx.clip();
+      ctx.beginPath();
+      for(let x=-160;x<=160;x+=2)ctx.lineTo(x,wave()*67+Math.sin(x/14+t*3)*6+Math.cos(x/8+t*2)*3);
+      ctx.strokeStyle='#c7ffffae';ctx.stroke();
+      ctx.lineTo(160,160);ctx.lineTo(-160,160);ctx.closePath();
+      ctx.fillStyle='#074968bc';ctx.fill();ctx.restore();
+    };
+  } else if (site==='snow') {
     const tracks:XY[]=[[-80,-62],[-60,-9],[-104,56],[-58,119]];
     drag((x,y)=>{
       const [u,v]=tracks[step+1];
-      if(Math.hypot(x-u,y-v)<28)advance();
+      if(Math.hypot(x-u,y-v)<34)advance();
     });
+    next=()=>({kind:'drag',at:tracks[step],to:tracks[step+1]});
     render=()=>{
       tracks.forEach((pos,i)=>{
         if (i<=step)icon(0,pos,27);
@@ -103,10 +187,11 @@ export function mechanism(site: string, b: Board): Painter {
     const plates=[-102,-17,83], ticket=[1,2,0];
     tap((x,y)=>{
       if (Math.abs(x)>85) return;
-      const plate=plates.findIndex(v=>Math.abs(v-y)<32);
+      const plate=plates.findIndex(v=>Math.abs(v-y)<41);
       if (plate===ticket[step])advance();
-      else if(plate>=0){step=0;sound.play('strike_wood');}
+      else if(plate>=0)sound.play('strike_wood');
     });
+    next=()=>({kind:'tap',at:[0,plates[ticket[step]]]});
     render=()=>{
       ticket.forEach((plate,i)=>{
         for(let j=0;j<=i;j++)icon(i<step?0:2,[(j-i/2)*28,plates[plate]],i===step?27+4*Math.sin(5*t):20);
@@ -117,29 +202,66 @@ export function mechanism(site: string, b: Board): Painter {
     const cue = (time:number)=>Math.floor(time*1.65)%7;
     tap((x,y)=>{
       const i=hit(x);
-      if (i<0 || Math.abs(y-44)>42) return;
+      // 위에 뜬 빛을 눌러도 그 물건을 누른 것이다. 다른 것을 눌러도 찬 칸은 그대로다
+      if (i<0 || y<-40 || y>92) return;
       notes(i);
       if (i===order[step]) advance();
-      else step=0;
     });
+    next=()=>({kind:'tap',at:[slots[order[step]],44],r:41});
     render=time=>{
       const current=cue(time);
       if (current!==beat && current<3) notes(order[current]);
       beat=current;
       slots.forEach((x,i)=>{
-        draw(i,x,44,66);
-        if (order[current]===i) icon(0,[x,0],42);
+        put(i,x,44,41);
+        // 빛은 다음에 누를 것 위에만 뜬다
+        if (step<3 && order[step]===i) icon(0,[x,-14],38+5*Math.sin(5*time));
       });
-      order.slice(0,step).forEach((i,n)=>draw(i,(n-1)*48,-85,33));
+      order.slice(0,step).forEach((i,n)=>put(i,(n-1)*56,-95,24));
     };
   } else if (['old','mist'].includes(site)) {
     const cleared = new Set<number>();
-    drag((x,y)=>{
-      const i=Math.floor((x+120)/24),j=Math.floor((y+120)/24);
-      if (i<0||i>9||j<0||j>9) return;
-      cleared.add(j*10+i);
+    const clear=(cell:number)=>{
+      if(cleared.has(cell))return;
+      cleared.add(cell);
+      fine=true;
       if (cleared.size>=(step+1)*13) advance();
+    };
+    // 이미 닦은 칸 위를 지나가면 가장 가까운 안 닦은 칸이 닦인다: 어디를 문질러도 넓어진다
+    let under=-1;
+    const wipe=(i:number,j:number)=>{
+      const k=j*10+i;
+      if(k===under)return;
+      under=k;
+      let found=k;
+      if(cleared.has(k)){
+        let gap=Infinity;
+        for(let c=0;c<100;c++){
+          const far=cleared.has(c)?Infinity:Math.hypot(c%10-i,Math.floor(c/10)-j);
+          if(far<gap)[found,gap]=[c,far];
+        }
+      }
+      clear(found);
+    };
+    let from:XY|undefined;
+    canvas.addEventListener('pointerdown',()=>{from=undefined;under=-1;},{capture:true});
+    drag((x,y)=>{
+      // 빠르게 문질러도 지나간 자리가 빠지지 않게 사이를 채운다
+      const [u,v]=from??[x,y], n=Math.ceil(Math.hypot(x-u,y-v)/10)||1;
+      from=[x,y];
+      for(let k=1;k<=n;k++){
+        const i=Math.floor((u+(x-u)*k/n+120)/24),j=Math.floor((v+(y-v)*k/n+120)/24);
+        if(step<3)wipe(Math.max(0,Math.min(9,i)),Math.max(0,Math.min(9,j)));
+      }
     });
+    // 가운데 줄부터 훑는다
+    const sweep=Array.from({length:60},(_,k)=>{const row=Math.floor(k/10);return (row+2)*10+(row%2?9-k%10:k%10);});
+    next=()=>{
+      // 가장 많이 남은 줄
+      const left=[2,3,4,5,6,7].map(row=>sweep.filter(c=>Math.floor(c/10)===row&&!cleared.has(c)).length);
+      return {kind:'rub',at:[0,(left.indexOf(Math.max(...left))+2)*24-108]};
+    };
+    help=()=>{for(const cell of sweep.filter(c=>!cleared.has(c)).slice(0,7))if(step<3)clear(cell);};
     render=()=>{
       for(let i=0;i<100;i++) if(!cleared.has(i)) {
         ctx.globalAlpha=.73;
@@ -152,12 +274,24 @@ export function mechanism(site: string, b: Board): Painter {
     if(site==='white')p.reverse();
     drag((x,y)=>{
       const [u,v]=p[Math.min(step+1,3)];
-      if(Math.hypot(x-u,y-v)<29) advance();
+      if(Math.hypot(x-u,y-v)<34) advance();
     });
+    next=()=>({kind:'drag',at:p[step],to:p[step+1]});
     render=time=>{
+      p.forEach((_,i)=>{
+        if(!i)return;
+        // 다음에 그을 줄이 빛난다
+        const near=i===step+1;
+        ctx.lineWidth=near?9:4;
+        ctx.globalAlpha=near?.45+.25*Math.sin(5*time):.4;
+        line(p[i-1],p[i],near?'#ffcf5c':'#2a1a0d');
+        ctx.globalAlpha=1;
+        ctx.lineWidth=near?4:3;
+        line(p[i-1],p[i],i<=step?'#bcffff':near?'#fff3b8':'#e8dcae');
+      });
+      ctx.lineWidth=1;
       p.forEach(([x,y],i)=>{
-        if(i) line(p[i-1],p[i],i<=step?'#bcffff':'#cabd9170');
-        draw(i,x,y,40);
+        put(i,x,y,29);
       });
       const [x,y]=p[step];
       icon(0,[x,y],36+6*Math.cos(5*time));
@@ -167,22 +301,22 @@ export function mechanism(site: string, b: Board): Painter {
     let warm=false;
     canvas.onpointerdown=e=>{
       const [x,y]=b.point(e), [u,v]=frost[step];
-      if(Math.hypot(x-u,y-v)>39)return;
+      if(Math.hypot(x-u,y-v)>50)return;
       canvas.setPointerCapture(e.pointerId);
       warm=true;
       last=t;
       sound.play('switch_on');
     };
-    canvas.onpointercancel=()=>{warm=false;};
-    canvas.onpointerup=()=>{
-      if(warm && t-last>.42)advance();
-      warm=false;
-    };
+    canvas.onpointercancel=canvas.onpointerup=()=>{warm=false;};
+    next=()=>({kind:'hold',at:frost[step]});
+    help=advance;
     render=()=>{
+      // 누르고 있으면 저절로 녹는다. 손을 떼어야 다음 것을 누른다
+      if(warm && t-last>.5){warm=false;advance();}
       frost.forEach((pt,i)=>{
         if(i<step)icon(0,pt,22);
         if(i!==step)return;
-        const heat=warm?Math.min(1,(t-last)/.42):0;
+        const heat=warm?Math.min(1,(t-last)/.5):0;
         icon(2,pt,52+4*Math.sin(4*t));
         if(warm)icon(0,pt,64*heat);
       });
@@ -193,9 +327,11 @@ export function mechanism(site: string, b: Board): Painter {
       if (y<62||t-last<.15)return;
       pressure=Math.min(1,pressure+.39);
       last=t;
+      fine=true;
       sound.play('sk_pour');
       if(pressure>=(step+1)*.3)advance();
     });
+    next=()=>({kind:'tap',at:[0,110]});
     render=()=>{
       if(step!==3)pressure=Math.max(0,pressure-.005);
       const a=Math.PI*(1+pressure);
@@ -208,8 +344,9 @@ export function mechanism(site: string, b: Board): Painter {
     const breath=()=>Math.sin(t*3.1);
     tap((x,y)=>{
       const [u,v]=holes[step];
-      if(Math.hypot(x-u,y-v)<32 && breath()<.35)advance();
+      if(Math.hypot(x-u,y-v)<35 && (helping||breath()<.35))advance();
     });
+    next=()=>({kind:'tap',at:holes[step],ok:breath()<.35});
     render=()=>{
       if(step===3)return;
       const [x,y]=holes[step];
@@ -219,47 +356,66 @@ export function mechanism(site: string, b: Board): Painter {
   } else if(site==='lake') {
     const bob=()=>Math.sin(t*3)*20;
     tap((x,y)=>{
-      if(Math.hypot(x-111,y-42)<47 && bob()>6 && t-last>.45)advance();
+      if(Math.hypot(x-111,y-42)<47 && (helping||bob()>6&&t-last>.45))advance();
     });
+    next=()=>({kind:'tap',at:[111,42],ok:bob()>6});
     render=()=>icon(0,[111,39+bob()],bob()>6?36:15);
   } else if(site==='maple') {
     let leaf:XY=[-94,102];
     const stack:XY[]=[[-94,102],[53,109],[-110,-117]];
     drag((x,y)=>{
-      if (Math.hypot(x-leaf[0],y-leaf[1])>65)return;
+      if (!helping&&Math.hypot(x-leaf[0],y-leaf[1])>65)return;
       leaf=[x,y];
       if(Math.hypot(x,y-14)<29){advance();leaf=stack[step]??[0,14];}
     });
+    next=()=>({kind:'drag',at:leaf,to:[0,14],r:37});
     render=()=>{
       for(let i=0;i<step;i++)draw(i,0,14,56,i*.52);
-      if(step<3){icon(2,[0,14],44);draw(step,...leaf,52);icon(0,leaf,20);}
+      if(step<3){icon(2,[0,14],44);put(step,...leaf,37);}
     };
   } else if (['wind','cliff','buried'].includes(site)) {
     let balance=-2;
     tap(x=>{
+      const far=Math.abs(balance);
       balance+=x>0?1:-1;
       balance=Math.max(-3,Math.min(3,balance));
+      if(Math.abs(balance)<far)fine=true;
       if(balance===0){ advance();balance=step===1?1:0; }
       else sound.play('strike_wood');
     });
+    // 올라간 쪽을 누른다. 셋째는 저절로 맞는다
+    next=()=>({kind:'tap',at:balance<0?[90,balance*21]:[-90,-balance*21],ok:balance!==0,r:39});
+    help=()=>{if(balance)touch(next().at[0],0);};
     render=()=>{
-      line([-90,-balance*21],[90,balance*21]);
-      draw(0,-90,-balance*21,50);
-      draw(1,90,balance*21,50);
-      icon(0,[0,0],30);
+      // 가운데 받침과 굵은 나무 막대
+      for(const [edge,color] of [[5,'#26140a'],[0,'#7c4c26']] as const){
+        ctx.fillStyle=color;
+        ctx.beginPath();
+        ctx.moveTo(-9-edge,-6-edge);ctx.lineTo(9+edge,-6-edge);ctx.lineTo(27+edge*1.4,78+edge);ctx.lineTo(-27-edge*1.4,78+edge);
+        ctx.fill();
+      }
+      ctx.lineCap='round';
+      for(const [width,color] of [[23,'#26140a'],[15,'#a5692f'],[4,'#dca35c']] as const){
+        ctx.lineWidth=width;
+        line([-90,-balance*21],[90,balance*21],color);
+      }
+      ctx.lineCap='butt';
+      ctx.lineWidth=1;
+      ctx.fillStyle='#26140a';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#d9a441';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+      put(0,-90,-balance*21,39);
+      put(1,90,balance*21,39);
       if (balance===0 && step===2 && t-last>.35) advance();
     };
   } else if (['hill','coral','mush'].includes(site)) {
     const pos = (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
     tap((x,y)=>{
       const [u,v]=pos(step);
-      if(Math.hypot(x-u,y-v)<38)advance();
+      if(Math.hypot(x-u,y-v)<44)advance();
     });
+    next=()=>({kind:'tap',at:pos(step),r:38});
     render=()=>{
-      for(let i=step;i<3;i++) {
-        draw(i,...pos(i),54);
-        if(i===step) icon(0,pos(i),26);
-      }
+      for(let i=2;i>=step;i--)put(i,...pos(i),38);
     };
   } else {
     const rot=[0,0,0];
@@ -269,21 +425,26 @@ export function mechanism(site: string, b: Board): Painter {
       rot[i]=1;
       advance();
     });
+    next=()=>({kind:'tap',at:[slots[rot.indexOf(0)],0],r:41});
     render=()=>{
       slots.forEach((x,i)=>{
         const angle=rot[i]?0:(i%2?1:-1)*Math.PI/3;
-        ctx.globalAlpha=.45;
-        draw(i,x,0,62);
-        ctx.globalAlpha=1;
-        draw(i,x,0,62,angle);
+        put(i,x,0,41,62,angle);
         if(site==='cape')line([x,0],[x+Math.sin(angle)*80,-118],'#fffac0');
       });
     };
   }
-  return time=>{
-    t=time;
-    render(time);
-    for(let i=0;i<step;i++)icon(1,[(i-1)*33,133],25);
+  return {
+    paint:time=>{t=time;render(time);},
+    steps:()=>step,
+    next:()=>step<3?next():undefined,
+    help:()=>{
+      if(step===3)return;
+      helping=true;
+      help();
+      helping=false;
+    },
+    misses:()=>misses,
   };
 }
 

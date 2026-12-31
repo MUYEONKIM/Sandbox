@@ -23,6 +23,15 @@ export function task(g: Goal) {
   return g.label + (['talk','carry'].includes(g.kind) ? '' : ' ' + g.have + '/' + g.count);
 }
 
+/** 할 일 한 줄: 다 모았으면 찾아갈 사람, 아니면 서버가 준 말 뒤에 센 것. 예전 서버면 없다 */
+export function todoLine(q: Entry) {
+  if (q.ready) return q.cast[q.next] && `${q.cast[q.next]}에게 가기`;
+  if (!q.todo) return undefined;
+  const counted = q.goals.filter((g) => !['talk', 'carry', 'visit'].includes(g.kind));
+  const counts = counted.some((g) => g.count > 1) ? counted.map((g) => `${g.have}/${g.count}`).join(' · ') : '';
+  return counts ? `${q.todo} ${counts}` : q.todo;
+}
+
 export function questHud(root: HTMLElement, side: HTMLElement, player: string, economy: Economy) {
   const key = 'quest-fold:' + player + ':' + TOUCH;
   let folded = (localStorage.getItem(key) ?? String(TOUCH)) === 'true';
@@ -69,19 +78,28 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
   }
   function row(parent: HTMLElement, q: Entry) {
     const b = button(parent, 'q-row' + (q.ready ? ' ready' : '') + (q.id === selected && modal ? ' q-selected' : ''), '', () => {
-      if (!modal) return toggle(q.id);
+      if (!modal) return q.ready && quests.aim ? quests.aim(q.next) : toggle(q.id);
       selected = q.id;
       confirm = '';
       paint();
     });
     b.classList.toggle('hunt', q.goals.some(g => g.kind === 'hunt'));
     if (parent !== strip || !folded || b.classList.contains('hunt')) void icon(b, q);
-    element('q-name', b).textContent = q.title;
-    if (q.goals.length) element('q-count', b).textContent = q.ready ? q.cast[q.next] : q.goals.map(task).join(' · ');
+    const todo = todoLine(q);
+    element('q-name', b).textContent = todo ?? q.title;
+    if (todo) {
+      if (parent !== strip) element('q-count', b).textContent = q.title;
+    } else if (q.goals.length) element('q-count', b).textContent = q.ready ? q.cast[q.next] : q.goals.map(task).join(' · ');
     if (parent === strip && b.classList.contains('hunt')) element('q-hunt-count', b).textContent = q.goals.filter(g => g.kind === 'hunt').map(task).join(' · ');
   }
   function extras(parent: HTMLElement) {
-    for (const line of guestTasks.lines) element('q-name', element('q-row', parent)).textContent = line;
+    for (const line of guestTasks.lines) {
+      const b = button(parent, 'q-row q-story', '', () => {
+        modal?.close();
+        guestTasks.aim(line);
+      });
+      element('q-name', b).textContent = guestTasks.now?.line === line ? guestTasks.now.text : line;
+    }
   }
   function paint() {
     const book = quests.book ?? (guestTasks.lines.length ? { active: [], done: [] } : null);
@@ -122,6 +140,9 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
       if (pages.isConnected) questDetail(pages, current, done, confirm === selected, () => {
         if (confirm === selected) void quests.quit(selected);
         else { confirm = selected; paint(); }
+      }, () => {
+        modal?.close();
+        quests.aim?.(current.next);
       });
     });
   }

@@ -1,5 +1,6 @@
+import type { PerspectiveCamera } from 'three';
 import { Modal } from '../ui/modal';
-import type { scenes } from './scenes';
+import type { scenes, World } from './scenes';
 
 /** 뒷산의 전경을 3D로 본다. 창 하나로 세어 Esc와 맵 이동이 다른 창과 같게 닫고, 휴대폰의 뒤로 가기도 닫는다. three는 여기서 처음 받는다 */
 
@@ -43,7 +44,7 @@ export function closeOnBack(close: () => void) {
 }
 
 /** seen은 첫 장이 그려졌을 때, closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
-export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { acted?(): void; cover(on: boolean): void; seen(): void; closed(): void; flat(): void }) {
+export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { acted?(): void; cover(on: boolean): void; seen(world: World, camera: PerspectiveCamera): void; closed(): void; flat(): void }) {
   const root = document.getElementById('hud')!, modal = new Modal(root, 'lm-telescope', '', 'paper');
   modal.box.parentElement!.hidden = true;
   let shown = false, view: { close(): void } | undefined;
@@ -62,7 +63,7 @@ export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { ac
     if (!modal.isOpen) return;
     view = openView3D({
       root, id, since: performance.now(), ms: Infinity, ...daylight(), cover, acted,
-      ready: () => { shown = true; seen(); }, onLeave: () => modal.close(), failed: fail,
+      ready: (world, camera) => { shown = true; seen(world, camera); }, onLeave: () => modal.close(), failed: fail,
     });
   }).catch(fail);
   return modal;

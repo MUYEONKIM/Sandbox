@@ -1,7 +1,7 @@
 import { AdditiveBlending, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V, type Vector2 } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
-import { ease, glsl, hill, Solid } from '../kit/hill';
+import { ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
 
 export const view = 'seat', leave = '그만 보기';
@@ -105,6 +105,13 @@ export function build(kit: Kit) {
     place.note(110, { to: 38, long: .8, gain, wave: 'triangle' });
     kick = 1;
   };
+  const rise = () => {
+    if (jump >= 0) return;
+    jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); kit.acted?.();
+  };
+  // 스스로 손을 댄다: 고래를 손 댄 자리까지 데려와 솟게 한다
+  let self = -1;
+  const from = new V(), mark = new V(-6, sea, -19);
   place.grab(null, {
     down(_at, p) { reach(p); held = true; hold = 0; sing = 0; },
     move(dx, _dy, p) { reach(p); if (Math.abs(p.x) > .75) kit.yaw -= Math.sign(p.x) * Math.abs(dx) * .8; },
@@ -112,7 +119,7 @@ export function build(kit: Kit) {
       held = false;
       if (jump >= 0) return;
       const d = Math.hypot(whale.x - hand.x, whale.y - hand.z);
-      if (hold > .7 && d < 5.5) { jump = 0; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .16); answer(); kit.acted?.(); }
+      if (hold > .7 && d < 5.5) rise();
       else if (seen > .3) { blow = 1; place.note(900, { to: 400, long: .5, gain: .02 }); }
     },
   });
@@ -131,7 +138,13 @@ export function build(kit: Kit) {
         goal.set(hand.x, 0, hand.z);
       } else if (jump < 0) goal.set(Math.sin(t * .13) * 12, 0, -23 - Math.cos(t * .17) * 7);
       seen = ease(seen, jump >= 0 ? 0 : held ? 1 : .55 + (rest > 1 ? .25 * Math.sin(t * 1.6) : 0), jump >= 0 ? 6 : 1.2, dt);
-      if (jump < 0) {
+      if (self >= 0) {
+        self += dt;
+        const k = smooth(0, 2.2, self), a = Math.atan2(from.y - hand.z, hand.x - from.x);
+        whale.x = from.x + (hand.x - from.x) * k; whale.y = from.y + (hand.z - from.y) * k;
+        seaU.face.value += Math.atan2(Math.sin(a - seaU.face.value), Math.cos(a - seaU.face.value)) * (1 - Math.exp(-4 * dt));
+        if (self >= 2.2) { self = -1; held = false; rise(); }
+      } else if (jump < 0) {
         const dx = goal.x - whale.x, dz = goal.z - whale.y, d = Math.hypot(dx, dz), v = Math.min(d * .9, held ? 9 : 2.2), slow = 1 - Math.exp(-2.4 * dt);
         swim.x += (dx / (d + .01) * v - swim.x) * slow; swim.z += (dz / (d + .01) * v - swim.z) * slow;
         whale.x += swim.x * dt; whale.y += swim.z * dt;
@@ -175,6 +188,12 @@ export function build(kit: Kit) {
       surf(.075 + .035 * Math.sin(t * .7), 460 + 150 * Math.sin(t * .7));
       splash(kick * .14, 900 + kick * 900);
       wind(.018, 620);
+    },
+    guide: {
+      verb: '바다에 손 대기',
+      // 낮은 화면(휴대폰 가로)은 아래 가운데가 단추 자리라 더 옆의 바다를 가리킨다
+      spot: () => held || jump >= 0 ? null : mark.setX(innerHeight < 500 ? -9 : -6),
+      act() { place.touch(); hand.set(mark.x, 0, mark.z); from.copy(whale); held = true; hold = 0; sing = 0; self = 0; },
     },
     dispose: place.dispose,
   };

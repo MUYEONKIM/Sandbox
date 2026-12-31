@@ -537,6 +537,8 @@ export function hill(kit: Kit, art: ReturnType<typeof pictures>, native: DayPhas
     grab(object: Object3D | null, hold: Hold) { holds.push([object, hold]); },
     get holding() { return !!held; },
     get touched() { return touched; },
+    /** 화면에 손을 대지 않고 장면이 스스로 손짓할 때: 손댄 것으로 쳐서 소리를 낸다 */
+    touch() { touched = true; },
     /** 둘러보기의 끝과 화각을 맞춘다. 폭이 좁은 화면에서도 wide(도)만큼은 옆으로 보인다. turn, nod, roll은 탄 것이 움직이는 고개 */
     look(yaw: [number, number], pitch: [number, number], tall: number, wide: number, turn = 0, nod = 0, roll = 0) {
       const { camera } = kit;

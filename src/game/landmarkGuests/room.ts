@@ -91,7 +91,8 @@ export class GuestRoom {
       this.outline = scene.add.image(0, 0, name, 0).setOrigin(.5,.93).setScale(1.1,1.06).setTint(0xffefaa).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
       scene.tweens.add({ targets: this.outline, alpha: (1 - guest.clear/100) * .42, duration: 550 });
       this.body.setVisible(true).setAlpha(0);
-      scene.tweens.add({ targets: this.body, alpha: guest.clear / 100, duration: 550 });
+      // 막마다 또렷해지지만, 가장 옅을 때도 어디 있는지는 보인다
+      scene.tweens.add({ targets: this.body, alpha: 0.45 + (guest.clear / 100) * 0.55, duration: 550 });
     } else if (guest.state === 'home' || !this.look) {
       this.shown = true;
       this.dress(0);
@@ -265,12 +266,16 @@ export class GuestRoom {
     return true;
   }
 
+  /** 누른 자리가 그 사람인가 */
+  hit(tile: Tile, x: number, y: number) {
+    if (!this.open) return false;
+    const at = tileCenter(this.seat.x, this.seat.y);
+    return (tile.x === this.seat.x && tile.y === this.seat.y) || (Math.abs(x - at.x) < 12 && y > at.y - 42 && y < at.y + 5);
+  }
+
   /** 누른 자리가 그 사람이면 설 칸을 준다. 이미 곁이면 바로 말을 건다 */
   tap(tile: Tile, x: number, y: number): Tile | 'met' | undefined {
-    if (!this.open) return undefined;
-    const at = tileCenter(this.seat.x, this.seat.y);
-    const hit = (tile.x === this.seat.x && tile.y === this.seat.y) || (Math.abs(x - at.x) < 12 && y > at.y - 42 && y < at.y + 5);
-    if (!hit) return undefined;
+    if (!this.hit(tile, x, y)) return undefined;
     if (this.key()) return 'met';
     if (this.approach) return this.approach;
     const me = this.host.here();

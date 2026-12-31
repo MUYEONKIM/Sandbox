@@ -106,3 +106,7 @@
   #hud.phone-menu .q-strip.fold .q-fold { min-width: 40px; }
   .q-strip.fold .q-caption { display: none; }
 }
+/* 할 일이 첫 줄이고 제목은 그 아래 작게 */
+#hud .q-pages .q-name + .q-count { opacity: .72; }
+.q-todo { margin-bottom: 9px; padding: 6px 8px; background: var(--paper); font: var(--t-body); }
+#hud .q-pages .q-go { display: block; width: 100%; margin-bottom: 9px; padding: 9px 8px; font: var(--t-body); color: var(--word); border-left: 4px solid var(--green); }

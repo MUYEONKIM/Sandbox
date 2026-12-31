@@ -9,8 +9,8 @@ import { BURST } from '../play/trip/letters';
 import { sound } from '../sound/engine';
 import { element } from './dom';
 
-/** 이만큼 지나야 눌러서 닫힌다(ms) */
-const OPEN_MS = 1000;
+/** 이만큼 지나야 눌러서 닫힌다(ms). 이름이 다 써진 뒤다 */
+const OPEN_MS = 2400;
 const url = (name: string) => new URL(assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${name}.webp`), location.href).href;
 
 /**

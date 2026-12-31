@@ -121,13 +121,33 @@ export function build(kit: Kit) {
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } });
   const air = place.noise('lowpass', 260, .5), water = place.noise('bandpass', 1300, .8);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { play(i: number) { play(i); }, get reply() { return reply.length; } } });
+  // 스스로 수정 셋을 차례로 두드린다
+  let self = -1;
+  const mark = new V();
   return {
+    guide: {
+      verb: '수정 두드리기',
+      spot: () => {
+        if (place.holding || song.length || reply.length) return null;
+        // 낮은 화면(휴대폰 가로)은 아래 가운데가 단추 자리라 옆의 수정을 가리킨다
+        const o = crystals[innerHeight < 500 ? 1 : 3];
+        return mark.copy(o.at).setY(surface + o.h * .65);
+      },
+      act() { place.touch(); self = 0; },
+    },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
       quiet += dt;
-      if (quiet > 1.7 && song.length > 2 && !place.holding) {
+      if (self >= 0) {
+        const before = self;
+        self += dt;
+        [2, 4, 3].forEach((i, k) => { const at = .15 + k * .35; if (before < at && self >= at) play(i); });
+        if (self > 1) self = -1;
+      }
+      // 마지막 막에서는 하나만 두드려도 천장이 답한다
+      if (quiet > 1.7 && song.length > (kit.acted ? 0 : 2) && !place.holding) {
         kit.acted?.();
         let at = 0;
         song.forEach((s, k) => { if (k) at += Math.min(.7, Math.max(.14, s.t - song[k - 1].t)); reply.push({ i: s.i, wait: at }); });
