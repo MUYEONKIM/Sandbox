@@ -27,7 +27,9 @@ export async function showJoin(box: HTMLElement, who: NonNullable<HeartScene['jo
   if (!box.isConnected) return;
   const button = element('join-art', box, 'button') as HTMLButtonElement;
   button.type = 'button';
-  button.setAttribute('aria-label', who.name);
+  const joined = '동료가 되었습니다';
+  const invite = '동료 원정에 함께 갈 수 있습니다';
+  button.setAttribute('aria-label', [who.name, joined, invite].join('. '));
   const host = element('join-art-stage', button);
   const root = host.attachShadow({ mode: 'open' });
   inkVars(host);
@@ -36,6 +38,11 @@ export async function showJoin(box: HTMLElement, who: NonNullable<HeartScene['jo
   const grade = TRIP_ART.grades.indexOf(who.grade);
   root.innerHTML = `<style>${skin}\n${css}</style><div class="burst">${marks}</div><div class="rays">${[0, 1, 2, 3].map((n) => ink('slash', n, `--i:${n}`)).join('')}</div><div class="who"></div>${ink('wide', 0, '', 'under')}<div class="plate"><b>${ink('stroke', 2, '--c:var(--clot)')}<span></span></b><i class="seal" style="background-position:${(grade % 3) * 50}% ${Math.floor(grade / 3) * 100}%"></i></div>`;
   root.querySelector('.who')!.append(art);
+  const notice = document.createElement('div');
+  notice.className = 'joined';
+  notice.textContent = joined;
+  element('', notice, 'span').textContent = invite;
+  root.append(notice);
   const plate = root.querySelector<HTMLElement>('.plate')!;
   const label = plate.querySelector('span')!;
   label.textContent = who.name;

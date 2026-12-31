@@ -1,5 +1,5 @@
 /* 새로 함께하는 사람의 그림(joinArt.ts). 어두워짐 0~.4초, 붓 자국 .2~.8초, 다가옴 .3~1.5초, 이름 1.4~1.9초, 봉인 1.9~2.1초 */
-:host { position: absolute; inset: 0; overflow: hidden; image-rendering: auto; --pw: min(112vw, 122vh); --cy: 42.5%; --shift: 0%; animation: dark .4s linear both; background: rgb(9 6 8 / .93); }
+:host { position: absolute; inset: 0; overflow: hidden; image-rendering: auto; --pw: min(112vw, 100vh); --cy: 37%; --shift: 0%; animation: dark .4s linear both; background: rgb(9 6 8 / .93); }
 @keyframes dark { from { opacity: 0; } }
 .burst, .rays { position: absolute; left: 50%; top: var(--cy); width: calc(var(--pw) * 1.12); height: calc(var(--pw) * .8); translate: -50% -50%; }
 .burst { animation: unfold .6s cubic-bezier(.1, .8, .2, 1) .2s both; }
@@ -23,5 +23,7 @@
 .plate b > .k { inset: 4% -4%; } .plate span { position: relative; }
 .seal { flex: none; transform-origin: 86% 50%; width: calc(var(--fs) * 1.35); height: calc(var(--fs) * 1.35); background: var(--img-seals-big) 0 0 / 300% 200% no-repeat; animation: press .2s cubic-bezier(.5, 0, .9, .5) 1.9s both; }
 @keyframes press { from { transform: scale(1.6) rotate(-16deg); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(-8deg); opacity: 1; } }
+.joined { position: absolute; inset: auto 0 2.5%; color: #ffdf9c; text-align: center; font: 400 clamp(16px, 5vh, 32px)/1.2 var(--head); text-shadow: 0 2px 3px #100a05; animation: dark .3s ease 2s both; }
+.joined span { display: block; color: var(--bone); font-size: .78em; margin-top: .16em; }
 @media (max-aspect-ratio: 4 / 5) { :host { --pw: min(200vw, 100vh); --cy: 45%; --shift: -12%; } }
 @media (prefers-reduced-motion: reduce) { :host, :host * { animation-duration: .01s !important; animation-delay: 0s !important; } }
