@@ -234,6 +234,11 @@ export class GroundUi {
     window.setTimeout(() => input.focus(), 0);
   }
 
+  /** 큰 단추의 화면 네모. 숨었으면 없다 */
+  get hintBox() {
+    return this.hint.hidden ? undefined : this.hint.getBoundingClientRect();
+  }
+
   /** 지금 F로 할 수 있는 일('말걸기 · 요리사', '줍기 · 120G' 같은 말)을 띄운다. null이면 숨긴다. */
   setHint(what: string | null) {
     if (what === this.hintShown) return;

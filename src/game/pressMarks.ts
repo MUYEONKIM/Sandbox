@@ -103,10 +103,15 @@ export class PressMarks {
     return id === null ? undefined : this.list.find((p) => p.id === id);
   }
 
-  /** 위쪽 한 줄의 아래 끝(화면 px)을 알리고, 화살표가 설 수 있는 가장 높은 곳을 받는다 */
-  under(line: number) {
+  /** 위쪽 한 줄의 아래 끝과 아래 큰 단추의 네모(화면 px)를 알린다: 다음 자리의 화살표가 비켜 선다 */
+  avoid(line: number, block: TodoMarks['block']) {
     this.marks.under(line);
-    return this.marks.nextTop;
+    this.marks.block = block;
+  }
+
+  /** 다음 자리의 화살표 끝이 서는 높이(화면 px) */
+  stand(x: number, head: number, foot: number) {
+    return this.marks.stand(x, head, foot);
   }
 
   /** 인터페이스를 숨기면 함께 숨는다 */

@@ -93,6 +93,17 @@ export class TodoMarks {
   /** 다음 자리의 화살표 끝이 이보다 위로 가지 않는다(화면 px) */
   nextTop = NEXT_TOP;
 
+  /** 아래 큰 단추의 화면 네모. 화살표가 겹치면 그 아래로 비켜 선다 */
+  block?: { left: number; right: number; top: number; bottom: number };
+
+  /** 다음 자리의 화살표 끝이 설 높이(모두 화면 px). head는 그 위, foot은 바닥 */
+  stand(x: number, head: number, foot: number) {
+    const top = Math.min(Math.max(head, this.nextTop), foot);
+    const b = this.block;
+    if (!b || x < b.left - 16 || x > b.right + 16 || top < b.top || top - NEXT_GAP > b.bottom) return top;
+    return Math.min(b.bottom + NEXT_GAP, foot);
+  }
+
   /** 위쪽 한 줄의 아래 끝을 알린다: 화살표는 그 아래에 선다 */
   under(line: number) {
     this.nextTop = Math.max(NEXT_TOP, line + NEXT_GAP);
@@ -240,7 +251,7 @@ export class TodoMarks {
       const up = Math.abs(Math.sin((time * Math.PI) / LEAP_MS));
       // 키 큰 것의 위가 화면 밖이면 보이는 데까지 내려온다
       const { worldView, zoom } = this.scene.cameras.main;
-      s.top = Math.min(Math.max(s.y, worldView.y + this.nextTop / zoom), s.y + s.mark.lift);
+      s.top = worldView.y + this.stand((s.x - worldView.x) * zoom, (s.y - worldView.y) * zoom, (s.y + s.mark.lift - worldView.y) * zoom) / zoom;
       s.bubble!.y = s.top - up * LEAP;
       s.glow.alpha = 0.95 - up * 0.4;
     }
