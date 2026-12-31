@@ -2,9 +2,11 @@ import type { ChapterGain } from '../../net/chapter';
 import { sound } from '../../sound/engine';
 import { ink } from '../trip/ink';
 import { load, loadSoon } from '../trip/kit';
+import { arrival, arrived } from '../trip/letters';
 import { paint, press, stamp } from '../trip/motion';
 import { readyBrush } from '../trip/roadInk';
 import { arrows } from '../trip/road';
+import { bookRun } from '../trip/roadMap';
 import { ATK, HP, named, shard } from '../trek/parts';
 import { lootHtml } from './loot';
 import { chapterMap } from './map';
@@ -133,6 +135,10 @@ export function endPage(stage: Stage): Page {
       map.aim(run.no);
     },
     async shown() {
+      // 새로 온 사람은 먼저 걸어 들어온다. 닫았다 다시 열어도 한 번만
+      const met = `${run.id}:joined`;
+      if (end.joined.length && !arrived(met)) await arrival(el, met, end.joined.map((id) => ({ id, name: saga.name(id) || end.heroes.find((h) => h.id === id)?.name || '' })), 0, bookRun({ rules: saga.rules!, words: saga.book.words }));
+      if (signal.aborted) return;
       sound.play(end.won ? 'trip_win' : 'paper');
       stage.hold(HOLD_MS);
       void loadSoon('way-marks', 300);
