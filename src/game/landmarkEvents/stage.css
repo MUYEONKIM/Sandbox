@@ -61,6 +61,6 @@
 
 /* 장치 위아래의 한 줄과 단추(coach.ts)가 들 자리 */
 @media (max-height:480px) {
-  #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 112px)) }
+  #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 126px)) }
 }
 .lm-bench .act-how { max-width:min(620px,calc(100% - 24px)) }
