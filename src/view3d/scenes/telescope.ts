@@ -117,7 +117,7 @@ export function build(kit:Kit) {
   const lens=document.createElement('div');
   lens.className='view3d-lens';
   const label=document.createElement('span');
-  lens.append(label);
+  if (!kit.acted) lens.append(label);
   layer.insertBefore(lens,layer.querySelector('button'));
   const day=Math.floor((Date.now()+9*3600000)/86400000);
   const rand=seed(day);

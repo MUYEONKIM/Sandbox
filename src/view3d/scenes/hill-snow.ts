@@ -191,7 +191,7 @@ export function build(kit: Kit) {
     shine.power.value = 1.6;
   }
   return {
-    guide: { verb: '썰매 출발', spot: () => started ? null : ring.getWorldPosition(bellAt), act },
+    guide: { verb: '썰매 출발', spot: () => started ? null : sled.localToWorld(bellAt.set(.56, -.47, -1.56)), act },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
