@@ -154,7 +154,7 @@ export interface ChapterEnd {
   level: number;
   mean: number;
   lowest: string;
-  /** 강적과 군주에게 졌을 때의 한 줄(질 때마다 번갈아). 그 밖에는 null */
+  /** 졌을 때의 한 줄. 강적과 군주는 질 때마다 번갈아 오고, 보통 싸움은 진 싸움에 큰 공격을 하는 적이 있을 때만 온다. 그 밖에는 null */
   hint: string | null;
   /** 이긴 판과 해 본 판. 직접 한 판은 1과 1(지면 0과 1) */
   wins: number;

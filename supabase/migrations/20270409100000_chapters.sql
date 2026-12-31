@@ -406,6 +406,11 @@ begin
   'level',(p.chapter-1)*10+p.no,'mean',levels/cardinality(p.team),'lowest',lowest,'hint',hint,'wins',won,'tried',tried);
  return p;
 end $$;
+ -- 보통 싸움에서 졌고 그 싸움에 큰 공격을 하는 적이 있으면 끊는 법을 알려 준다
+ if won=0 and tried>0 and cardinality(e.hints)=0 and exists(select from public.content_trip_foes t
+   where e.fights->p.at->'foes' ? t.id and t.moves @> '[{"t":"big"}]') then
+  hint:='붉은 예고는 큰 공격입니다. 때려서 주황 눈금을 모두 없애면 끊을 수 있습니다.';
+ end if;
 
 -- 에피소드가 열렸는지: 앞의 것을 이겼다
 create or replace function public.chapter_opened(uid uuid, chapter integer, no integer)
