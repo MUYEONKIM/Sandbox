@@ -1,0 +1,8 @@
+begin read only;
+select
+ md5(replace(pg_get_functiondef('public.quest_book'::regproc),chr(13),''))='b756c9e6699b1b255950ba193e56b189' as "함수",
+ (select prosecdef and proconfig=array['search_path=""'] from pg_proc where oid='public.quest_book'::regproc) as "방식",
+ has_function_privilege('authenticated','public.quest_book()','execute') and has_function_privilege('service_role','public.quest_book()','execute')
+  and not has_function_privilege('anon','public.quest_book()','execute') as "권한",
+ (select bool_and(s.title<>'') from public.content_quest_steps s where exists(select from public.content_quest_steps x where x.quest_id=s.quest_id and x.seq=s.seq+1)) as "할일_빈칸없음";
+rollback;
