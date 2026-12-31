@@ -83,6 +83,11 @@ export interface SideName {
 const TURN_SIDE = 32;
 const TURN_BOTTOM = 60;
 
+/** 화면 끝에서 잘리지 않게 안으로 미는 이름: 문, 포탈, 장소. 화면 끝에서 띄우는 만큼과, 고리가 다 나갔다고 보는 거리(px) */
+const EDGED: ReadonlySet<TagKind> = new Set<TagKind>(['portal', 'sign', 'post']);
+const EDGE_GAP = 4;
+const EDGE_OUT = 24;
+
 /** 이름끼리 이만큼은 떨어져야 읽힌다(px) */
 const NAME_GAP = 3;
 
@@ -136,6 +141,9 @@ interface Tag {
   rise?: number;
   /** 화면 위 가운데의 단추에 닿는 동안 이보다 위로 올라가지 않는다(화면 px) */
   floor?: number;
+  /** 화면 밖으로 잘리지 않게 옆으로 민 만큼과, 그 셈에 쓰는 글의 반 폭(px). 문과 장소의 이름만 */
+  nudge: number;
+  half: number;
   /** 멀어서 이름을 숨김 */
   far: boolean;
   /** 가까울수록 앞(z-index) */
@@ -198,7 +206,7 @@ export class NameTags {
     const hp = isPlayer ? element('player-hp-fill', element('player-hp', root)) : null;
     const progress = isPlayer ? element('player-work-fill', element('player-work', root)) : null;
     if (progress) progress.parentElement!.hidden = true;
-    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', far: false, front: 0, gone: false, hung: false, anyRange: false };
+    const tag = { root, label: name, name: isPlayer ? name : null, wanted, bubble, level, hp, progress, title: null, titleKey: '', timer: 0, kind, x: 0, y: 0, at: '', nudge: 0, half: 0, far: false, front: 0, gone: false, hung: false, anyRange: false };
     this.tags.set(id, tag);
     this.paintKarma(id, tag);
     if (isPlayer) this.paintTitle(id, tag, this.titles.get(id));
@@ -267,12 +275,22 @@ export class NameTags {
         this.setFar(tag, false);
         continue;
       }
+      if (EDGED.has(tag.kind) && tag.half !== w / 2) {
+        tag.half = w / 2;
+        this.move(tag);
+      }
+      // 자리가 화면 밖으로 다 나갔으면 잘린 이름 대신 숨긴다
+      if (tag.half && (tag.x < -EDGE_OUT || tag.x > innerWidth + EDGE_OUT)) {
+        this.setFar(tag, true);
+        continue;
+      }
+      const x = tag.x + tag.nudge;
       let top = tag.hung ? tag.y : tag.y - h;
       if (tag.kind === 'portal') {
         // 도착 칸에서 고리의 이름이 내 머리나 이름표를 덮지 않게 한다.
-        const nearHead = Math.abs(tag.x - mine.x) < (w + own.w) / 2 + NAME_GAP && top < mine.y + 38 * zoom;
+        const nearHead = Math.abs(x - mine.x) < (w + own.w) / 2 + NAME_GAP && top < mine.y + 38 * zoom;
         const rise = nearHead ? Math.max(0, tag.y - mine.y + own.h + NAME_GAP + 2) : 0;
-        const floor = turnable && !rise && Math.abs(tag.x - innerWidth / 2) < w / 2 + TURN_SIDE ? TURN_BOTTOM + h : undefined;
+        const floor = turnable && !rise && Math.abs(x - innerWidth / 2) < w / 2 + TURN_SIDE ? TURN_BOTTOM + h : undefined;
         if (rise !== (tag.rise ?? 0) || floor !== tag.floor) {
           tag.rise = rise;
           tag.floor = floor;
@@ -280,7 +298,7 @@ export class NameTags {
         }
         top -= this.lifted(tag);
       }
-      const box = { x0: tag.x - w / 2, x1: tag.x + w / 2, y0: top, y1: top + h };
+      const box = { x0: x - w / 2, x1: x + w / 2, y0: top, y1: top + h };
       const hit = rank > -1 && covered(box);
       this.setFar(tag, hit);
       if (!hit) taken.push(box);
@@ -503,14 +521,19 @@ export class NameTags {
       }
     }
     const clamp = tag.gone && !tag.bubble.hidden;
+    if (tag.half) {
+      const half = Math.ceil(tag.half) + EDGE_GAP;
+      tag.nudge = Math.max(half - tag.x, Math.min(0, innerWidth - half - tag.x));
+    }
+    const x = tag.x + tag.nudge;
     const y = tag.y - this.lifted(tag);
-    const at = `${tag.x},${y}${clamp ? 'b' : ''}`;
+    const at = `${x},${y}${clamp ? 'b' : ''}`;
     if (at === tag.at) return;
     tag.at = at;
     // 동료의 말풍선만 화면 안으로 당긴다. 폭은 CSS에서 정해 배치를 읽지 않는다.
     tag.root.style.left = clamp
       ? `clamp(var(--bubble-edge, 0px), ${tag.x}px, 100% - var(--bubble-edge, 0px))`
-      : `${tag.x}px`;
+      : `${x}px`;
     tag.root.style.top = `${y}px`;
   }
 
@@ -525,13 +548,18 @@ export class NameTags {
     return tag ? this.lifted(tag) : 0;
   }
 
+  /** 화면 안에 머물게 옆으로 민 만큼(px) */
+  nudged(id: string) {
+    return this.tags.get(id)?.nudge ?? 0;
+  }
+
   /** 화면 점 (x, y)가 지금 보이는 이 이름표 위인지 */
   hit(id: string, x: number, y: number) {
     const tag = this.tags.get(id);
     if (!tag || tag.far || tag.gone) return false;
     const { w, h } = this.size(id);
     const bottom = tag.y - this.lifted(tag) + (tag.hung ? h : 0);
-    return w > 0 && Math.abs(x - tag.x) < w / 2 + 6 && y < bottom + 6 && y > bottom - h - 6;
+    return w > 0 && Math.abs(x - tag.x - tag.nudge) < w / 2 + 6 && y < bottom + 6 && y > bottom - h - 6;
   }
 
   /** 머리 위 말풍선. ms가 지나면 숨는다(NPC 말은 npcs.ts npcBubbleMs). */

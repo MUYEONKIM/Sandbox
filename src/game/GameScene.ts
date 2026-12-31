@@ -12243,11 +12243,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { zoom } = this.cameras.main;
     return this.portalSprites.find(({ exit, image, tag }) => {
       if (!exit || !image.visible) return false;
-      const dx = Math.abs(wx - image.x);
-      if (dx < 24 && wy > image.y - 22 && wy < image.y + 13) return true;
+      if (Math.abs(wx - image.x) < 24 && wy > image.y - 22 && wy < image.y + 13) return true;
       const { w, h } = this.tags.size(tag);
       const up = image.y - EXIT_TAG_HEIGHT - this.tags.rise(tag) / zoom - wy;
-      return dx < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
+      return Math.abs(wx - image.x - this.tags.nudged(tag) / zoom) < w / 2 / zoom + 4 && up > -8 && up < h / zoom + 6;
     })?.exit;
   }
 
