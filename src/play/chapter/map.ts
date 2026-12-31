@@ -18,7 +18,7 @@ const ELSE: readonly [number, number][] = [[0.15, 0.4], [0.4, 0.66], [0.67, 0.97
 const X = [0.062, 0.15, 0.24, 0.33, 0.421, 0.512, 0.603, 0.693, 0.784, 0.905];
 const WAVES = [[0.52, 0.6, 0.55, 0.43, 0.38, 0.46, 0.55, 0.5, 0.4, 0.38], [0.48, 0.59, 0.5, 0.4, 0.46, 0.57, 0.53, 0.42, 0.46, 0.38]];
 /** 두 줄일 때의 자리 */
-const TURN: readonly Point[] = [[0.11, 0.25], [0.3, 0.31], [0.49, 0.25], [0.68, 0.3], [0.86, 0.23], [0.86, 0.71], [0.68, 0.76], [0.49, 0.7], [0.3, 0.75], [0.12, 0.69]];
+const TURN: readonly Point[] = [[0.11, 0.21], [0.3, 0.31], [0.49, 0.25], [0.68, 0.3], [0.86, 0.23], [0.86, 0.71], [0.68, 0.76], [0.49, 0.7], [0.3, 0.75], [0.12, 0.75]];
 
 export interface ChapterMap {
   el: HTMLElement;
@@ -55,6 +55,11 @@ export function chapterMap(region: string, name: string, list: readonly Episode[
     el.classList.toggle('two', two);
     const wave = WAVES[(chapter + 1) % 2];
     places = list.map((_, i): Point => (two ? [TURN[i][0] * W, (quiet ? 0.15 + TURN[i][1] * 0.84 : 0.05 + TURN[i][1] * 0.96) * H] : [X[i] * W, wave[i] * H]));
+    if (list.length > 9 && quiet) {
+      // 결과 화면에서는 닫기 단추가 종이의 오른쪽 위에 있다. 군주의 뿔이 닿지 않게 내린다
+      const far = places[9];
+      if (!two) places[9] = [far[0], Math.max(far[1], Math.min(H * 0.62, 66 + H * 0.2))];
+    }
     const step = two ? W * 0.19 : W * 0.09;
     const s = Math.round(Math.min(step * (two ? 0.62 : 0.68), H * (two ? 0.17 : 0.2), 64));
     el.style.setProperty('--s', `${s}px`);

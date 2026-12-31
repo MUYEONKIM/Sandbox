@@ -37,8 +37,12 @@ export function bookPage(stage: Stage): Page {
         return `<div class="ch-tab ${on ? 'on' : ''} ${shut ? 'shut' : ''}" data-no="${c.no}">${ink('stroke', on ? 5 : c.no % 4)}<button type="button" class="ch-land-pick" ${on ? 'aria-current="true"' : ''}><b><small>${c.no}챕터</small>${c.name}</b><span>${shut || `${star(true)}${c.stars} / 30${!on && ready ? '<b class="ch-ask">!</b>' : ''}`}</span></button>${chests}</div>`;
       })
       .join('');
-    const on = tabs.querySelector<HTMLElement>('.on');
-    if (on) tabs.scrollLeft = on.offsetLeft - Math.max(8, (tabs.clientWidth - on.offsetWidth) / 2);
+    showTab();
+  }
+  /** 고른 챕터와 그 별 상자가 띠 안에 다 보이게 민다. 붙은 뒤에야 폭을 안다 */
+  function showTab() {
+    const on = tabs.querySelector<HTMLElement>('.ch-tab.on');
+    if (on) tabs.scrollLeft = on.offsetLeft - Math.max(0, tabs.clientWidth - on.offsetWidth) / 2;
   }
   function drawMap() {
     const c = saga.chapter(saga.at.chapter)!;
@@ -148,6 +152,7 @@ export function bookPage(stage: Stage): Page {
     el,
     ready: Promise.all([readyBrush(), ...['map-paper', 'map-edge', 'way-marks', 'marks-forks', `ink-map-${saga.chapter(saga.at.chapter)!.region}`, ...saga.team.map(figureArt), ...foesOf(saga.episode(saga.at)!.fights).map((id) => `foe-${id}`)].map(load)]),
     size() {
+      showTab();
       if (!map) {
         drawTabs();
         drawInfo();

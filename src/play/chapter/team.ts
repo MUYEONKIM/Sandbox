@@ -16,7 +16,7 @@ export function teamPage(stage: Stage, first?: string): Page {
   const seats = Math.min(5, all.length + 1);
   while (team.length < seats) team.push(all.find((id) => !team.includes(id))!);
   let at = Math.max(1, first ? team.indexOf(first) : 1);
-  const el = pageOf('ch-team', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="tk-dim"></i><div class="ch-seats"><div class="ch-rank">${ink('claw', 1)}<small>앞</small><span></span></div><div class="ch-rank late">${ink('claw', 1, '', 'turn')}<small>뒤</small><span></span></div>${push('red ok', '이대로', 5)}</div><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${level(saga.hero(id)!.level)}</button>`).join('')}</div></nav>`, 'ch');
+  const el = pageOf('ch-team', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="tk-dim"></i><div class="ch-seats"><div class="ch-rank">${ink('claw', 1)}<small>앞</small><span></span></div><div class="ch-rank late">${ink('claw', 1, '', 'turn')}<small>뒤</small><span></span></div>${push('red ok', '확인', 5)}</div><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${level(saga.hero(id)!.level)}</button>`).join('')}</div></nav>`, 'ch');
   const [near, far] = [...el.querySelectorAll<HTMLElement>('.ch-rank > span')];
   const row = el.querySelector<HTMLElement>('.ch-row > div')!;
   function draw() {
