@@ -25,12 +25,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/b-jar', 'tilt'],
-  2: ['ruin/b-bamboo-a', 'rise'],
-  3: ['ruin/b-lamp', 'light'],
-  5: ['ruin/b-fern', 'shade'],
-  6: ['ruin/b-lantern', 'light'],
-  10: ['ruin/b-fern', 'fall', '감싸기'],
-  13: ['ruin/i-cotton', 'fall'],
-  14: ['ruin/f-chime', 'roll', '풀기'],
+  1: ['ruin/b-jar', 'tilt', undefined, { do:'order', direction:'right', how:'나무패를 차례로 두드리세요', at:[[.48,.58],[.57,.57],[.66,.56]] }],
+  2: ['ruin/b-bamboo-a', 'rise', undefined, { do:'pull', direction:'up', how:'대나무 발을 위로 걷으세요', at:[[.56,.7],[.56,.29]] }],
+  3: ['ruin/b-lamp', 'light', undefined, { do:'hold', direction:'out', how:'향 끝을 꾹 눌러 불을 붙이세요', at:[[.51,.33]] }],
+  5: ['ruin/b-fern', 'shade', undefined, { watch:[['light',.23,.25]], grow:[[.06,.32]], focus:[.16,.5] }],
+  6: ['ruin/b-lantern', 'light', undefined, { watch:[['flicker',.63,.29]], grow:[[.62,.43]], focus:[.62,.42] }],
+  10: ['ruin/b-fern', 'fall', '감싸기', { do:'place', direction:'right', how:'댓잎으로 엽서를 감싸세요', at:[[.41,.55],[.6,.59]] }],
+  13: ['ruin/i-cotton', 'fall', undefined, { watch:[['snow',.42,.44]], grow:[[.56,.29]] }],
+  14: ['ruin/f-chime', 'roll', '풀기', { do:'turn', direction:'out', how:'풍경 끈을 돌려 풀어 주세요', at:[[.5,.31]] }],
 };
