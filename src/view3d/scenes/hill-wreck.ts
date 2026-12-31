@@ -136,7 +136,7 @@ export function build(kit: Kit) {
       for (const o of song) o.z += dt;
       for (const o of foam) o.z += dt * kit.motion;
       if (!kit.acted && !leapt && self < 0 && jump < 0 && held && hold > .6) { from.copy(whale); self = 0; }
-      if (jump > .3) leapt = true;
+      if (jump > .18) leapt = true;
       // 그 뒤로도 가까이에서 이따금 솟는다
       if (!kit.acted && leapt && jump < 0 && !held && (again -= dt) < 0) { again = 7; rise(); }
       if (held) {
@@ -166,7 +166,8 @@ export function build(kit: Kit) {
       leap.visible = jump >= 0;
       if (jump >= 0) {
         const before = jump;
-        jump += dt / 2.9;
+        // 전경에서는 글을 읽는 동안에도 수면 위의 고래가 보이도록 느리게 건넌다.
+        jump += dt / (kit.acted ? 2.9 : 10.5);
         const k = Math.min(1, jump), side = last.x > 2 ? -1 : 1, up = Math.sin(k * Math.PI) ** .8;
         leap.position.set(last.x + side * (k - .3) * 4.4, sea - 8 + up * 8.4, last.z);
         leap.rotation.z = side * (.34 - k * .95);
