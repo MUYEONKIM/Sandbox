@@ -62,3 +62,12 @@
   border-image: url('../ui/skin/act.png') 3 3 5 3 fill / 6px 6px 10px / 0 stretch;
   transform: translateX(-50%);
 }
+
+/* 가로로 든 휴대폰에서는 손댈 자리를 가리지 않게 구석에 둔다 */
+@media (max-height: 480px) {
+  #hud .view3d .task .act-do {
+    right: calc(max(env(safe-area-inset-right), 0px) + 16px);
+    left: auto;
+    transform: none;
+  }
+}
