@@ -397,6 +397,11 @@ canvas {
   margin-right: 10px;
 }
 
+.office-place.quest-place {
+  outline: 3px solid #ffd75e;
+  outline-offset: -3px;
+}
+
 .office-place:hover {
   border-color: var(--gold);
 }

@@ -50,7 +50,8 @@ import { eatSound } from '../sound/eat';
 import { talkBackdrop } from './talkBackdrop';
 import { fondOf } from '../net/npcRomance';
 import { landmarkBook } from '../net/landmarkEvents';
-import { quests } from '../net/quests';
+import { quests, type Entry as Quest } from '../net/quests';
+import { todoLine } from '../ui/quests';
 import { supabase } from '../net/supabase';
 import { moments, homecoming, type Moment, type MomentScene } from './moments';
 import { cookBook } from '../net/cooking';
@@ -324,6 +325,7 @@ import {
   isAdventure,
   isDungeon,
   isIndoor,
+  ADVENTURE_GATE,
   ADVENTURE_GATE_MAP,
   OLD_ADVENTURE_PORTAL,
   setCampStands,
@@ -404,7 +406,8 @@ import { markPressed, PressMarks, type Press } from './pressMarks';
 import { Spotlight } from './spotlight';
 import { StoryGuide } from './storyGuide';
 import { firstRoom, landmarkMap, readTask, storyTaskAt } from './storyTasks';
-import { shutKey, trailExit, wayTo, type Trail } from './questTrail';
+import { questPlace } from './questPlaces';
+import { going, shutKey, trailExit, wayTo, type Trail } from './questTrail';
 import { worldDir } from '../iso';
 import {
   CAMP_AREA,
@@ -1624,8 +1627,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 이야기를 하던 중이면 다음 자리 하나와 할 일 한 줄을 정한다(느낌표를 다시 물을 때마다) */
   private findStory(): Press | undefined {
-    const trail = this.trailPlace();
-    if (trail) return this.setStory(trail.text, trail.place);
+    const trail = this.trailFirst ? this.trailPlace() : undefined;
+    if (trail) return this.setStory(trail.text, trail.place, undefined, !this.trail?.walking);
     const room = this.eventRoom;
     if (room?.turning) return this.storyPlace;
     const task = storyTaskAt(this.mapId);
@@ -1644,9 +1647,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return this.setStory(text, place, task && { line: task.line, text });
   }
 
-  private setStory(text: string, place: Press | undefined, now?: { line: string; text: string }) {
+  private setStory(text: string, place: Press | undefined, now?: { line: string; text: string }, rest = false) {
     if (!this.storyGuide && text) this.storyGuide = new StoryGuide(document.getElementById('hud')!, () => this.goStory());
-    if (this.storyGuide?.show(text)) {
+    if (this.storyGuide?.show(text, rest)) {
       this.wayPanelAt = 0;
       guestTasks.tell(now);
     }
@@ -1687,7 +1690,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 다음 자리로 걸어가 그 일을 한다. 갈 길이 없으면 화면이 그 자리로 갔다가 돌아온다 */
   private goStory() {
-    if (this.trail) return this.goTrail();
+    if (this.trailFirst) return this.goTrail();
     const place = this.storyPlace;
     if (!place || this.turnMotion.busy || this.traveling || this.transit.locked || this.doorPass) return;
     this.endGlance();
@@ -1733,22 +1736,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 퀘스트 목록의 이야기 줄을 눌렀다: 다음 자리까지 걸어간다. 다른 맵이면 넘어가며 이어 걷는다 */
   private aimStory(line: string) {
     const task = readTask(line);
-    if (task) this.startTrail({ name: line.slice(0, line.indexOf(' · ')), task });
+    if (task) this.startTrail({ key: line, name: line.slice(0, line.indexOf(' · ')), task });
   }
 
-  /** 퀘스트 목록에서 찾아갈 사람을 눌렀다: 걸어가 말을 건다. 다른 맵이면 넘어가며 이어 걷는다 */
-  private aimPerson(who: string) {
-    const quest = quests.book?.active.find((q) => q.ready && q.next === who);
-    if (quest) this.startTrail({ name: quest.cast[who], who });
+  /** 퀘스트 목록의 부탁을 눌렀다: 찾아갈 사람에게 가 말을 걸거나, 아직 안 한 첫째 일을 하는 곳까지 간다. 다른 맵이면 넘어가며 이어 걷는다 */
+  private aimQuest(quest: Quest, walk = true) {
+    const { id: key, next, cast } = quest;
+    if (quest.ready) return this.startTrail({ key, name: cast[next], who: next }, walk);
+    const place = questPlace(quest, this.economy);
+    if (place) this.startTrail({ key, name: place.name, place }, walk);
   }
 
   // ───────── 지금 가는 일(questTrail.ts) ─────────
   private trail?: Trail;
 
-  private startTrail(goal: Pick<Trail, 'name' | 'who' | 'task'>) {
+  private startTrail(goal: Pick<Trail, 'key' | 'name' | 'who' | 'task' | 'place'>, walk = true) {
     if (this.traveling || isRunMap(this.mapId)) return;
     this.trail = { ...goal, walking: false, map: '', passed: new Set(), shut: new Set(), absent: '', retryAt: 0, tries: 0, from: '' };
-    this.goTrail();
+    if (walk) this.goTrail();
+    this.tellTrail();
+  }
+
+  /** 이야기의 방에 들어와 있으면 멈춰 둔 길보다 그 방의 다음 일이 먼저다 */
+  private get trailFirst() {
+    return !!this.trail && (this.trail.walking || this.trailStory || !this.eventRoom);
+  }
+
+  /** 가는 길의 한 줄과 퀘스트 목록을 지금 모습(걷는 중, 멈춤, 없음)에 맞춘다 */
+  private tellTrail() {
+    going.tell(this.trail);
     this.pressMarks?.soon();
   }
 
@@ -1758,7 +1774,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.traveling || this.transit.locked || this.fishing.locked || !this.canAct) return;
     this.endGlance();
     this.dropGoals();
-    trail.walking = true;
+    trail.walking = trail.begun = true;
     trail.map = '';
     trail.passed.clear();
     trail.shut.clear();
@@ -1767,6 +1783,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!this.turnMotion.busy && !this.doorPass) this.walkTrail();
   }
 
+    this.tellTrail();
   /** 플레이어가 스스로 움직였다: 저절로 걷기만 멈춘다 */
   private restTrail() {
     if (!this.trail?.walking) return;
@@ -1775,17 +1792,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.doorGoal = this.npcGoal = this.residentGoal = null;
   }
 
+    this.tellTrail();
   private endTrail(who?: string) {
     if (!this.trail || (who && this.trail.who !== who)) return;
     this.trail = undefined;
     this.storyPlace = undefined;
-    this.pressMarks?.soon();
+    this.tellTrail();
   }
 
   /** 그 일이 끝났으면 가던 길도 끝난다 */
   private checkTrail() {
-    const { who, task } = this.trail ?? {};
-    if (who ? !quests.book?.marks[who] : task && !guestTasks.lines.includes(task.line)) this.endTrail();
+    const { key, who, task, place } = this.trail ?? {};
+    if (place) {
+      const quest = quests.book?.active.find((q) => q.id === key);
+      if (!quest || questPlace(quest, this.economy)?.name !== place.name) this.endTrail();
+    } else if (who ? !quests.book?.marks[who] : task && !guestTasks.lines.includes(task.line)) this.endTrail();
   }
 
   /** 찾아가는 이야기의 랜드마크 안이거나 그 건물이 선 맵 */
@@ -1795,7 +1816,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private trailPerson() {
-    const who = this.trail?.who;
+    const who = this.trail?.desk ? 'labor' : this.trail?.who;
     if (!who) return undefined;
     const npc = this.npcs.all.find((n) => talkId(n.spec.id) === who);
     const resident = npc ? undefined : this.residents.all.find((r) => r.spec?.id === who);
@@ -1817,7 +1838,16 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     trail.map = this.mapId;
     trail.retryAt = 0;
     if (trail.walking) trail.passed.add(this.mapId);
-    const next = this.trailStory || this.trailPerson() ? null : wayTo(this.mapId, trail.task ? [trail.task.map] : this.personMaps(trail), trail.shut);
+    const way = (maps: readonly string[]) => wayTo(this.mapId, maps, trail.shut);
+    trail.desk = false;
+    let next: MapId | null | undefined = null;
+    if (trail.place) {
+      next = way([trail.place.map]);
+      if (next === undefined && trail.place.work) {
+        next = way(['labor']);
+        trail.desk = next === null;
+      }
+    } else if (!this.trailStory && !this.trailPerson()) next = way(trail.task ? [trail.task.map] : this.personMaps(trail));
     if (next === undefined || (next && trail.walking && trail.passed.has(next))) {
       this.loseTrail(trail);
       return false;
@@ -1827,12 +1857,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 걸어서 갈 길이 없다: 저절로 걷던 중이면 지도에서 짚는다 */
-  private loseTrail({ who, name, task, walking }: Trail) {
+  private loseTrail({ who, name, task, place, walking }: Trail) {
     this.endTrail();
     this.clearRoute();
     if (!walking) return;
     const now = this.serverNow();
     const pin = task ?? (quests.book?.marks[who!] ?? []).map((map) => personPin(who!, map, now)).find((spot) => spot);
+    if (place) return void this.hud.toast(name, '여기서는 걸어갈 수 없습니다');
     if (!pin) return void this.hud.toast(name, '지금은 찾을 수 없습니다');
     this.worldSeen = '';
     this.worldMap.show(this.worldState(), pin);
@@ -1842,14 +1873,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private trailPlace(): { text: string; place?: Press } | undefined {
     const { trail } = this;
     if (!trail || !this.findTrail(trail) || this.trailStory) return undefined;
-    const { name, who, next } = trail;
-    const to = trail.task ? `${josaRo(name)} 가는 길` : `${name}에게 가는 길`;
+    const { name, who, next, place, walking } = trail;
+    const to = who ? `${name}에게` : place ? name : josaRo(name);
     const press = () => this.goStory();
     if (!next) {
-      const at = this.trailPerson()?.at;
-      return { text: to, place: at && { id: `who:${who}`, ...at, lift: this.world.groundLift(at.x, at.y) + HEAD_HEIGHT + 22, press } };
+      const person = this.trailPerson()?.at;
+      const gate = !person && place?.trip ? this.tripGate() : undefined;
+      const at = person ?? gate;
+      const text = walking ? `${to} 가는 길` : this.restText(trail);
+      return { text, place: at && { id: `who:${who ?? name}`, ...at, lift: this.world.groundLift(at.x, at.y) + (person ? HEAD_HEIGHT + 22 : 48), press } };
     }
-    const text = `${to} · ${MAPS[next].name}`;
+    const by = next === place?.map ? '' : ` · ${MAPS[next].name}`;
+    const text = walking ? `${to} 가는 길${by}` : this.restText(trail);
     const exits = this.world.portals.filter((p) => !p.door && trailExit(p) === next);
     const ring = exits.find((p) => p.light) ?? exits[0];
     const door = ring ? undefined : this.doorPress(next);
@@ -1858,6 +1893,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 저절로 걷는 한 토막: 이 맵의 나가는 곳이나 그 사람, 이야기의 다음 자리까지. 멈춰 있을 때만 부른다 */
   private walkTrail() {
+  /** 멈춰 있는 동안의 한 줄: 누르면 이어서 간다 */
+  private restText({ name, who, begun }: Trail) {
+    const to = who ? `${name}에게` : josaRo(name);
+    return begun ? `${to} · 이어서 가기` : `${to} 가기`;
+  }
+
+  /** 원정을 여는 돌문 앞. 원정이 꺼져 있으면 길 끝의 '모험하기' 앞 */
+  private tripGate(): Tile {
+    return this.campGate?.world === this.world ? { x: 53, y: 49 } : ADVENTURE_GATE.landing;
+  }
+
+  /** 부탁의 곳에 닿았다: 무엇을 하러 왔는지 한 줄 보이고 끝난다 */
+  private reachPlace({ key, name }: Trail) {
+    this.endTrail();
+    const quest = quests.book?.active.find((q) => q.id === key);
+    if (quest) this.hud.toast(name, todoLine(quest));
+  }
+
     const trail = this.trail!;
     const now = performance.now();
     if (now < trail.retryAt || !this.findTrail(trail)) return;
@@ -1881,6 +1934,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     if (!trail.next) {
       // 그 사람이 아직 그려지지 않았거나 다른 맵으로 갔다
+    if (trail.place && !trail.desk && !trail.next) {
+      if (!trail.place.trip) return this.reachPlace(trail);
+      // 야영지가 서는 중이면 돌문이 설 때까지 조금 기다린다
+      if (this.campComing && this.campGate?.world !== this.world && trail.tries < TRAIL_TRIES) return;
+      const gate = this.tripGate();
+      if (x === gate.x && y === gate.y) return this.reachPlace(trail);
+      if (trail.tries >= TRAIL_TRIES * 2) return this.restTrail();
+      return this.walkTo(gate);
+    }
       if (trail.tries < TRAIL_WAITS) return;
       trail.absent = this.mapId;
       trail.map = trail.from = '';
@@ -2712,7 +2774,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     };
     quests.onChange(() => stock(true));
     stock(true);
-    quests.aim = (person) => this.aimPerson(person);
+    quests.aim = (quest) => this.aimQuest(quest);
     quests.failed = () => {
       if (!this.npcTalk) this.hud.toast('저장하지 못했습니다');
     };
@@ -10301,8 +10363,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private storyUse() {
     const place = this.seated ? undefined : this.storyPlace;
     if (!place) return undefined;
-    if (place.id.startsWith('who:')) return `${this.trail?.name}에게 가기`;
-    const next = this.trail?.next ? undefined : this.eventRoom?.next();
+    if (place.id.startsWith('who:') && this.trail) return this.trail.who ? `${this.trail.name}에게 가기` : `${josaRo(this.trail.name)} 가기`;
+    const next = this.trailFirst && this.trail?.next ? undefined : this.eventRoom?.next();
     if (next) return next.talk ? '말걸기' : next.verb;
     const map = place.id.startsWith('door:') ? place.id.slice(5) : '';
     return Object.hasOwn(MAPS, map) ? `${josaRo(MAPS[map as MapId].name)} 가기` : undefined;
@@ -11555,6 +11617,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (npc.spec.id === 'orchardist' && orchard?.tale) {
       void orchard.tell().then((shown) => { if (!shown && this.orchard === orchard) this.openJobTalk(npc); });
       return;
+    // 부탁의 작업장으로 가던 길이면 이야기 없이 업무 창을 연다
+    const { trail } = this;
+    if (trail?.walking && trail.desk && npc.spec.id === 'labor') {
+      this.endTrail();
+      this.openNpcWindow('office', npc);
+      this.office.want(trail.place?.work);
+      return;
+    }
     }
     if (npc.spec.id === 'rancher' && this.ranch?.first) {
       void this.ranch.meet();
@@ -12098,13 +12168,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const last = this.storyTap;
     // 다음 자리를 누르면 걷느라 화면이 움직인다. 거듭 누른 것이 옆의 바닥으로 새지 않게 한 번으로 본다
     if (last && this.time.now < last.until && Math.hypot(at.x - last.x, at.y - last.y) < 30) {
-      if (this.trail) this.goTrail();
+      if (this.trailFirst) this.goTrail();
       return true;
     }
     const mark = this.pressMarks?.at(wx, wy, touch);
     this.storyTap = mark?.next && at;
     if (!mark) return false;
-    if (mark.next && this.trail) this.goTrail();
+    if (mark.next && this.trailFirst) this.goTrail();
     else this.pressPlace(mark);
     return true;
   }

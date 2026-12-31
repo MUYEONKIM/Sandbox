@@ -3,7 +3,7 @@ import { storyPortrait } from '../game/npcPortrait';
 import { element } from './dom';
 import { task, todoLine } from './quests';
 
-export function questDetail(pages: HTMLElement, current: Entry, done: boolean, confirm: boolean, quit: () => void, go: () => void) {
+export function questDetail(pages: HTMLElement, current: Entry, done: boolean, confirm: boolean, quit: () => void, go: () => void, place?: string) {
   const detail = element('q-detail', pages);
   element('q-heading', detail).textContent = current.title;
   const cast = element('q-cast', detail);
@@ -16,9 +16,10 @@ export function questDetail(pages: HTMLElement, current: Entry, done: boolean, c
     element('', member).textContent = name;
   }
   const todo = done ? undefined : todoLine(current);
-  if (todo && current.ready) {
+  if (todo && (current.ready || place)) {
     const button = element('q-go', detail, 'button');
     button.textContent = todo;
+    if (place) element('q-where', button).textContent = place;
     button.onclick = go;
   } else if (todo) element('q-todo', detail).textContent = todo;
   for (const line of current.story.slice(-3)) element('q-story', detail).textContent = line;
