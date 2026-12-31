@@ -50,7 +50,8 @@ export function endPage(stage: Stage): Page {
     const now = s.was + s.got + more;
     return `<div class="tk-one" data-id="${who}" style="--i:${i}">${rising('', i)}<span class="tk-pic">${figure(who, tier)}</span><b class="nm">${own ? sealOf(own.grade, 'small') : ''}<span>${kit.short(who)}</span></b><span class="tk-fill" data-was="${s.was}" data-now="${now}">${shardBar(now, own?.cost ?? 0, s.was)}</span><span class="tk-plus ${s.got + more ? '' : 'none'}">${shard}${s.got + more ? `<b>+${s.got + more}</b>` : ''}</span><span class="tk-done">${goals.map((g) => `<em>${ink('tick', 0, '--c:var(--gold)')}${g.text}</em>`).join('')}</span></div>`;
   };
-  const meetBar = (b: (typeof run.bars)[number], i: number) => `<div class="tk-one unknown" style="--i:${mates.length + i}">${rising('', i + 1)}<i class="shade"></i><i class="ask"></i><b class="nm"><span>${trek.landName(b.land)}</span></b><span class="tk-fill" data-was="${b.was}" data-now="${b.n}">${shardBar(b.n, b.need, b.was)}</span><span class="tk-plus"><b>+${b.n - b.was}</b></span></div>`;
+  // 이번에 만난 사람은 그림자 대신 얼굴과 이름으로 선다
+  const meetBar = (b: (typeof run.bars)[number], i: number) => `<div class="tk-one unknown" style="--i:${mates.length + i}">${rising('', i + 1)}${run.joined.includes(b.who) ? `<span class="tk-pic">${figure(b.who, 1)}</span>` : '<i class="shade"></i><i class="ask"></i>'}<b class="nm"><span>${run.joined.includes(b.who) ? (trek.owned[b.who]?.name ?? kit.short(b.who)) : trek.landName(b.land)}</span></b><span class="tk-fill" data-was="${b.was}" data-now="${b.n}">${shardBar(b.n, b.need, b.was)}</span><span class="tk-plus"><b>+${b.n - b.was}</b></span></div>`;
   const el = pageOf(
     'tk-end',
     `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
@@ -146,7 +147,7 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    ready: Promise.all([readyBrush(), ...['map-paper', 'map-edge', 'map/flag', 'gear-96', ...lands.map((l) => `ink-map-${l}`), ...mates.map((m) => (m.tier >= 3 ? `${m.id}-great` : m.id))].map(load)]),
+    ready: Promise.all([readyBrush(), ...['map-paper', 'map-edge', 'map/flag', 'gear-96', ...lands.map((l) => `ink-map-${l}`), ...run.joined, ...mates.map((m) => (m.tier >= 3 ? `${m.id}-great` : m.id))].map(load)]),
     size,
     async shown() {
       sound.play(run.status === 'won' ? 'trip_win' : 'paper');

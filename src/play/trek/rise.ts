@@ -12,7 +12,7 @@ import { calm, wait, type Stage } from './stage';
  * 별 둘: 쓰던 기술에 획이 그어지고 새 기술이 그 자리에 크게 찍힌다. 별 셋: 몸이 빛에 잠겼다가 필살기 그림으로 바뀌고 공격과 체력이 올라간다.
  * 눌러도 넘어가지 않고 스스로 끝난다. 움직이는 것은 transform과 opacity뿐이고, 불티는 전투의 효과 층(vfx.ts)을 빌려 쓴다(조각이 없으면 돌지 않는다).
  */
-export const RISE_MS = { 2: 1750, 3: 2150 } as const;
+export const RISE_MS = { 2: 1750, 3: 2000 } as const;
 /** 별이 찍히는 때 */
 const HIT_MS = { 2: 380, 3: 560 } as const;
 const OUT_MS = 170;
