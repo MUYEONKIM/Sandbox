@@ -9,9 +9,9 @@ import { guided } from '../trip/guide';
 import { warmRunFight } from '../trip/plain';
 import { runBack } from '../trip/runBack';
 import { tripScreen, type TripScreen } from '../trip/ui';
-import { calm, type Page, type Stage } from './stage';
+import type { Page, Stage } from './stage';
 
-/** 저절로를 켜 두었는지(기기마다). 강적과 군주는 늘 꺼진 채 시작한다 */
+/** 저절로를 켜 두었는지(기기마다). 사람이 둔 그대로 다음 싸움과 강적, 군주까지 이어진다 */
 const KEY = 'chapter-auto';
 const kept = () => {
   try {
@@ -42,8 +42,8 @@ export function fightPage(stage: Stage): Page {
   const el = document.createElement('i');
   el.hidden = true;
 
-  let on = plain && kept();
-  /** 다 이긴 싸움이라 스스로 마친다. 사람이 끄면 이 싸움에서는 다시 켜지 않는다 */
+  let on = kept();
+  /** 다 이긴 싸움이라 스스로 마친다(강적과 군주는 아니다). 이 싸움에서 저절로를 한 번이라도 껐으면 켜지 않는다 */
   let sure = false;
   let refused = false;
   let turn = -1;
@@ -51,12 +51,12 @@ export function fightPage(stage: Stage): Page {
   const button = shell.button('저절로', '저절로 싸우기', () => {
     sound.play('ui_click');
     if (sure) {
-      sure = on = false;
-      refused = true;
+      sure = false;
     } else {
       on = !on;
-      if (plain) keep(on);
+      keep(on);
     }
+    refused = !on;
     plan = null;
     lit();
     wake();
@@ -86,7 +86,7 @@ export function fightPage(stage: Stage): Page {
     if (s.fight.turn !== turn) {
       turn = s.fight.turn;
       plan = null;
-      if (!on && !sure && !refused && turn > 1 && guided('fight') && tripDecided(sparing(rules), s)) {
+      if (plain && !on && !sure && !refused && turn > 1 && guided('fight') && tripDecided(sparing(rules), s)) {
         sure = true;
         lit();
       }
@@ -124,12 +124,7 @@ export function fightPage(stage: Stage): Page {
     turn = -1;
     screen = tripScreen(shell.root, trip, { onPlace: () => undefined, onGains: () => undefined, over: () => void settle(), back, fresh, more: { absent, auto, headroom: true } });
     // 들어오는 움직임이 지나간 뒤에 스스로 시작한다
-    window.setTimeout(() => {
-      if (signal.aborted) return;
-      wake();
-      // 켜 두고 온 사람에게 강적과 군주 앞에서는 꺼져 있음을 보인다
-      if (!plain && kept() && !on && !calm()) button.animate([{ scale: 1 }, { scale: 1.4, offset: 0.35 }, { scale: 0.94, offset: 0.7 }, { scale: 1 }], { duration: 620, easing: 'ease-out' });
-    }, fresh ? 1500 : 700);
+    window.setTimeout(() => !signal.aborted && wake(), fresh ? 1500 : 700);
     fresh = false;
     screen.open();
   }

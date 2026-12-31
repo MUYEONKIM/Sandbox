@@ -32,7 +32,8 @@ export function betweenPage(stage: Stage): Page {
   let burn: Animation | null = null;
 
   const front = (id: string) => id === 'me' || saga.front.includes(id);
-  const others = (id: string) => (id === 'me' ? [] : run.team.map((m) => m.id).filter((x) => x !== 'me' && front(x) !== front(id)));
+  /** 이 사람과 자리를 바꿀 수 있는 사람. 뒤의 둘끼리는 바꿀 것이 없다 */
+  const others = (id: string) => (id === 'me' ? [] : run.team.map((m) => m.id).filter((x) => x !== 'me' && x !== id && (front(x) || front(id))));
   function draw() {
     five.innerHTML = line()
       .map((id, i) => {
@@ -65,11 +66,10 @@ export function betweenPage(stage: Stage): Page {
   five.addEventListener('click', (event) => {
     const id = (event.target as Element).closest<HTMLElement>('.ch-mate')?.dataset.id;
     if (!id || busy) return;
-    const list = others(id);
-    const change = held && held !== id && others(held).includes(id) ? [held, id] : list.length === 1 ? [id, list[0]] : null;
-    if (change) {
-      const [out, into] = front(change[0]) ? change : [change[1], change[0]];
-      saga.front = saga.front.map((x) => (x === out ? into : x));
+    if (held && others(held).includes(id)) {
+      const [a, b] = [held, id];
+      const into = front(a) ? b : a;
+      saga.front = saga.front.map((x) => (x === a ? b : x === b ? a : x));
       held = null;
       sound.play('trip_pick');
       draw();
@@ -77,7 +77,7 @@ export function betweenPage(stage: Stage): Page {
       return count(GO_MS);
     }
     sound.play('ui_click');
-    held = held === id || !list.length ? null : id;
+    held = held === id || !others(id).length ? null : id;
     draw();
     count(held ? PICK_MS : GO_MS);
   });
