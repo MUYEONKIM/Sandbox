@@ -33,6 +33,8 @@ export class Trek {
   bars: TrekBar[];
   /** 이번에 싸울 둘. 지도에서 고르고, 갈 곳을 누를 때 함께 보낸다 */
   front: string[] = [];
+  /** 방금 진 싸움에 남은 적. 이 창에서 싸웠을 때만 안다 */
+  left: { run: string; foes: { kind: string; hp: number; max: number }[] } | null = null;
   onReset: () => void = () => undefined;
   onLink: (down: boolean) => void = () => undefined;
 
@@ -219,6 +221,7 @@ export class Trek {
   }
   /** 전투가 끝난 뒤: 남은 것을 보내고 run을 새로 한다. 끊겨서 결과를 받지 못했으면 false(다시 부른다) */
   async settle(trip: TripRun): Promise<boolean> {
+    if (trip.over === 'lose' && trip.fight) this.left = { run: this.r.id, foes: trip.fight.foes.map(({ kind, hp, max }) => ({ kind, hp, max })) };
     await trip.flush();
     const mine = this.after?.trip === trip ? this.after : null;
     const run = mine?.run();

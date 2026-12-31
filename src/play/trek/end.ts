@@ -2,7 +2,7 @@ import type { TrekView } from '../../net/trek';
 import { sound } from '../../sound/engine';
 import { gearPic, LABEL, pct } from '../trip/bag';
 import { ink } from '../trip/ink';
-import { load, maskAt, sealOf, src } from '../trip/kit';
+import { hpLine, load, maskAt, sealOf, src } from '../trip/kit';
 import { paint, press, stamp } from '../trip/motion';
 import { arrows } from '../trip/road';
 import { brush, readyBrush, type Point } from '../trip/roadInk';
@@ -10,16 +10,19 @@ import type { TripRun } from '../trip/run';
 import { raised, shardBar } from './cards';
 import type { TrekRise } from './client';
 import { meet } from './meet';
+import { lined } from './team';
 import { tellThings, tipHtml } from './things';
 import { act, ATK, figure, HP, named, rising, shard, stat } from './parts';
 import { click, pageOf, type Page, type Stage } from './stage';
 
 /** 머리글: 어디서 이기고 졌는지. 야영지에서 스스로 돌아온 판만 '돌아왔습니다'다 */
-function titleOf({ rules }: TripRun, run: TrekView): string {
+function titleOf({ rules }: TripRun, run: TrekView, foe: string): string {
   if (run.status === 'quit') return '그만두었습니다';
   const at = run.road.find((n) => n.id === run.at);
   const names = (at?.kind === 'boss' && at.foes ? at.foes : []).map((id) => rules.foes[id]?.name ?? '');
   const lord = names.find((name) => name.endsWith('군주')) ?? (at?.kind === 'boss' ? '군주' : '');
+  const other = foe || (at?.kind === 'elite' ? (rules.foes[at.foes?.[0] ?? '']?.name ?? '') : '');
+  if (run.status === 'lost' && !lord && other) return `${other}에게 졌습니다`;
   if (run.status === 'lost') return lord ? `${lord}에게 졌습니다` : '전투에서 졌습니다';
   return lord && at!.land === run.lands.at(-1) ? `${lord}를 이겼습니다` : '돌아왔습니다';
 }
@@ -51,7 +54,12 @@ export function endPage(stage: Stage): Page {
     if (!kind) return `<span class="tk-stop ahead" data-slot="${slot}"><i class="dot"></i></span>`;
     return `<span class="tk-stop ${slot < last && known.has(slot) ? 'past' : 'ahead'} ${kind}" data-slot="${slot}"><i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i></span>`;
   };
-  const mates = run.team.slice(1);
+  const mates = lined(trek).slice(1);
+  // 진 싸움에 남은 적: 이름을 적은 적의 체력, 나머지는 더해서
+  const foes = run.status === 'lost' && trek.left?.run === run.id ? trek.left.foes : [];
+  const foe = foes[0]?.hp > 0 ? foes[0] : foes.find((f) => f.hp > 0);
+  const rest = foes.reduce((n, f) => n + (f === foe ? 0 : Math.max(0, f.hp)), 0);
+  const left = foe ? `<span class="tk-left"><small>남은 체력</small>${hpLine(foe.hp / foe.max)}<b>${foe.hp}</b>${rest ? `<small>다른 적</small><b>${rest}</b>` : ''}</span>` : '';
   // 아직 못 만난 사람의 막대는 이번에 밟은 땅의 것만
   const bars = run.bars.filter((b) => run.trail.some((t) => t.land === b.land));
   const goalsOf = (who: string) => end.goals.filter((g) => g.who === who);
@@ -68,7 +76,7 @@ export function endPage(stage: Stage): Page {
   const el = pageOf(
     'tk-end',
     `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}${!i && end.fresh && run.wins ? `<span class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</span>` : ''}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
-    <h1 class="tk-title">${named(titleOf(stage.R, run), 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>
+    <h1 class="tk-title">${named(titleOf(stage.R, run, foe ? (stage.R.rules.foes[foe.kind]?.name ?? '') : ''), 1, run.status === 'won' ? '--c:var(--blood)' : '')}${left}</h1>
     <div class="tk-sum"><div class="tk-ones n${mates.length + bars.length}">${mates.map((m, i) => column(m.id, m.tier, i)).join('')}${bars.map(meetBar).join('')}</div>
     <div class="tk-acts">${end.gear.length ? `<span class="tk-gears"><small>얻은 장비</small>${end.gear.slice(0, 6).map((g, i) => `<button type="button" class="tk-thing" data-i="${i}" aria-label="${g.name}">${gearPic(g, 96)}</button>`).join('')}${tipHtml}</span>` : ''}${act('again red', '다시 떠나기', 5)}${act('town', '마을로', 2)}</div></div>`,
   );
@@ -76,6 +84,8 @@ export function endPage(stage: Stage): Page {
     const g = end.gear[+b.dataset.i!];
     return { name: g.name, text: LABEL[g.slot] ? `${LABEL[g.slot]} ${pct(g)}` : g.description.join(' ') };
   }, signal);
+  el.classList.toggle('beaten', !!left);
+  el.classList.toggle('early', last < 2);
   const strip = el.querySelector<HTMLElement>('.tk-strip')!;
   const canvas = el.querySelector('canvas')!;
   const again = el.querySelector<HTMLButtonElement>('.again')!;
