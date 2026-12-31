@@ -19,6 +19,8 @@ export interface Board {
   finish(): void;
 }
 
+const texture = (name: string) => import.meta.env.BASE_URL+'view3d/'+name+'.webp';
+
 const pieces: Record<string,string[]> = {
   castle: ['cl-shield','oc-helmet','oc-lamp'],
   tree: ['wt-nuts','wt-shoot','wt-young','wt-leaves','wt-daisy'],
@@ -26,16 +28,16 @@ const pieces: Record<string,string[]> = {
   ice: ['i-shard','i-spike','i-tusk'],
   pagoda: ['b-shoot','b-lantern','mp-drum'],
   buried: ['d-rocks-a','d-jars','d-rose'],
-  old: ['o-fern','o-slab','o-relic'],
+  old: [],
   white: ['f-bloom','f-lotus','f-drop'],
   geode: ['cg-shard-a','cg-shard-b','cg-shard-c'],
   bone: ['bv-claw','bv-vert','bv-bone'],
   wind: ['w-ear','w-reel','w-vane'],
   maple: ['y-petals','wt-leaves','y-cherry'],
-  coral: ['shell-a','shell-b','shell-c'],
+  coral: ['coral-red','coral-fan','coral-fish'].map(name=>texture('hill/'+name)),
   snow: ['i-ski','i-cotton','i-tusk'],
   tea: ['b-tea','b-jar','b-shoot'],
-  mist: ['f-cloudlet','f-mist','f-puff'],
+  mist: [],
   cliff: ['wt-basket','c-rocks-b','c-pots'],
   hill: ['w-puff','w-ear','w-daisy'],
   mush: ['wt-knob','wt-shoot','wt-jar'],
@@ -60,8 +62,15 @@ function mechanics(site: string, b: Board) {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(angle);
-    ctx.scale(scale,scale);
-    ctx.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2);
+    if (site==='coral') ctx.imageSmoothingEnabled=true;
+    if (site==='coral' && i===2) {
+      // 물고기 그림은 세 칸씩 네 줄이다. 셋째 줄의 노란 물고기 한 마리만 쓴다.
+      const w=img.naturalWidth/3,h=img.naturalHeight/4;
+      ctx.drawImage(img,0,h*2,w,h,-size/2,-size*h/w/2,size,size*h/w);
+    } else {
+      ctx.scale(scale,scale);
+      ctx.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2);
+    }
     ctx.restore();
   };
   const tap = (fn: (x:number,y:number) => void) => {
@@ -260,9 +269,55 @@ export function mechanism(site: string, b: Board): Device {
     };
   } else if (['old','mist'].includes(site)) {
     const cleared = new Set<number>();
+    // 성에와 이끼는 한 장에 미리 칠한다. 닦은 곳만 지워 손이 멎어 있을 때에는 한 번만 그린다.
+    const frost=site==='mist';
+    const veil=document.createElement('canvas');
+    veil.width=veil.height=640;
+    const paint=veil.getContext('2d')!;
+    paint.setTransform(2,0,0,2,320,320);
+    const pattern=art(texture(frost?'hill/castle-frost':'hill/moss'));
+    const erase=(cell:number)=>{
+      const x=(cell%10)*24-108,y=Math.floor(cell/10)*24-108;
+      const edge=paint.createRadialGradient(x,y,13,x,y,31);
+      edge.addColorStop(0,'black');
+      edge.addColorStop(1,'transparent');
+      paint.globalCompositeOperation='destination-out';
+      paint.fillStyle=edge;
+      paint.fillRect(x-31,y-31,62,62);
+    };
+    const coat=()=>{
+      paint.globalCompositeOperation='source-over';
+      paint.clearRect(-160,-160,320,320);
+      if(frost){
+        // 네 유리창만 흐리게 하고 창틀과 등불은 그대로 둔다.
+        for(const x of [-93,7])for(const y of [-110,-8]){
+          const fog=paint.createLinearGradient(x,y,x+70,y+92);
+          fog.addColorStop(0,'#e6f6fff2');
+          fog.addColorStop(.55,'#aecdedcf');
+          fog.addColorStop(1,'#f6ffffeb');
+          paint.fillStyle=fog;
+          paint.fillRect(x,y,88,90);
+          if(pattern.naturalWidth)paint.drawImage(pattern,x,y,88,90);
+        }
+      } else {
+        paint.fillStyle='#475232';
+        paint.fillRect(-132,-132,264,264);
+        if(pattern.naturalWidth)paint.drawImage(pattern,-132,-132,264,264);
+        const edge=paint.createRadialGradient(0,0,68,0,0,131);
+        edge.addColorStop(0,'#000e');
+        edge.addColorStop(1,'transparent');
+        paint.globalCompositeOperation='destination-in';
+        paint.fillStyle=edge;
+        paint.fillRect(-132,-132,264,264);
+      }
+      cleared.forEach(erase);
+    };
+    pattern.onload=coat;
+    coat();
     const clear=(cell:number)=>{
       if(cleared.has(cell))return;
       cleared.add(cell);
+      erase(cell);
       fine=true;
       if (cleared.size>=(step+1)*13) advance();
     };
@@ -307,13 +362,7 @@ export function mechanism(site: string, b: Board): Device {
         if(step!==before)break;
       }
     };
-    render=()=>{
-      for(let i=0;i<100;i++) if(!cleared.has(i)) {
-        ctx.globalAlpha=.73;
-        draw(1,(i%10)*24-108,Math.floor(i/10)*24-108,54,Math.sin(i));
-      }
-      ctx.globalAlpha=1;
-    };
+    render=()=>ctx.drawImage(veil,-160,-160,320,320);
   } else if (['tree','white','tea'].includes(site)) {
     const p:XY[]=site==='tree'?[[18,-121],[56,-59],[-45,6],[65,70]]:[[-102,-86],[6,-38],[-50,42],[88,96]];
     if(site==='white')p.reverse();
@@ -450,6 +499,12 @@ export function mechanism(site: string, b: Board): Device {
     };
   } else if (['wind','cliff','buried'].includes(site)) {
     let balance=-2;
+    const wood=art(texture('trip/plank'));
+    let grain: CanvasPattern | null = null;
+    wood.onload=()=>{
+      grain=ctx.createPattern(wood,'repeat');
+      grain?.setTransform(new DOMMatrix().rotate(90).scale(.28).translate(0,50));
+    };
     tap(x=>{
       const far=Math.abs(balance);
       balance+=x>0?1:-1;
@@ -463,7 +518,7 @@ export function mechanism(site: string, b: Board): Device {
     help=()=>{if(balance)touch(next().at[0],0);};
     render=()=>{
       // 가운데 받침과 굵은 나무 막대
-      for(const [edge,color] of [[5,'#26140a'],[0,'#7c4c26']] as const){
+      for(const [edge,color] of [[5,'#26140a'],[0,grain ?? '#7c4c26']] as const){
         ctx.fillStyle=color;
         ctx.beginPath();
         ctx.moveTo(-9-edge,-6-edge);ctx.lineTo(9+edge,-6-edge);ctx.lineTo(27+edge*1.4,78+edge);ctx.lineTo(-27-edge*1.4,78+edge);

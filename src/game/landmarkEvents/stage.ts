@@ -221,8 +221,14 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       // 마무리 손짓에서 이어진 click은 누르고 있던 시간과 관계없이 흘려보낸다.
       let ready = false;
       layer.addEventListener('pointerdown', () => { ready = performance.now()-solvedAt >= OPENING; }, true);
+      // 문지른 직후에는 브라우저가 다음 탭에도 click을 보내지 않을 수 있다.
+      layer.addEventListener('touchend', e => {
+        if (!ready || !modal.isOpen) return;
+        e.preventDefault();
+        modal.close();
+      }, { passive:false });
       layer.addEventListener('click', e => {
-        if (modal.isOpen && (ready || e.detail===0 && performance.now()-solvedAt >= OPENING)) modal.close();
+        if (modal.isOpen && (ready || (e.detail===0 && performance.now()-solvedAt >= OPENING))) modal.close();
       });
     } });
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
