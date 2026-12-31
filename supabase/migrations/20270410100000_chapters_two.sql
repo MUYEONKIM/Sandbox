@@ -111,6 +111,7 @@ begin
   continue when def ~ 'chapter_(reach|town)';
   foreach x slice 1 in array pairs loop
    continue when x[1]<>name;
+   x:=array[x[1],replace(x[2],chr(13),''),replace(x[3],chr(13),'')];  -- 파일의 줄 끝이 CRLF여도 같다
    was:=def; def:=replace(def,x[2],x[3]);
    if length(was)-length(replace(was,x[2],''))<>length(x[2]) then raise exception 'unexpected body of %: %',name,x[2]; end if;
   end loop;
