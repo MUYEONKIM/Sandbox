@@ -23,12 +23,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/w-puff', 'grow'],
-  2: ['ruin/w-puff', 'fall'],
-  3: ['ruin/w-ear', 'grow'],
-  5: ['ruin/w-puff', 'rise'],
-  6: ['ruin/w-vane', 'shade'],
-  10: ['ruin/w-lean', 'tilt', '열기'],
-  13: ['ruin/w-ear', 'grow'],
-  14: ['ruin/w-vane', 'roll', '불기'],
+  1: ['ruin/w-puff', 'grow', undefined, { do:'turn', direction:'out', how:'맷돌 손잡이를 돌리세요', at:[[.54,.64]] }],
+  2: ['ruin/w-puff', 'fall', undefined, { do:'pull', direction:'right', how:'체를 오른쪽으로 흔드세요', at:[[.42,.53],[.57,.53]] }],
+  3: ['ruin/w-ear', 'grow', undefined, { do:'pour', direction:'down', how:'자루를 기울여 낟알을 부으세요', at:[[.4,.36],[.53,.7]] }],
+  5: ['ruin/w-puff', 'rise', undefined, { watch:[['dust',.5,.5],['light',.43,.35]] }],
+  6: ['ruin/w-vane', 'shade', undefined, { watch:[['blades',.52,.28]] }],
+  10: ['ruin/w-lean', 'tilt', '열기', { do:'page', direction:'left', how:'자루 입구를 왼쪽으로 젖히세요', at:[[.64,.45],[.49,.52]] }],
+  13: ['ruin/w-ear', 'grow', undefined, { watch:[['breeze',.5,.47]], grow:[[.18,.43]] }],
+  14: ['ruin/w-vane', 'roll', '불기', { do:'hold', direction:'out', how:'날개를 꾹 눌러 바람을 보내세요', at:[[.5,.34]] }],
 };

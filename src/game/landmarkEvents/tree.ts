@@ -25,12 +25,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/f-drop', 'fall'],
-  2: ['land/nest', 'rise'],
-  3: ['ruin/wt-shoot', 'grow'],
-  5: ['ruin/f-drop', 'rise'],
-  6: ['ruin/wt-leaves', 'light'],
-  10: ['ruin/wt-nuts', 'roll', '돌려주기'],
-  13: ['ruin/wt-young', 'grow'],
-  14: ['land/cl-nest', 'tilt', '받치기'],
+  1: ['ruin/f-drop', 'fall', undefined, { do:'rub', direction:'down', how:'수액 방울을 아래로 문지르세요', at:[[.51,.5]] }],
+  2: ['land/nest', 'rise', undefined, { do:'page', direction:'left', how:'둥지를 덮은 잎을 옆으로 젖히세요', at:[[.59,.5],[.43,.5]] }],
+  3: ['ruin/wt-shoot', 'grow', undefined, { do:'hold', direction:'out', how:'뿌리 아래를 꾹 누르세요', at:[[.5,.79]], textTop:true }],
+  5: ['ruin/f-drop', 'rise', undefined, { watch:[['glint',.51,.57]], grow:[[.5,.85]] }],
+  6: ['ruin/wt-leaves', 'light', undefined, { watch:[['glint',.73,.37]], grow:[[.28,.42],[.79,.32]], focus:[.66,.5] }],
+  10: ['ruin/wt-nuts', 'roll', '돌려주기', { do:'place', direction:'up', how:'도토리를 다람쥐에게 돌려주세요', at:[[.54,.68],[.61,.35]] }],
+  13: ['ruin/wt-young', 'grow', undefined, { watch:[['light',.51,.49]], grow:[[.3,.73],[.76,.16]], focus:[.33,.5] }],
+  14: ['land/cl-nest', 'tilt', '받치기', { do:'pull', direction:'up', how:'둥지 밑에 바구니를 밀어 넣으세요', at:[[.47,.67],[.56,.44]] }],
 };
