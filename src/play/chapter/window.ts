@@ -80,9 +80,14 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   const back = shell.button('지도', '챕터 지도로', () => {
     sound.play('ui_click');
     // 결과에서는 그 결과를 닫고 지도로 간다
-    if (saga?.run?.stage === 'end') void ask(() => saga!.done(), ends.signal).then((ok) => {
-      if (ok) void show('book');
-    });
+    if (saga?.run?.stage === 'end') {
+      const next = saga.ahead();
+      void ask(() => saga!.done(), ends.signal).then((ok) => {
+        if (!ok) return;
+        if (next) saga!.at = next;
+        void show('book');
+      });
+    }
     else void show('book');
   });
   leave.hidden = back.hidden = true;

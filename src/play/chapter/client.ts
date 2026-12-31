@@ -70,6 +70,13 @@ export class Saga {
   after({ chapter, no }: At): Episode | null {
     return this.episode({ chapter, no: no + 1 }) ?? this.episode({ chapter: chapter + 1, no: 1 }) ?? null;
   }
+  /** 직접 이긴 결과에서 이어서 갈 에피소드. 졌거나 되풀이한 뒤에는 null이라 고른 것이 그대로다 */
+  ahead(): At | null {
+    const run = this.run;
+    if (!run?.end?.won || run.again) return null;
+    const next = run.end.opened.episode ?? this.after(run);
+    return next && this.chapter(next.chapter)?.ready ? { chapter: next.chapter, no: next.no } : null;
+  }
   hero(id: string): ChapterHero | undefined {
     return this.book.heroes[id];
   }
