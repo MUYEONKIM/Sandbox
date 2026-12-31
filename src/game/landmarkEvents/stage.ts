@@ -133,7 +133,7 @@ function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok, r = 30
 }
 
 /** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. line4는 장치의 할 일 한 줄과 큰 단추의 말이다 */
-export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }, tale?: (layer: HTMLElement) => void) {
+export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }, tale?: (layer: HTMLElement, result?: string) => void) {
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
@@ -141,7 +141,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     const life = new AbortController();
     const back = closeOnBack(() => modal.close());
     modal.whenClosed(() => { life.abort(); back(); closed(); });
-    playActivity(site, modal, life.signal, () => { tale?.(box); finish(); });
+    playActivity(site, modal, life.signal, result => { tale?.(box, result); finish(); });
     return modal;
   }
   if (puzzle) box.classList.add('lm-'+site);

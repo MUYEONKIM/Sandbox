@@ -76,10 +76,14 @@
   position:absolute; top:13%; width:min(88vw,720px); bottom:calc(90px + min(30vw,142px));
   display:grid; place-items:center;
 }
+.lm-play.play-pair .act-bar { gap:0; justify-content:flex-start }
+.lm-play.play-pair .act-bar i { width:50% }
+.lm-play.play-last .act-bar::before { content:""; width:50%; background:#ffc545 }
 .play-others {
   position:absolute; inset:0; display:grid; grid-template-columns:repeat(6,1fr);
   grid-template-rows:1fr 1fr var(--size) 1fr 1fr; place-items:center;
 }
+.play-others::before { content:""; grid-area:3/1/4/7 }
 .play-print {
   width:100%; aspect-ratio:1; pointer-events:none;
   mask-image:url('/landmark-events/hands.webp'); mask-size:200% 200%;
@@ -111,6 +115,10 @@
   .play-wall { top:56px; bottom:112px; --size:min(14vw,15dvh) }
 }
 @media (max-width:480px) {
+  .play-wall { --size:28vw; width:96vw }
+  .play-others { grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(6,1fr) }
+  .play-others::before { grid-area:3/2/5/5 }
+  .play-others .play-print { max-width:18vw; max-height:18vw }
   .lm-play .act-how { padding-inline:11px; max-width:calc(100% - 120px) }
   .lm-play .act-how-text { font-size:min(4.25vw,17px) }
 }

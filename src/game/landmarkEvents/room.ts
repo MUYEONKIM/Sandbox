@@ -623,8 +623,8 @@ export class EventRoom {
   }
 
   /** 누른 것의 이름과 글을 띠로 보인다. 서버의 글에는 마침표가 없다 */
-  private tell(a: Action, parent?: HTMLElement) {
-    const text = this.visit?.events[a.event]?.[1];
+  private tell(a: Action, parent?: HTMLElement, result?: string) {
+    const text = result ?? this.visit?.events[a.event]?.[1];
     if (!text) return;
     this.tale = tellTale(parent ? '' : this.title(a.event), parent || /[.?!…]$/.test(text) ? text : text + '.', parent);
     this.telling = a.event;
@@ -972,10 +972,10 @@ export class EventRoom {
         if (!this.stopped && this.pendingSay && this.host.mate()) this.host.say(this.pendingSay);
         this.pendingSay = undefined;
       };
-      const tale = (layer: HTMLElement) => {
+      const tale = (layer: HTMLElement, result?: string) => {
         if (this.stopped) return;
         told = true;
-        this.tell(a, layer);
+        this.tell(a, layer, result);
       };
       const stage = () => {
         if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb },tale);

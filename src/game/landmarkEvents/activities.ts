@@ -614,7 +614,7 @@ function guide(parent: HTMLElement, signal: AbortSignal) {
 }
 
 /** 모든 그림은 놀이를 열 때만 불러온다. 한 화면에 동시에 쓰는 것은 앞뒤 두 장이다. */
-export function playActivity(site: string, modal: Modal, signal: AbortSignal, finish: () => void) {
+export function playActivity(site: string, modal: Modal, signal: AbortSignal, finish: (result: string) => void) {
   const { box } = modal;
   box.classList.add('lm-painting','lm-play');
   const close = element('lm-close', box, 'button');
@@ -626,10 +626,11 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, fi
   loading.style.backgroundImage = 'url(' + base + site + '-play.webp)';
   const round = new AbortController();
   signal.addEventListener('abort', () => round.abort(), { once:true });
+  let result = site === 'old' ? '벽에 손자국이 남는다. 다른 사람에게도 보인다.' : '눈 덮인 마지막 역에 닿는다.';
   const done = () => {
     if (signal.aborted || box.classList.contains('lm-ended')) return;
     box.classList.add('lm-ended');
-    finish();
+    finish(result);
     box.querySelector<HTMLElement>('.act-tale')?.addEventListener('click', () => modal.close());
     if (site !== 'old') {
       box.addEventListener('pointerdown', () => {
@@ -660,13 +661,17 @@ export function playActivity(site: string, modal: Modal, signal: AbortSignal, fi
       stroke?.abort();
       stroke = new AbortController();
       box.replaceChildren(close);
+      box.classList.toggle('play-last',next === done);
+      box.classList.add('play-pair');
       handle({ do:kind, spot:'', button, how, at }, { front:before, back:after, parts:[] },
         { modal, signal:stroke.signal, direction, done:() => { if (!signal.aborted) next(); } });
     };
     signal.addEventListener('abort', () => stroke?.abort(), { once:true });
     if (site === 'tea') {
-      chooseTea(play, photo, i => perform(front, backs[i],
-        ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]]));
+      chooseTea(play, photo, i => {
+        result = i ? '찻물이 장밋빛으로 물든다.' : '맑은 초록빛 찻물이 우러난다.';
+        perform(front, backs[i], ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]]);
+      });
     } else {
       perform(front, backs[0], ['page','left','창밖을 왼쪽으로 미세요','다음 역으로',[.6,.48],[.4,.48]], () => {
         perform(backs[0], backs[1], ['page','right','창밖을 오른쪽으로 미세요','마지막 역으로',[.4,.48],[.6,.48]]);
@@ -718,9 +723,6 @@ function wall({ box, signal, done }: Play) {
     marks.replaceChildren();
     for (const [i,[s,c]] of prints.entries()) {
       const mark = imprint(marks,s,c);
-      // 위아래 두 줄씩 여섯 자리. 가운데는 내 도장이 들어갈 자리다.
-      mark.style.gridRow = String(Math.floor(i/6) + (i<12 ? 1 : 4));
-      mark.style.gridColumn = String(i%6+1);
       mark.style.transform = 'rotate(' + (i*37%35-17) + 'deg)';
     }
   };
