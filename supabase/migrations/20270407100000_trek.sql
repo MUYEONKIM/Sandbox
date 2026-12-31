@@ -81,8 +81,8 @@ insert into public.content_settings(key,value,min_value,max_value,note) values
  ('trek.max',4,2,4,'동료 수 상한'),
  ('trek.eager',3,2,5,'별 카드가 꼭 나오는 팀 크기'),
  ('trek.w_hero',30,0,100,'동료 카드 가중치'),
- ('trek.w_tier',40,0,100,'별 카드 가중치'),
- ('trek.w_item',30,0,100,'물건 카드 가중치'),
+ ('trek.w_tier',60,0,100,'별 카드 가중치'),
+ ('trek.w_item',22,0,100,'물건 카드 가중치'),
  ('trek.tier2_pct',100,100,200,'별 둘 힘(%)'),
  ('trek.tier3_pct',130,100,200,'별 셋 힘(%)'),
  ('trek.bench_heal',15,0,100,'쉬는 사람 회복(%)'),
@@ -95,7 +95,7 @@ insert into public.content_settings(key,value,min_value,max_value,note) values
  ('trek.chest_gear',33,0,100,'보물에 장비가 있을 비율(%)'),
  ('trek.town_gain',40,0,400,'마을 힘 증가폭'),
  ('trek.town_span',400,1,2000,'마을 힘 구간'),
- ('trek.follow',0,0,100,'적이 따라오는 비율(%)')
+ ('trek.follow',100,0,100,'적이 따라오는 비율(%)')
 on conflict(key) do nothing;
 
 create or replace function public.trek_setting(name text, fallback integer)
@@ -177,7 +177,6 @@ returns jsonb language sql immutable set search_path='' as $$
  from jsonb_each(hp) x(k,v);
 $$;
 
--- 1인 동료와 출발한 경우 전투에만 쓸 빈 자리
 create or replace function public.trek_drop(p public.player_treks)
 returns jsonb language plpgsql set search_path='' as $$
 declare q public.player_runs;
@@ -288,7 +287,7 @@ declare
 begin
   if node ? 'foes' then
     select avg(((p.pow0#>>array[k.id, 'atk'])::integer + (p.pow0#>>array[k.id, 'hp'])::integer) / 2)::integer into mean from jsonb_object_keys(p.pow0->'loadout') k(id);
-    node := node || jsonb_build_object('part', (coalesce((node->>'part')::integer, 100) * (100 + greatest(0, mean - 100) * public.trek_setting('follow', 0) / 100) + 50) / 100);
+    node := node || jsonb_build_object('part', (coalesce((node->>'part')::integer, 100) * (100 + greatest(0, mean - 100) * public.trek_setting('follow', 100) / 100) + 50) / 100);
   end if;
   r := public.run_rules(public.trek_pow(p, who), p.land, node);
   -- run_rules also returns everyone outside the loadout, with hp null
@@ -345,7 +344,7 @@ declare
  old_ids text[]:=array(select m->>'id' from jsonb_array_elements(p.offer) m);
  fine boolean:=mode in ('elite','chest'); burn boolean; mark boolean;
  cards jsonb:='[]'; picked jsonb:='[]'; preferred text; card jsonb; i int;
- weights jsonb:=jsonb_build_object('hero',public.trek_setting('w_hero',30),'tier',public.trek_setting('w_tier',40),'item',public.trek_setting('w_item',30));
+ weights jsonb:=jsonb_build_object('hero',public.trek_setting('w_hero',30),'tier',public.trek_setting('w_tier',60),'item',public.trek_setting('w_item',22));
 begin
  if mode not in ('rest','chest','odd') and cardinality(crew)<=public.trek_setting('max',4) then
   select coalesce(jsonb_agg(jsonb_build_object('kind','hero','id','h:'||k,'who',k)),'[]') into cards
@@ -414,14 +413,21 @@ end $$;
 
 
 insert into public.content_trek_stops(land,stop,always,pool,part,hp,elite_part,elite_hp)
-select land,x.* from unnest(array['plain','forest']) land cross join (values
- (1,'{fight,odd}'::text[],'{}'::text[],100,90,100,100),
- (2,'{fight}'::text[],'{odd,chest}'::text[],115,110,100,100),
- (3,'{fight,elite}'::text[],'{rest,odd}'::text[],120,115,130,120),
- (4,'{chest}'::text[],'{fight,elite,odd}'::text[],125,115,135,125),
- (5,'{fight}'::text[],'{rest,elite,odd}'::text[],130,120,140,125),
- (6,'{rest}'::text[],'{elite,chest,fight}'::text[],130,120,145,130),
- (7,'{boss}'::text[],'{}'::text[],130,115,100,100)) x
+values
+ ('plain',1,'{fight,odd}'::text[],'{}'::text[],70,114,54,124),
+ ('plain',2,'{fight}'::text[],'{odd,chest}'::text[],81,140,54,124),
+ ('plain',3,'{fight,elite}'::text[],'{rest,odd}'::text[],84,146,70,149),
+ ('plain',4,'{chest}'::text[],'{fight,elite,odd}'::text[],88,146,73,155),
+ ('plain',5,'{fight}'::text[],'{rest,elite,odd}'::text[],91,152,76,155),
+ ('plain',6,'{rest}'::text[],'{elite,chest,fight}'::text[],91,152,78,161),
+ ('plain',7,'{boss}'::text[],'{}'::text[],90,132,54,124),
+ ('forest',1,'{fight,odd}'::text[],'{}'::text[],95,112,89,125),
+ ('forest',2,'{fight}'::text[],'{odd,chest}'::text[],109,136,89,125),
+ ('forest',3,'{fight,elite}'::text[],'{rest,odd}'::text[],114,143,116,150),
+ ('forest',4,'{chest}'::text[],'{fight,elite,odd}'::text[],119,143,120,156),
+ ('forest',5,'{fight}'::text[],'{rest,elite,odd}'::text[],124,149,125,156),
+ ('forest',6,'{rest}'::text[],'{elite,chest,fight}'::text[],124,149,129,163),
+ ('forest',7,'{boss}'::text[],'{}'::text[],140,143,89,125)
 on conflict(land,stop) do update set part=excluded.part,hp=excluded.hp,elite_part=excluded.elite_part,elite_hp=excluded.elite_hp;
 
 insert into public.content_trek_goals(id,seq,kind,need,text) values
