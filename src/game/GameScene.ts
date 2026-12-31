@@ -1058,6 +1058,8 @@ const STORY_HIDDEN = 0.2;
 const STORY_CLEAR_ALPHA = 0.3;
 /** 다음 자리를 거듭 누른 것으로 보는 시간(ms) */
 const SAME_TAP_MS = 900;
+/** 이만큼(화면 px) 안이면 같은 자리를 다시 누른 것이다 */
+const SAME_SPOT_PX = 30;
 /** 방에 들어선 뒤 이야기의 다음 자리를 이만큼까지 기다린다 */
 const STORY_WAIT_MS = 6000;
 /** 저절로 걷다가 멈췄을 때 다시 걸어 보는 간격(ms), 같은 칸에서 해 보는 횟수, 사람이나 다음 자리를 기다리는 횟수 */
@@ -2995,7 +2997,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (pointer.rightButtonDown()) void this.collectBlock();
       else if (pointer.leftButtonDown() && !this.clickMonster() && !this.clickNpc()) {
         const at = this.pointerWorld();
-        if (this.tapMark(at.x, at.y, false)) return;
+        this.sameWalk = this.walksOn(at.x, at.y);
+        if (!this.sameWalk && this.tapMark(at.x, at.y, false)) return;
         if (this.orchard?.click(this.me.tile, at.x, at.y) || this.clickRanch(at.x, at.y)) return;
         if (this.clickDoor(at.x, at.y) || this.tapWalkDoor(at.x, at.y, true)) return;
         // 들고 있는 블록을 놓을 수 있는 칸이면 놓기가 먼저다. 아니면 문, 문의 이름, 고리를 누른 것은 그리로 간다.
@@ -3011,7 +3014,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         if (this.eventRoom && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.seated) this.standUp();
-          this.walkTo({ x: Math.floor(g.gx), y: Math.floor(g.gy) });
+          this.walkFloor({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y);
           return;
         }
         if (!placing && !this.inventory.memoSelected && !this.inventory.selectedArm && (!held || isBlockItem(held.id)) && this.clickWorkGround(at.x, at.y)) return;
@@ -7416,6 +7419,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private advancePlayer(delta: number) {
     const wasMoving = this.me.moving;
     this.me.update(delta);
+    if (wasMoving) this.movedAt = this.time.now;
     if (this.traveling || this.down) return;
     if (this.doorPass) {
       this.advanceDoorPass();
@@ -7755,7 +7759,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.treeGoal = false;
     this.fuelGoal = false;
     this.mobGoal = null;
-    if (this.tapMark(wx, wy, true)) return;
+    this.sameWalk = this.walksOn(wx, wy);
+    if (!this.sameWalk && this.tapMark(wx, wy, true)) return;
     // 모험 맵: 몬스터를 누르면 그 옆 칸까지 걸어가 싸운다(기획 19장 3번). 누른 자리로 본다.
     if (this.clickMonster(wx, wy)) return;
     // NPC를 누르면 말을 건다(범위 밖이면 범위 안까지 걸어가서). 블록 놓기보다 먼저다.
@@ -7771,7 +7776,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const g = this.groundAtPoint(wx, wy);
     const goal = { x: Math.floor(g.gx), y: Math.floor(g.gy) };
     // 문이나 길 끝에 펫이 서 있어도 나가는 쪽이 먼저 눌린다. 야영지의 돌문 안쪽도 같다.
-    const leaves = this.walkDoors.some((d) => d.contains(wx, wy)) || this.plays.onGate(wx, wy) || this.world.portalAt(goal.x, goal.y) !== undefined;
+    const leaves = this.walkDoors.some((d) => this.onDoor(d, wx, wy)) || this.plays.onGate(wx, wy) || this.world.portalAt(goal.x, goal.y) !== undefined;
     if (!leaves && this.clickPet(wx, wy)) return;
     if (this.clickFriend(wx, wy)) return;
     if (this.tapRoomSwitch(wx, wy)) return;
@@ -7814,7 +7819,32 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 손이 닿지 않는 앉을 자리를 눌렀으면 옆 칸까지 걸어가서 앉는다.
     if (propSeatAt(this.mapId, goal.x, goal.y) || (isTower(this.mapId) && this.usableAt(goal)?.kind === 'seat')) this.seatGoal = goal;
     if (this.pulling && !this.seatGoal && !this.walksTo(goal)) return;
-    this.walkTo(goal);
+    this.walkFloor(goal, wx, wy);
+  }
+
+  /** 바닥을 눌렀다: 그 칸으로 걷는다. 걸음을 이어 가던 것이면 포탈 칸이어도 그 앞에서 멈춘다 */
+  private walkFloor(goal: Tile, wx: number, wy: number) {
+    this.walkTo((this.sameWalk && this.world.crossingAt(goal.x, goal.y)?.landing) || goal);
+    this.floorTap = { ...this.screenAt(wx, wy), at: this.time.now };
+  }
+
+  /** 바닥을 눌러 걷기 시작한 화면 자리와 때, 마지막으로 걷던 때, 이번 누르기가 그 걸음을 이어 가는 것인지 */
+  private floorTap?: { x: number; y: number; at: number };
+  private movedAt = 0;
+  private sameWalk = false;
+
+  private screenAt(wx: number, wy: number) {
+    const { worldView, zoom } = this.cameras.main;
+    return { x: (wx - worldView.x) * zoom, y: (wy - worldView.y) * zoom };
+  }
+
+  /** 걷는 중이나 막 멈춘 때에 같은 자리를 거듭 눌렀다. 화면이 따라 움직여 문이나 고리가 손가락 밑으로 들어와도 그리로 나가지 않고 바닥으로 본다 */
+  private walksOn(wx: number, wy: number) {
+    const last = this.floorTap;
+    this.floorTap = undefined;
+    if (!last || this.time.now - Math.max(last.at, this.movedAt) > SAME_TAP_MS) return false;
+    const at = this.screenAt(wx, wy);
+    return Math.hypot(at.x - last.x, at.y - last.y) < SAME_SPOT_PX;
   }
 
   /** 당기기에서 짧게 눌러 걸어가는 칸: 문과 포탈, 우편함, 떨어진 물건. 빈 땅은 당겨서 가고, 길 끝은 고리와 이름만 누른다(tapRing). */
@@ -12220,15 +12250,32 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 휴대폰에서 문 그림을 눌렀다: 그 문 칸(누른 곳에 가까운 쪽)의 문 앞 칸으로 걸어가 넘어간다. 이미 문 앞 칸이면 바로 넘어간다. 문을 눌렀으면 true
    */
   private tapWalkDoor(wx: number, wy: number, landmarkOnly = false) {
+    if (this.sameWalk) return false;
     const door =
       this.exitAt(wx, wy) ??
-      this.walkDoors.find((d) => d.contains(wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to))) ??
+      this.walkDoors.find((d) => this.onDoor(d, wx, wy) && (!landmarkOnly || d === this.exitDoor || isLandmarkRoom(this.mapId) || isLandmarkRoom(d.portals[0]?.to))) ??
       // 건물의 이름, 문이 안 보이는 방향에서는 건물 그 자체: 어느 방향에서나 들어갈 수 있다.
       (landmarkOnly ? undefined : this.doorSigns.find(({ tag, door: d, base }) => (tag && this.tagAt(tag, wx, wy)) || (!d.images[0].visible && this.onBase(base, wx, wy)))?.door);
     if (!door) return false;
     if (this.seated) this.standUp();
     this.goDoor(door, wx);
     return true;
+  }
+
+  /**
+   * 맵 좌표가 그 문을 누른 것인지. 앞벽의 나가는 문은 방 안쪽을 가리고 서므로 그림이 있는 자리만 문이다: 아치 둘레로 보이는 바닥을 누르면 그 바닥으로 걷는다.
+   * 내가 뒤에 있어 문이 비쳐 보이는 동안에는 비친 바닥이 먼저다(문 바로 앞 칸은 문).
+   */
+  private onDoor(door: WalkDoor, wx: number, wy: number) {
+    if (!door.contains(wx, wy)) return false;
+    if (!door.portals[0]?.front) return true;
+    const [image] = door.images;
+    if (!this.imageHit(image, wx, wy)) return false;
+    if (image.alpha >= 1) return true;
+    const { gx, gy } = this.groundAtPoint(wx, wy);
+    const x = Math.floor(gx);
+    const y = Math.floor(gy);
+    return !this.world.isWalkable(x, y) || door.portals.some(({ landing }) => landing.x === x && landing.y === y);
   }
 
   /** 맵 좌표의 땅이 그 건물의 바닥인지 */
@@ -12245,6 +12292,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 포탈과 길 끝의 고리나 그 이름을 눌렀다: 그 칸까지 걸어가 넘어간다. 무기를 들고 싸우는 맵의 마우스는 공격이 먼저다. */
   private tapRing(wx: number, wy: number, touch: boolean) {
+    if (this.sameWalk) return false;
     if (!touch && this.inventory.selectedArm && (this.mapId === 'forest' || isAdventure(this.mapId))) return false;
     const ring = this.portalSprites.find(
       ({ portal, image, tag, exit }) =>
@@ -12347,7 +12395,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const at = { x: (wx - worldView.x) * zoom, y: (wy - worldView.y) * zoom, until: this.time.now + SAME_TAP_MS };
     const last = this.storyTap;
     // 다음 자리를 누르면 걷느라 화면이 움직인다. 거듭 누른 것이 옆의 바닥으로 새지 않게 한 번으로 본다
-    if (last && this.time.now < last.until && Math.hypot(at.x - last.x, at.y - last.y) < 30) {
+    if (last && this.time.now < last.until && Math.hypot(at.x - last.x, at.y - last.y) < SAME_SPOT_PX) {
       if (this.trailFirst) this.goTrail();
       return true;
     }
