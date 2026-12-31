@@ -62,7 +62,7 @@ export function endPage(stage: Stage): Page {
     const up = h.now.level > h.was.level;
     const grew = up ? ([[ATK, '공격', h.now.stats.atk - h.was.stats.atk], [DEF, '방어', h.now.stats.def - h.was.stats.def], [HP, '체력', h.now.stats.hp - h.was.stats.hp]] as const).map(([m, name, n]) => `<span>${m}${name}<b>+${num(n)}</b></span>`).join('') : `<span>경험치<b>+${num(h.xp)}</b></span>`;
     const got = end.shards[h.id]?.got ?? 0;
-    return `<div class="ch-one ${up ? 'rose' : ''}" data-id="${h.id}" style="--i:${i}"><span class="ch-stand">${standing(h.id, i, up)}</span><b class="nm">${short(h.name)}</b><span class="ch-to"><small>Lv.</small><b>${h.was.level}</b>${up ? `${TO}<b class="up">${h.now.level}</b>` : ''}</span>${h.capped ? '<span class="ch-cap">가장 높은 레벨</span>' : gauge(up ? 0 : ratio(h.was), ratio(h.now), i % 2)}<span class="ch-grew">${grew}</span><span class="ch-shard">${got ? `${shard}<small>조각</small><b>+${got}</b>` : ''}</span></div>`;
+    return `<div class="ch-one ${up ? 'rose' : ''}" data-id="${h.id}" style="--i:${i}"><span class="ch-stand">${standing(h.id, i, up)}</span><b class="nm">${short(h.name)}</b><span class="ch-to"><small>Lv.</small><b>${h.was.level}</b>${up ? `${TO}<b class="up">${h.now.level}</b>` : ''}</span>${h.capped ? `<span class="ch-cap">${saga.hero(h.id)?.up ? '레벨 상한' : '가장 높은 레벨'}</span>` : gauge(up ? 0 : ratio(h.was), ratio(h.now), i % 2)}<span class="ch-grew">${grew}</span><span class="ch-shard">${got ? `${shard}<small>조각</small><b>+${got}</b>` : ''}</span></div>`;
   };
   const news = [
     ...(end.opened.chapter ? [`<span class="ch-new">${ink('stroke', 3, '--c:var(--clot)')}<b>${end.opened.chapter}챕터 ${saga.chapter(end.opened.chapter)?.name ?? ''}</b><small>열림</small></span>`] : []),
