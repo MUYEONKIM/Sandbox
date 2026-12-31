@@ -104,9 +104,11 @@ begin
      where h.player=p.player and h.guest=d->>'shadowUntil' and h.met_at is not null)));
   end if;
  end if;
- return (d-'shadowUntil'-'battle'-'slot')||jsonb_build_object(
-  'id',j.guest,'act',j.act,'step',j.step,'place',j.place,'kind',j.kind,'line',j.todo,'todo',j.todo,
-  'started',p.journey_started,'goals',goals,'time',timely,'ready',timely and (goals='[]' or public.quest_ready(goals)));
+ d:=d||jsonb_build_object('ready',timely and (goals='[]' or public.quest_ready(goals)));
+ return (d-'shadowUntil'-'battle'-'slot'-'deliver')||jsonb_build_object(
+  'id',j.guest,'act',j.act,'step',j.step,'place',j.place,'kind',j.kind,'line',j.todo,
+  'todo',case when d->>'ready'='true' then coalesce(d->>'deliver',j.todo) else j.todo end,
+  'started',p.journey_started,'goals',goals,'time',timely);
 end $$;
 
 -- 마을 부탁과 같은 승리 판정으로, 그때 싸운 무리만 센다.
@@ -219,6 +221,7 @@ returns public.player_guest_fights language plpgsql set search_path='' as $$
 declare
  t public.player_treks; f public.player_guest_fights; b jsonb:=j.detail->'battle';
  node jsonb; roster jsonb; mate jsonb; r jsonb; spare text; power int; charge int;
+ scale int; health int; curve jsonb:=b->'curve';
 begin
  roster:=public.trek_roster(uid);
  select min(h.hero) into spare from public.content_hero_roster h
@@ -247,8 +250,19 @@ begin
  node:=jsonb_build_object('kind','fight','floor',1,'foes',b->'foes');
  t.road:=jsonb_build_array(node);
  r:=public.trek_rules(t,node);
+ -- 다음 판이 없으므로 끝난 뒤 쓰러진 자리의 체력을 다시 채우지 않는다.
+ r:=jsonb_set(r,'{cfg,revive}','0');
  -- 한 판에 필요한 힘만 맞춘다. 지역의 층별 효과는 가져오지 않는다.
- power:=greatest(1,(((t.pow0#>>'{me,atk}')::int+(t.pow0#>>'{me,hp}')::int)*coalesce((b->>'power')::int,55)+100)/200);
+ -- 두 기준점 사이에서 공격과 체력을 따로 조절한다. 기준점 밖에서도 같은 기울기를 따른다.
+ scale:=((t.pow0#>>'{me,atk}')::int+(t.pow0#>>'{me,hp}')::int)/2;
+ power:=scale;
+ if curve is not null then
+  power:=greatest(1,round((curve->>0)::numeric+((curve->>2)::numeric-(curve->>0)::numeric)*(scale-100)/22)::int);
+  health:=greatest(1,round((curve->>1)::numeric+((curve->>3)::numeric-(curve->>1)::numeric)*(scale-100)/22)::int);
+  r:=jsonb_set(r,'{foes}',(select jsonb_object_agg(x.key,
+   x.value||jsonb_build_object('hp',greatest(1,round((x.value->>'hp')::numeric*health/power)::int))
+   ||coalesce(b->'patterns'->x.key,'{}')) from jsonb_each(r->'foes') x));
+ end if;
  r:=jsonb_set(r,'{steps,0}',jsonb_build_object('always',jsonb_build_array('fight'),'one_of','[]'::jsonb,'early',power));
  t:=public.trek_fit(t,r);
  f.player:=uid; f.guest:=j.guest; f.act:=j.act; f.step:=j.step; f.fight:=t.id;

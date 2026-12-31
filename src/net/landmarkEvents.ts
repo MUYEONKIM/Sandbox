@@ -24,7 +24,7 @@ export interface Act {
   hint: string;
   before: import('./heartScene').HeartLine[];
   after: import('./heartScene').HeartLine[];
-  view?: { scene: keyof typeof import('../view3d/scenes').scenes; lines: string[] };
+  view?: { scene: keyof typeof import('../view3d/scenes').scenes; lines: string[]; journey?: boolean };
   join?: import('./heartScene').HeartScene['join'];
 }
 
