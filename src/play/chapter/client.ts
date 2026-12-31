@@ -155,10 +155,24 @@ export class Saga {
     const got = await this.send(() => chapterNext(id, step, front));
     this.adopt(got.run, got.rules);
   }
-  async quit() {
-    const { id } = this.r;
+  /** 그만두는 중에는 저절로도 수를 두지 않는다 */
+  leaving = false;
+  /** 하던 전투를 멈추고 둔 수를 다 보낸 뒤에 그만둔다. 그 수로 에피소드가 끝났으면 그만두지 않고 false(결과를 본다) */
+  async quit(): Promise<boolean> {
+    const { id, stage } = this.r;
+    if (stage === 'fight' && this.fighting) {
+      const { trip, run, shut } = this.fighting;
+      trip.close();
+      await trip.flush();
+      await trip.flush();
+      shut();
+      const ended = run();
+      if (ended) this.adopt(ended);
+      if (ended?.stage === 'end') return false;
+    }
     const got = await this.send(() => chapterQuit(id));
     this.adopt(got.run, got.rules);
+    return true;
   }
   /** 결과를 닫고 목록을 새로 받는다 */
   async done() {
@@ -216,14 +230,17 @@ export class Saga {
     }));
   }
 
-  private fighting: { trip: TripRun; run: () => ChapterRun | null } | null = null;
+  private fighting: { trip: TripRun; run: () => ChapterRun | null; shut: () => void } | null = null;
   /** 하는 전투 */
   fight(): TripRun {
     const { fight, region } = this.r;
     if (!fight || !this.rules) throw new TripError('not now');
     let ended: ChapterRun | null = null;
+    let shut = false;
     const trip = TripRun.along({ rules: this.rules, words: this.book.words, run: fight.run, teams: [] }, region, {
       send: async (id, after, picks) => {
+        // 그만둔 싸움의 움직임이 끝나며 늦게 놓인 수
+        if (shut) throw new TripError('not now');
         const { row, run } = await chapterMoves(id, after, picks);
         if (run && row!.status === 'won') refreshHunt();
         ended = run ?? ended;
@@ -239,7 +256,7 @@ export class Saga {
         return { rules: this.rules!, words: book.words, run: this.run?.fight?.run ?? null, teams: [] };
       },
     });
-    this.fighting = { trip, run: () => ended };
+    this.fighting = { trip, run: () => ended, shut: () => void (shut = true) };
     return trip;
   }
   /** 전투가 끝난 뒤: 남은 것을 보내고 run을 새로 한다. 끊겨서 결과를 받지 못했으면 false(다시 부른다) */

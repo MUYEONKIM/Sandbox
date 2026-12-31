@@ -82,7 +82,7 @@ export function fightPage(stage: Stage): Page {
   function auto(): string | null {
     const { rules } = trip;
     const s = trip.state;
-    if (!s?.fight || s.phase !== 'fight') return null;
+    if (saga.leaving || !s?.fight || s.phase !== 'fight') return null;
     if (s.fight.turn !== turn) {
       turn = s.fight.turn;
       plan = null;
@@ -113,7 +113,7 @@ export function fightPage(stage: Stage): Page {
         return;
       }
     }
-    if (!signal.aborted) stage.next();
+    if (!signal.aborted && !saga.leaving) stage.next();
   }
   function draw() {
     if (signal.aborted) return;

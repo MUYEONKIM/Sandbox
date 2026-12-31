@@ -176,10 +176,19 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     box.button('계속하기', () => undefined, true);
     box.button('그만두기', async () => {
       const { signal } = ends;
-      if (await ask(async () => {
-        await saga!.quit();
-        await saga!.done();
-      }, signal)) void show('book');
+      const el = root.host as HTMLElement;
+      const fighting = saga!.run?.stage === 'fight';
+      let quit = false;
+      saga!.leaving = el.inert = true;
+      const ok = await ask(async () => {
+        quit = await saga!.quit();
+        if (quit) await saga!.done();
+      }, signal);
+      // 그만두지 못했으면 멈춘 싸움을 서버의 판으로 다시 연다
+      if (!ok && fighting && !signal.aborted && modal.isOpen) await saga!.reload().catch(() => undefined);
+      saga!.leaving = el.inert = false;
+      if (ok) void show(quit ? 'book' : undefined);
+      else if (fighting && !signal.aborted && modal.isOpen) void show();
     });
   }
 

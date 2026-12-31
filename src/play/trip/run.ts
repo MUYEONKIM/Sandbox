@@ -374,7 +374,11 @@ export class TripRun {
 
   /** 서버의 판과 값으로 다시 시작한다 */
   async reopen() {
-    if (this.closed) return;
+    if (this.closed) {
+      // 닫힌 뒤에 거절된 수는 버린다. 두면 쉬지 않고 다시 보낸다
+      this.queue = [];
+      return;
+    }
     try {
       const plain = this.plain && !this.road ? await plainOpen() : null;
       const book = this.road ? await this.road.open() : this.plain ? plain && { rules: plain.rules, words: plain.words, run: plain.me.fight?.run ?? null, teams: [] } : await openTrip();
