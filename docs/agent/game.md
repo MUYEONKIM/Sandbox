@@ -19,6 +19,7 @@
 - [game/adventure.md](game/adventure.md): 예전 모험. 모험 맵, 몬스터, 장신구, 밝기와 등불.
 - [game/trip.md](game/trip.md): 동료 원정. 갈림길 판, 작은 맵, 전투 규칙, 동료, 장비, 도시락, 지도, 야영지, 평원 걷기.
 - [game/trek.md](game/trek.md): 깊은 원정(시험판)의 서버와 균형. 화면은 `game/trip.md`의 '깊은 원정'.
+- [game/chapters.md](game/chapters.md): 챕터 원정. 에피소드, 동료의 레벨, 되풀이, 돌문에서 여는 화면.
 
 ## 좌표
 
