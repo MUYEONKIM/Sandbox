@@ -23,7 +23,10 @@ type Tile = { x: number; y: number };
 type Spot = Tile & { id: string; stand: readonly [number, number] };
 export type Script = Record<string, Record<string, readonly [number, string, boolean?]>>;
 type Movement = 'tilt' | 'rise' | 'fall' | 'grow' | 'roll' | 'slide' | 'light' | 'shade';
-export type Cues = Partial<Record<number, readonly [SpriteName, Movement, string?, Painting?]>>;
+/** 방에 이미 물건이 있는 곳은 그 위에 도트를 더 올리지 않는다. */
+export const onMap = (painting: Painting, button?: string) => [undefined, undefined, button, painting] as const;
+export type Cues = Partial<Record<number,
+  readonly [SpriteName, Movement, string?, Painting?] | ReturnType<typeof onMap>>>;
 /** wait: 아직 때가 아니라 살펴보기만 되는 자리의 귀띔 */
 type Action = Tile & { stand: Tile; event: number; verb: string; wait?: string };
 type Strip = Phaser.GameObjects.Image;
@@ -163,7 +166,10 @@ export class EventRoom {
     }).catch(() => {});
     this.spots = spots;
     this.script = script;
-    const props = Object.values(script[map]).flatMap(([index]) => cues[index] ? [cues[index]![0]] : []);
+    const props = Object.values(script[map]).flatMap(([index]) => {
+      const name = cues[index]?.[0];
+      return name ? [name] : [];
+    });
     if (props.length) await ensureSprites(props);
     if (!this.stopped) await this.refresh();
   }
@@ -634,7 +640,7 @@ export class EventRoom {
   /** 한 소품에 붙은 그림만 움직이고 멈춘 뒤에는 트윈을 남기지 않는다. */
   private object(a: Action, moving: boolean) {
     const cue = this.cues[a.event];
-    if (!cue) return false;
+    if (!cue?.[0]) return false;
     const [name, motion] = cue;
     const p = center(a), scene = this.host.scene;
     const size = a.event===this.lasting ? 50 : moving ? 48 : 32;
@@ -933,8 +939,12 @@ export class EventRoom {
       });
     };
     if (painting) {
-      this.modal = openPainting(this.site, event, painting, this.cues[event]?.[2] ?? a.verb, this.sky.src, (box, signal) => {
+      this.modal = openPainting(this.site, event, painting, this.cues[event]?.[2] ?? a.verb, this.sky.src, (box, signal, auto) => {
         if (event === this.lasting) this.illuminate(a);
+        if (this.site === 'wreck' && event === 1) this.host.nap(a);
+        // 직접 두드려 답하거나 큰 단추로 등불을 다시 켠다.
+        if (this.site === 'wreck' && event === 10 && auto)
+          this.illuminate(this.actions.find(spot => spot.event === 3) ?? a);
         if ([5,6,13].includes(event) && v.allowed.includes(event)) {
           this.effect = a;
           this.relayout();

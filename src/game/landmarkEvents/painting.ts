@@ -5,7 +5,8 @@ import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { closeOnBack } from '../../view3d/look';
 
-type Motion = 'light' | 'glint' | 'drop' | 'shimmer';
+type Motion = 'light' | 'glint' | 'drop' | 'shimmer' | 'flicker' | 'blink' | 'sweep' | 'aurora' | 'haze'
+  | 'current' | 'dust' | 'rain' | 'snow' | 'breeze' | 'blades' | 'swim' | 'leap' | 'tumble';
 export type Painting =
   | { do: Hand['do']; how: string; at: Point[]; direction?: Reveal; textTop?: boolean }
   | { watch: [Motion, number, number][]; focus?: Point; grow?: Point[] };
@@ -17,12 +18,15 @@ function picture(name: string) {
 }
 
 /** 끌어서 둘러볼 때만 화면마다 한 번씩 그림을 옮긴다. */
-function watch(box: HTMLElement, art: HTMLImageElement, clear: HTMLImageElement | undefined, scene: Extract<Painting, { watch: unknown }>, signal: AbortSignal, done: () => void) {
+function watch(box: HTMLElement, art: HTMLImageElement, clear: HTMLImageElement | undefined, moving: HTMLImageElement | undefined,
+  scene: Extract<Painting, { watch: unknown }>, signal: AbortSignal, done: () => void) {
   const field = element('lm-pan', box);
   field.append(clear ?? art);
   for (const [kind, x, y] of scene.watch) {
     const part = element('lm-' + kind, field);
-    if (kind === 'drop') {
+    if (moving && isCutout(kind)) {
+      part.append(moving);
+    } else if (kind === 'drop') {
       // 원화 속 물방울과 그 옆의 빈 배경을 같은 그림에서 잘라 쓴다.
       part.style.setProperty('--art', 'url(' + art.src + ')');
       part.style.backgroundPosition = (x-.058)/.96*100 + '% ' + (y-.04)/.92*100 + '%';
@@ -54,6 +58,7 @@ function watch(box: HTMLElement, art: HTMLImageElement, clear: HTMLImageElement 
   if (clear && scene.grow) {
     const layers = scene.grow.map((origin, i) => {
       const layer = reveal(field, art.src, 'out');
+      clear.after(layer.mask);
       layer.grow(origin, 320 + i*520, 3500);
       return layer.mask;
     });
@@ -83,8 +88,10 @@ function watch(box: HTMLElement, art: HTMLImageElement, clear: HTMLImageElement 
   }, { once:true });
 }
 
+const isCutout = (kind: Motion) => kind === 'swim' || kind === 'leap' || kind === 'tumble';
+
 export function openPainting(site: string, event: number, scene: Painting, verb: string, sky: string,
-  finish: (box: HTMLElement, signal: AbortSignal) => void, failed: () => void) {
+  finish: (box: HTMLElement, signal: AbortSignal, auto: boolean) => void, failed: () => void) {
   const modal = new Modal(document.getElementById('hud')!, 'lm-stage lm-painting', '', 'paper');
   const { box } = modal;
   const cover = element('lm-view lm-loading', box);
@@ -99,10 +106,10 @@ export function openPainting(site: string, event: number, scene: Painting, verb:
     life.abort();
     unhook();
   });
-  const done = () => {
+  const done = (auto = false) => {
     box.classList.add('lm-ended');
     if ('do' in scene && scene.textTop) box.classList.add('lm-text-top');
-    finish(box, life.signal);
+    finish(box, life.signal, auto);
     // 끝낸 손짓에서 이어지는 click은 흘려보낸다. 글이 뜬 뒤에도 끌어서 볼 수 있다.
     let start: PointerEvent | undefined;
     box.onpointerdown = e => { start = e; };
@@ -116,9 +123,10 @@ export function openPainting(site: string, event: number, scene: Painting, verb:
   const load = async () => {
     if ('watch' in scene) {
       const clear = scene.grow && !matchMedia('(prefers-reduced-motion: reduce)').matches ? picture(name + 'a') : undefined;
-      await Promise.all([front.decode(), clear?.decode()]);
+      const moving = scene.watch.some(([kind]) => isCutout(kind)) ? picture(name + 'p') : undefined;
+      await Promise.all([front.decode(), clear?.decode(), moving?.decode()]);
       if (!modal.isOpen) return;
-      watch(box, front, clear, scene, life.signal, done);
+      watch(box, front, clear, moving, scene, life.signal, done);
     } else {
       const back = picture(name + 'b');
       const [{ handle }] = await Promise.all([import('../landmarkGuests/hand'), front.decode(), back.decode()]);

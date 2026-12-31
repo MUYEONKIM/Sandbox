@@ -66,7 +66,7 @@ interface Painting {
   modal: Modal;
   signal: AbortSignal;
   direction?: Reveal;
-  done(): void;
+  done(auto: boolean): void;
 }
 
 /** 그림 기준 좌표. 좁은 화면은 지금 잡을 부분을 따라 잘라 내고, 손을 댄 동안은 고정한다. */
@@ -161,7 +161,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     width = 1280 * scale;
     height = 800 * scale;
     let [u,v] = handlePoint();
-    if (place || (painting && kind === 'pull')) {
+    if (place || (painting && (kind === 'pull' || kind === 'page' || kind === 'pour'))) {
       u = (u+end()[0])/2;
       v = (v+end()[1])/2;
     }
@@ -175,7 +175,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     view.style.backgroundPosition = x+'px '+y+'px';
     if (layers) {
       const spot = ([a,b]: Point): Point => [x+a*width, y+b*height];
-      layers.layout(w, h, spot(target()), spot(end()));
+      layers.layout(w, h, spot(at[0]), spot(at[at.length-1]));
       layers.image.style.backgroundSize = view.style.backgroundSize;
       layers.image.style.backgroundPosition = view.style.backgroundPosition;
     }
@@ -200,7 +200,9 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       goal.style.transform = 'translate(' + (x+width*a) + 'px,' + (y+height*b) + 'px)';
     }
     if (!ctx) {
-      layers?.draw(progress);
+      // 옮기는 동안에도 목적지에 다가간 만큼 그림이 열린다.
+      const part = place && moving ? clamp(1-distance(moving,end()) / (distance(target(),end()) || 1)) : 0;
+      layers?.draw(progress + 2*part/at.length);
       return;
     }
     ctx.clearRect(0,0,wide,tall);
@@ -293,7 +295,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     field.hidden = true;
     if (typeof after !== 'function') {
       clearInterval(timer);
-      after.done();
+      after.done(!!autoAt);
       return;
     }
     close.hidden = true;
