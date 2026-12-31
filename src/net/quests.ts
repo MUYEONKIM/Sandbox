@@ -20,6 +20,8 @@ export interface Entry {
   goals: Goal[];
   next: string;
   ready: boolean;
+  /** 지금 단계의 할 일 한 줄. 예전 서버와 끝낸 부탁에는 없다 */
+  todo?: string | null;
 }
 interface Book {
   active: Entry[];
@@ -65,6 +67,8 @@ class Quests {
     return data;
   }
   failed?: () => void;
+  /** 목록에서 그 사람에게 가려고 눌렀다: 그 사람을 비추거나 지도에서 짚는다(GameScene) */
+  aim?: (person: string) => void;
   apply?: (changes: Array<{ kind: string; item: string; left: number; left_stack?: number; label?: string; gain?: number }>) => void;
   async next(scene: QuestScene, picks: Record<string,string>) {
     const { data } = await supabase.rpc('quest_next', { quest: scene.quest, picks: { ...picks, _ticket: scene.ticket } });

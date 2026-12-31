@@ -7,8 +7,12 @@ import { noise } from '../art/workGround';
 import { chartHere, CHART_NAMES, cityAtlas, cityPlace, citySights } from '../game/cityAtlas';
 import { continent, TOWN, type Continent, type ContinentId, type ContinentSpot } from '../game/continent';
 import { hillMap, isHillMap } from '../game/hillMaps';
+import { VILLAGE_DOORS } from '../game/maps';
+import { talkId } from '../game/npcLines';
+import { NPCS } from '../game/npcs';
 import { wayEnds } from '../game/waySigns';
 import type { Tile } from '../game/world';
+import { arrowUrl } from '../art/guideArt';
 import { spriteUrl } from '../art/sprites';
 import { sound } from '../sound/engine';
 import { paintCity } from './cityMapArt';
@@ -119,6 +123,37 @@ export interface WorldMapState {
   visited: ReadonlySet<string>;
 }
 
+/** 대륙 지도에서 짚어 보일 맵과 칸 */
+export interface MapPin {
+  map: ContinentId;
+  x: number;
+  y: number;
+}
+
+/** 그 사람이 그 맵에 있으면 지도 위의 자리. 주민은 시간표를 본다. 건물 안이면 그 건물의 문이다 */
+export function personPin(id: string, map: string, ms: number): MapPin | undefined {
+  let tile: Tile | undefined = NPCS[map as keyof typeof NPCS]?.find((npc) => talkId(npc.id) === id);
+  if (id.startsWith('resident_')) {
+    const leg = map === TOWN ? residentLeg(id, ms) : isCityMap(map) ? residentCityLeg(id, map, ms) : isRoomMap(map) ? residentRoomLeg(id, map, ms) : null;
+    if (!leg || !(leg.to.kind === 'spot' || leg.to.kind === 'seat' || leg.through)) return undefined;
+    if (leg.to.kind === 'spot') tile = leg.to;
+  }
+  const door = VILLAGE_DOORS.find(({ to }) => to === map)?.front;
+  const spot = (at: ContinentId) => {
+    const size = (continent().spots.get(at) ?? cityAtlas().spots.get(at))?.size ?? 0;
+    return { map: at, x: tile?.x ?? size / 2, y: tile?.y ?? size / 2 };
+  };
+  if (map === TOWN) return spot(TOWN);
+  return cityPlace(map, spot(map as ContinentId)) ?? (isHillMap(map) ? spot(map as ContinentId) : { map: TOWN, ...(door ?? townCenter()) });
+}
+
+const townCenter = () => {
+  const half = (continent().spots.get(TOWN)?.size ?? 0) / 2;
+  return { x: half, y: half };
+};
+
+const pinChart = (pin: MapPin): ChartId => (continent().spots.has(pin.map) ? 'land' : 'city');
+
 interface Frame {
   small: boolean;
   /** 지도 좌표(맵 칸) → 그림판 픽셀 */
@@ -151,6 +186,8 @@ export class WorldMap {
   private readonly names: HTMLElement;
   private open = false;
   private state: WorldMapState | null = null;
+  /** 짚어 보일 자리(하던 이야기의 랜드마크). 닫으면 없어진다 */
+  private pin?: MapPin;
   private frame: Frame | null = null;
   /** 밑그림을 마지막으로 구운 조건(다녀온 목록, 지금 맵, 크기). 같으면 굽지 않는다. */
   private baseKey = '';
@@ -224,10 +261,13 @@ export class WorldMap {
   }
 
   /** 연다. 이미 열려 있으면 지금 상태로 맞춘다. */
-  show(state: WorldMapState) {
-    const home = chartHere(state.now);
+  show(state: WorldMapState, pin?: MapPin) {
+    const home = pin ? pinChart(pin) : chartHere(state.now);
     if (!home) return;
+    this.pin = pin;
+    if (pin) this.baseKey = '';
     const opening = !this.open;
+    if (pin) this.view = home;
     if (opening) {
       if (quests.book && Object.keys(quests.book.marks).some(id => id.startsWith('resident_'))) this.baseKey = '';
       this.view = home;
@@ -242,7 +282,7 @@ export class WorldMap {
   /** 열려 있을 때 상태가 바뀌었다(GameScene이 바뀐 것이 있을 때만 부름). */
   update(state: WorldMapState) {
     if (!this.open) return;
-    const home = chartHere(state.now);
+    const home = chartHere(state.now) ?? (this.pin && pinChart(this.pin));
     if (!home) {
       this.close();
       return;
@@ -259,6 +299,8 @@ export class WorldMap {
     this.drag = null;
     sound.play('ui_close');
     this.root.hidden = true;
+    if (this.pin) this.baseKey = '';
+    this.pin = undefined;
     this.onToggle?.(false);
   }
 
@@ -303,6 +345,7 @@ export class WorldMap {
     const visited = new Set<ContinentId>([...seen, TOWN] as ContinentId[]);
     const here = this.placeOf(state);
     if (here) visited.add(here.spot.id);
+    if (this.pin && land.spots.has(this.pin.map)) visited.add(this.pin.map);
     const now = here?.spot.id ?? '';
     const key = `${this.view}${this.view === 'city' ? this.picturesReady : ''}|${w}x${h}|${k.toFixed(4)}|${now}|${[...visited].sort().join(',')}`;
     if (key !== this.baseKey) {
@@ -328,7 +371,9 @@ export class WorldMap {
   private centerOn(state: WorldMapState) {
     const f = this.frame;
     const town = CHARTS[this.view].layout().spots.get(TOWN);
-    const at = this.placeOf(state) ?? (town && { spot: town, x: town.size / 2, y: town.size / 2 });
+    const { pin } = this;
+    const pinned = pin && CHARTS[this.view].layout().spots.get(pin.map);
+    const at = (pinned && { spot: pinned, x: pin.x, y: pin.y }) ?? this.placeOf(state) ?? (town && { spot: town, x: town.size / 2, y: town.size / 2 });
     if (!f || !at) return;
     const x = (at.spot.ox + at.x + 0.5 - f.u0) * f.k;
     const y = (at.spot.oy + at.y + 0.5 - f.v0) * f.k;
@@ -455,6 +500,21 @@ export class WorldMap {
     return undefined;
   }
 
+  /** 짚어 보일 자리에 금빛 화살표를 세운다 */
+  private placePin(land: Continent, X: (u: number) => number, Y: (v: number) => number) {
+    const spot = this.pin && land.spots.get(this.pin.map);
+    if (!this.pin || !spot) return undefined;
+    const mark = document.createElement('span');
+    mark.className = 'world-map-pin';
+    const x = Math.round(X(spot.ox + this.pin.x));
+    const y = Math.round(Y(spot.oy + this.pin.y));
+    mark.style.left = `${x}px`;
+    mark.style.top = `${y}px`;
+    mark.style.backgroundImage = `url(${arrowUrl()})`;
+    const box: [number, number, number, number] = [x - 17, y - 47, x + 17, y];
+    return { mark, box };
+  }
+
   /** 밑그림을 굽는다: 그림판 크기를 맞추고, 보는 지도의 밑그림을 그리고, 이름(DOM)을 단다. */
   private bake(land: Continent, f: Frame, visited: ReadonlySet<ContinentId>, now: string) {
     const t0 = performance.now();
@@ -488,11 +548,8 @@ export class WorldMap {
     const ms = Date.now();
     for (const [id, maps] of Object.entries(quests.book?.marks ?? {})) {
       for (const map of maps) {
-        if (id.startsWith('resident_')) {
-          const leg = map === TOWN ? residentLeg(id, ms) : isCityMap(map) ? residentCityLeg(id, map, ms) : isRoomMap(map) ? residentRoomLeg(id, map, ms) : null;
-          if (!leg || !(leg.to.kind === 'spot' || leg.to.kind === 'seat' || leg.through)) continue;
-        }
-        marked.add(cityPlace(map, {x:0,y:0})?.map ?? (isHillMap(map) ? map : TOWN));
+        const at = personPin(id, map, ms);
+        if (at) marked.add(at.map);
       }
     }
     const spots = [...visited].map((id) => land.spots.get(id)).filter((s): s is ContinentSpot => s !== undefined);
@@ -513,7 +570,10 @@ export class WorldMap {
         lap,
       });
     } else this.paintLand(g, land, f, spots, visited, lap);
-    this.placeNames(spots, f, now, g, avoid, marked);
+    const pin = this.placePin(land, X, Y);
+    // 짚은 곳의 이름은 화살표를 비켜 선다
+    this.placeNames(spots, f, now, g, pin ? [...avoid, pin.box] : avoid, marked);
+    if (pin) this.names.append(pin.mark);
     this.over.getContext('2d')!.clearRect(0, 0, w, h);
     lap('names');
     this.lastBakeMs = performance.now() - t0;
