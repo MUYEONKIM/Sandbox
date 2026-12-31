@@ -19,7 +19,7 @@ with w(place,i,j,old,new) as (values
   ('hill',10,1,'문틈으로 양털 한 줌이 굴러온다. 양털을 따라 어미를 찾는다.','열린 문 앞에 어미 양이 서 있다.'),
   ('tea',1,1,'물이 끓어 뚜껑이 들썩인다.','주전자에서 찻잔으로 차가 흐른다.')
 )
-select w.place,w.i,w.j,c.events->w.i->>w.j as actual,w.new as expected
+select c.events->w.i->>w.j is not distinct from w.new as ok
  from w left join public.content_landmark_events c on c.place=w.place
- where c.events->w.i->>w.j is distinct from w.new;
+ order by w.place,w.i,w.j;
 rollback;
