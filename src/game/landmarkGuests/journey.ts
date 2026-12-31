@@ -10,7 +10,7 @@ import { closeOnBack, lookAround } from '../../view3d/look';
 import { VIEW3D_ON } from '../../view3d/on';
 import type { scenes } from '../../view3d/scenes';
 import { storyPortrait } from '../npcPortrait';
-import { handle, images, letterArt } from './hand';
+import { focusLetter, handle, images, letterArt } from './hand';
 
 interface Host {
   parent: HTMLElement;
@@ -24,7 +24,7 @@ interface Host {
 }
 
 type Picks = Record<string, string>;
-type Speaker = { id: string; speaker?: string; clear?: number; join?: HeartScene['join'] };
+type Speaker = { id: string; hand?: JourneyStep['hand']; speaker?: string; clear?: number; join?: HeartScene['join'] };
 
 async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: string) {
   if (!host.alive()) return null;
@@ -41,9 +41,10 @@ async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: 
     }, {
       still: backdrop ? undefined : host.still, backdrop, me: host.me, slot: heartBook.slotNow(),
       portraitOf: id => backdrop || ('alone' in person && person.alone) ? undefined : storyPortrait(id === name ? npc : id === npc ? id : person.id), fond: () => true,
-      cover: host.cover, closed: result => { unhook(); resolve(result); },
+      cover: host.cover, closed: result => { unhook(); release?.(); resolve(result); },
     });
     const unhook = closeOnBack(() => modal.close());
+    const release = backdrop?.startsWith('blob:') && person.hand ? focusLetter(modal, person.hand) : undefined;
     const figure = modal.box.querySelector<HTMLElement>('.vn-char');
     if (figure && npc === person.id) figure.style.opacity = String((person.clear ?? 100) / 100);
   });

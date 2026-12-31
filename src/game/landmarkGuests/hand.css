@@ -1,6 +1,13 @@
 .lm-stage.act-closeup .lm-view,
 .lm-stage.act-closeup .lm-field,
 #hud:has(.act-closeup) .vn-bg { image-rendering:auto }
+.guest-letter .vn-bg {
+  left: var(--letter-x);
+  top: var(--letter-y);
+  width: var(--letter-width);
+  height: var(--letter-height);
+  max-width: none;
+}
 .lm-stage .act-gleam {
   position:absolute;
   left:0;

@@ -60,6 +60,33 @@ export function images(site: string, hand: Hand) {
 type Gesture = NonNullable<JourneyStep['hand']>;
 const textPage = (hand: Gesture) => hand.textAt ? { ...hand.textAt, turn: 0 } : PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
 
+function letterFrame(page: ReturnType<typeof textPage>, w: number, h: number) {
+  const scale = Math.min(Math.max(w/1280, h/800), (w-20)/page.w);
+  const width = 1280*scale, height = 800*scale;
+  const x = Math.max(w-width, Math.min(0, w/2 - page.x*scale));
+  const y = h > height ? (h-height)/2 : Math.max(h-height, Math.min(0, h/2 - page.y*scale));
+  return { width, height, x, y };
+}
+
+/** 좁은 화면에서도 종이의 글이 잘리지 않게 닫기 전까지 같은 자리를 비춘다. */
+export function focusLetter(modal: Modal, hand: Gesture) {
+  if (!hand.text?.length || !modal.isOpen) return;
+  const box = modal.box;
+  const page = textPage(hand);
+  const size = () => {
+    const { width, height, x, y } = letterFrame(page, box.clientWidth, box.clientHeight);
+    box.style.setProperty('--letter-width', width+'px');
+    box.style.setProperty('--letter-height', height+'px');
+    box.style.setProperty('--letter-x', x+'px');
+    box.style.setProperty('--letter-y', y+'px');
+  };
+  size();
+  box.classList.add('guest-letter');
+  const observer = new ResizeObserver(size);
+  observer.observe(box);
+  return () => observer.disconnect();
+}
+
 export async function letterArt(hand: Gesture, back: HTMLImageElement, box: HTMLElement) {
   const lines = hand.text;
   if (!lines?.length) return;
@@ -179,6 +206,12 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   let wide = 0, tall = 0;
   const layout = () => {
     const w = wide = box.clientWidth, h = tall = box.clientHeight;
+    if (solved && hand.text?.length) {
+      const frame = letterFrame(page, w, h);
+      view.style.backgroundSize = frame.width+'px '+frame.height+'px';
+      view.style.backgroundPosition = frame.x+'px '+frame.y+'px';
+      return;
+    }
     const cover = covers(h);
     // 잡을 자리가 한 줄이나 단추에 덮이면 그림을 조금 키워 옮길 틈을 만든다.
     const cut = Math.max(w / 1280, h / 800);
@@ -340,12 +373,7 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     coach.done();
     // 달라진 그림을 한 번 크게 보인다
     view.classList.add('act-changed');
-    if (hand.text?.length) {
-      // 글이 화면 가운데에 오게 그림을 옮긴다(좁은 화면에서는 손이 있던 자리에서 글이 보이지 않는다)
-      x = Math.round(Math.max(wide-width, Math.min(0, wide/2 - width*page.x/1280)));
-      y = Math.round(Math.max(tall-height, Math.min(0, tall/2 - height*page.y/800)));
-      view.style.backgroundPosition = x+'px '+y+'px';
-    }
+    if (hand.text?.length) layout();
     field.hidden = true;
     if (typeof after !== 'function') {
       clearInterval(timer);
