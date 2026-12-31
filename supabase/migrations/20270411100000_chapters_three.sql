@@ -8,10 +8,10 @@ do $$ begin
 end $$;
 
 insert into public.content_settings(key,value,min_value,max_value,note) values
- ('chapter.shard_elite_8',8,0,20,'8챕터의 강적을 처음 이겼을 때 동료마다의 조각'),
- ('chapter.shard_boss_8',8,0,20,'8챕터의 군주를 처음 이겼을 때 동료마다의 조각'),
- ('chapter.shard_elite_9',8,0,20,'9챕터의 강적을 처음 이겼을 때 동료마다의 조각'),
- ('chapter.shard_boss_9',8,0,20,'9챕터의 군주를 처음 이겼을 때 동료마다의 조각'),
+ ('chapter.shard_elite_8',9,0,20,'8챕터의 강적을 처음 이겼을 때 동료마다의 조각'),
+ ('chapter.shard_boss_8',9,0,20,'8챕터의 군주를 처음 이겼을 때 동료마다의 조각'),
+ ('chapter.shard_elite_9',9,0,20,'9챕터의 강적을 처음 이겼을 때 동료마다의 조각'),
+ ('chapter.shard_boss_9',9,0,20,'9챕터의 군주를 처음 이겼을 때 동료마다의 조각'),
  ('chapter.shard_elite_10',10,0,20,'10챕터의 강적을 처음 이겼을 때 동료마다의 조각'),
  ('chapter.shard_boss_10',11,0,20,'10챕터의 군주를 처음 이겼을 때 동료마다의 조각')
 on conflict(key) do nothing;
@@ -35,7 +35,7 @@ insert into public.content_episodes(chapter,no,title,line,fights,turns,xp,before
  (9,7,'흙으로 빚은 마을','["사람들이 서 있는 굴.", "모두 흙으로 빚었다."]','[{"foes":["clayman"],"atk":200,"hp":61},{"foes":["chanter","clayman"],"atk":200,"hp":34},{"foes":["starmole","torchman"],"atk":218,"hp":35}]',10,1265,'{e9.7.a}','{e9.7.b}',null,'land-cave','{}'::text[]),
  (9,8,'돌이 자란 등','["길을 막은 큰 바위.", "바위가 숨을 쉰다."]','[{"foes":["whipspider","cricket"],"atk":219,"hp":44},{"foes":["aurochs","wormveil"],"atk":219,"hp":31},{"foes":["tortoise"],"atk":238,"hp":63}]',10,1290,'{e9.8.a}','{e9.8.b}',null,'land-cave','{}'::text[]),
  (9,9,'하나 많은 그림자','["등불이 비추는 벽.", "그림자가 하나 더 있다."]','[{"foes":["torchman","torchman"],"atk":184,"hp":46},{"foes":["clayman","chanter"],"atk":184,"hp":37},{"foes":["bigshadow"],"atk":199,"hp":23}]',10,1320,'{e9.9.a}','{e9.9.b}',null,'land-cave','{}'::text[]),
- (9,10,'비어 있는 벽','["굴에서 가장 큰 벽화.", "한가운데가 비어 있다."]','[{"foes":["olm","starmole"],"atk":100,"hp":40},{"foes":["tortoise","cricket"],"atk":100,"hp":41},{"foes":["mammoth"],"atk":133,"hp":100}]',15,1345,'{e9.10.a}','{cavepainter.1}','{e9.10.b}','land-cave',array['차례의 마지막에 쓴 기술은 메아리가 되어 절반의 힘으로 한 번 더 울립니다.','매머드 군주는 앞 차례에 한 공격을 절반의 힘으로 되풀이합니다. 모두를 때린 다음 차례에도 모두가 다칩니다.']::text[]),
+ (9,10,'비어 있는 벽','["굴에서 가장 큰 벽화.", "한가운데가 비어 있다."]','[{"foes":["olm","starmole"],"atk":100,"hp":40},{"foes":["tortoise","cricket"],"atk":100,"hp":41},{"foes":["mammoth"],"atk":128,"hp":100}]',15,1345,'{e9.10.a}','{cavepainter.1}','{e9.10.b}','land-cave',array['차례의 마지막에 쓴 기술은 메아리가 되어 절반의 힘으로 한 번 더 울립니다.','매머드 군주는 앞 차례에 한 공격을 절반의 힘으로 되풀이합니다. 모두를 때린 다음 차례에도 모두가 다칩니다.']::text[]),
  (10,1,'짠 강물','["바다 밑으로 난 돌계단.", "바닥의 돌이 움직인다."]','[{"foes":["urchin"],"atk":228,"hp":76},{"foes":["mantisprawn"],"atk":248,"hp":88}]',7,1375,'{e10.1.a}','{e10.1.b}',null,'land-abyss','{}'::text[]),
  (10,2,'쌓인 유리병','["무너진 아치 밑.", "편지가 든 병이 쌓였다."]','[{"foes":["lionfish","urchin"],"atk":200,"hp":40},{"foes":["netcaster"],"atk":218,"hp":75}]',7,1405,'{e10.2.a}','{e10.2.b}',null,'land-abyss','{}'::text[]),
  (10,3,'그물 던지는 자','["그물이 쳐진 바다 밑.", "무엇이든 다 건져 간다."]','[{"foes":["netcaster","mantisprawn"],"atk":143,"hp":57},{"foes":["lionfish","netcaster"],"atk":156,"hp":53}]',7,1430,'{e10.3.a}','{e10.3.b}',null,'land-abyss','{}'::text[]),

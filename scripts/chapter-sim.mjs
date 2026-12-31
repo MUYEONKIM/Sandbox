@@ -238,14 +238,14 @@ if (mode === 'road') {
       while (left > 0 && next < episodes.length) {
         const e = episodes[next], old = episodes[next - 1];
         if (old && mean() < need.until) {
-          // 졌으면 한 레벨 오를 때까지 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
+          // 졌으면 한 레벨 오를 때까지(모두 상한이면 바로 다시) 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
           if (again >= 5) { again -= 5; left -= 10; settle(old, 5, 5, false, true); continue; }
           const o = fight(w, old); left -= o.turns * beat + o.each.length * 15 + 25; settle(old, +o.won, 1, false, false, o); continue;
         }
         const o = fight(w, e); left -= o.turns * beat + o.each.length * 15 + 25 + (o.won ? 60 : 0);
         settle(e, +o.won, 1, o.won, false, o);
         if (o.won) { next++; if (e.no === 10) marks[e.chapter] = [day, +mean().toFixed(1), four.map((x) => w.grade[x]).sort().join('')]; }
-        else { stuck[`${e.chapter}-${e.no}`] = (stuck[`${e.chapter}-${e.no}`] ?? 0) + 1; need.until = mean() + 1; }
+        else { stuck[`${e.chapter}-${e.no}`] = (stuck[`${e.chapter}-${e.no}`] ?? 0) + 1; need.until = Math.min(mean() + 1, ids.reduce((x, id) => x + cap(id, w), 0) / 5); }
       }
       // 남은 되풀이는 하루를 마칠 때 다 쓴다
       const old = episodes[next - 1];

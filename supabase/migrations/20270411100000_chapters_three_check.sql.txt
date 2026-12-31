@@ -12,7 +12,7 @@ select
  (select count(*)=3 from public.content_chapters where no between 8 and 10 and enabled) as only_after_turn_on,
  (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 1 and 3)='edb23139523e7a5edd9845269ba1b901' as part_one_same,
  (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 4 and 7)='af92c51d6495d3fff7713b7b67b6d92f' as part_two_same,
- (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 8 and 10)='d00b74e6355efb72ec2ce46e241553e5' as part_three_rows,
+ (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 8 and 10)='7a503af5d93bf68a9310b3c838cf3110' as part_three_rows,
  (select count(*)=70 and bool_and(jsonb_array_length(fights)=case when no>6 then 3 else 2 end) from e) as episodes,
  (select bool_and(d.id is not null and d.region=c.region) from e join public.content_chapters c on c.no=e.chapter cross join lateral jsonb_array_elements(e.fights) w cross join lateral jsonb_array_elements_text(w->'foes') k left join public.content_trip_foes d on d.id=k) as foes,
  (select bool_and((known is not null)=(no=10)) from e) as known,
