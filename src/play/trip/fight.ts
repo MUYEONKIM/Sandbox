@@ -5448,9 +5448,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   return {
     size() {
       size();
-      if (!flow) return;
-      dodged.length = 0;
-      foes.forEach((_, i) => alive(i) && drawPlan(i));
+      if (flow) {
+        dodged.length = 0;
+        foes.forEach((_, i) => alive(i) && drawPlan(i));
+      }
+      // 화면이 바뀌면 떨어지는 별도 빈 하늘을 새로 찾는다
+      if (cometEl?.classList.contains('on')) hang(true);
     },
     close() {
       ends.abort();
