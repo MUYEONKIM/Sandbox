@@ -186,16 +186,9 @@ export class Trek {
     return { level: got.level, opened: moves.filter((m) => m.hero === who && m.grade === got.level).map((m) => m.name) };
   }
 
-  /** 쉬는 사람을 누르면 들어오고 먼저 들어온 사람이 쉰다. 싸우는 사람을 누르면 쉬고, 쉬던 가장 성한 사람이 들어온다. 바꿀 사람이 없으면 false */
-  swap(who: string): boolean {
-    const rest = this.r.team.slice(1).filter((m) => !this.front.includes(m.id));
-    if (who === 'me' || !rest.length) return false;
-    if (!this.front.includes(who)) this.front = [...this.front, who].slice(-2);
-    else {
-      const next = rest.reduce((a, b) => (b.hp / b.max > a.hp / a.max ? b : a));
-      this.front = this.front.map((id) => (id === who ? next.id : id));
-    }
-    return true;
+  /** 싸울 사람 하나와 쉬는 사람 하나가 자리를 바꾼다 */
+  swap(out: string, into: string) {
+    this.front = this.front.map((id) => (id === out ? into : id));
   }
 
   private after: { trip: TripRun; run: () => TrekView | null; rules: () => TripRules | undefined } | null = null;

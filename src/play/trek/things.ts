@@ -4,11 +4,12 @@ import type { TripKit } from '../trip/kit';
 import type { TripRun } from '../trip/run';
 import { tight } from './parts';
 
+export const tipHtml = `<p class="tk-tip" hidden>${ink('claw', 1)}${ink('claw', 1, '', 'turn')}<b></b><span></span></p>`;
 /** 지도와 내 성장의 아래 칸에 놓인 얻은 것들(2026-12-31). 누르거나 마우스를 대면 이름과 하는 일이 위에 뜬다 */
 export const thingsHtml = (R: TripRun, kit: TripKit, bag: readonly string[]) =>
-  bag.length ? `<span class="tk-bag">${bag.map((id) => `<button type="button" class="tk-thing" data-id="${id}" aria-label="${R.gift(id).name}. ${R.gift(id).text}">${kit.giftIcon(id)}</button>`).join('')}</span><p class="tk-tip" hidden>${ink('claw', 1)}${ink('claw', 1, '', 'turn')}<b></b><span></span></p>` : '';
+  bag.length ? `<span class="tk-bag">${bag.map((id) => `<button type="button" class="tk-thing" data-id="${id}" aria-label="${R.gift(id).name}. ${R.gift(id).text}">${kit.giftIcon(id)}</button>`).join('')}</span>${tipHtml}` : '';
 
-export function tellThings(el: HTMLElement, root: ShadowRoot, R: TripRun, signal: AbortSignal) {
+export function tellThings(el: HTMLElement, root: ShadowRoot, tell: (b: HTMLElement) => { name: string; text: string }, signal: AbortSignal) {
   const tip = el.querySelector<HTMLElement>('.tk-tip');
   if (!tip) return;
   const things = [...el.querySelectorAll<HTMLButtonElement>('.tk-thing')];
@@ -18,7 +19,7 @@ export function tellThings(el: HTMLElement, root: ShadowRoot, R: TripRun, signal
     for (const x of things) x.classList.toggle('on', x === b);
     tip!.hidden = !b;
     if (!b) return;
-    const g = R.gift(b.dataset.id!);
+    const g = tell(b);
     tip!.querySelector('b')!.textContent = g.name;
     tip!.querySelector('span')!.textContent = tight(g.text);
   }

@@ -139,7 +139,7 @@ export function cardHtml(stage: Stage, run: TrekView, card: TrekCard, n: number)
     const { atk, hp } = bare(R.rules, run, card.who);
     const start = run.stage === 'start';
     const goal = start && own?.goal ? `<span class="tk-goal">${own.goal.text}${own.goal.need > 1 ? `<b>${own.goal.n}/${own.goal.need}</b>` : ''}</span>` : '';
-    return wrap('hero', figure(card.who), `${start ? '' : `<small class="tk-kind">새 동료</small>`}${stars(1)}<b class="nm">${own ? sealOf(own.grade, 'small') : ''}${kit.name(card.who)}</b><span class="tk-row">${stat(ATK, atk)}${stat(HP, hp)}</span>${start && own ? shardBar(own.shards, own.cost) : ''}${goal}`);
+    return wrap('hero', figure(card.who), `${start ? '' : `<small class="tk-kind">새 동료</small>`}${stars(1)}<b class="nm">${own ? sealOf(own.grade, 'small') : ''}${kit.name(card.who)}</b><span class="tk-row">${stat(ATK, atk)}${stat(HP, hp)}</span>${start && own ? `<span class="tk-own"><small>조각</small>${shardBar(own.shards, own.cost)}</span>` : ''}${goal}`);
   }
   if (card.kind === 'tier') {
     const g = growing(R.rules, run, card);

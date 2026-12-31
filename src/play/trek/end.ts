@@ -1,6 +1,6 @@
 import type { TrekView } from '../../net/trek';
 import { sound } from '../../sound/engine';
-import { gearPic } from '../trip/bag';
+import { gearPic, LABEL, pct } from '../trip/bag';
 import { ink } from '../trip/ink';
 import { load, maskAt, sealOf, src } from '../trip/kit';
 import { paint, press, stamp } from '../trip/motion';
@@ -10,6 +10,7 @@ import type { TripRun } from '../trip/run';
 import { raised, shardBar } from './cards';
 import type { TrekRise } from './client';
 import { meet } from './meet';
+import { tellThings, tipHtml } from './things';
 import { act, ATK, figure, HP, named, rising, shard, stat } from './parts';
 import { click, pageOf, type Page, type Stage } from './stage';
 
@@ -46,7 +47,7 @@ export function endPage(stage: Stage): Page {
   const flag = best && best.wins > 0 ? at(best.land, best.floor) : -1;
   const spot = (slot: number) => {
     const kind = known.get(slot) ?? (slot % SLOTS === SLOTS - 1 ? 'boss' : null);
-    if (slot === last) return `<span class="tk-stop here" data-slot="${slot}">${ink('splat', 2, '--c:var(--blood)', 'far')}${ink('splat', 0)}<b>${run.wins}</b></span>`;
+    if (slot === last) return `<span class="tk-stop here" data-slot="${slot}">${ink('splat', 2, '--c:var(--blood)', 'far')}${ink('splat', 0)}<b>${run.wins}<small>번 이김</small></b></span>`;
     if (!kind) return `<span class="tk-stop ahead" data-slot="${slot}"><i class="dot"></i></span>`;
     return `<span class="tk-stop ${slot < last && known.has(slot) ? 'past' : 'ahead'} ${kind}" data-slot="${slot}"><i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i></span>`;
   };
@@ -69,8 +70,12 @@ export function endPage(stage: Stage): Page {
     `<div class="tk-strip"><div class="tk-paper">${lands.map((l) => `<i class="land" data-land="${l}" style="background-image:url(${src(`ink-map-${l}`)})"></i>`).join('')}</div><canvas aria-hidden="true"></canvas>${lands.map((l, i) => `<h2 data-i="${i}">${named(trek.landName(l), i * 2 + 1)}${!i && end.fresh && run.wins ? `<span class="tk-fresh">${named('새 기록', 3, '--c:var(--clot)')}</span>` : ''}</h2>`).join('')}${Array.from({ length: wide }, (_, i) => spot(i)).join('')}${flag >= 0 ? `<span class="tk-flag" data-slot="${flag}"><img src="${src('map/flag')}" alt="가장 멀리 간 곳"><b>${best!.wins}</b></span>` : ''}</div>
     <h1 class="tk-title">${named(titleOf(stage.R, run), 1, run.status === 'won' ? '--c:var(--blood)' : '')}</h1>
     <div class="tk-sum"><div class="tk-ones n${mates.length + bars.length}">${mates.map((m, i) => column(m.id, m.tier, i)).join('')}${bars.map(meetBar).join('')}</div>
-    <div class="tk-acts">${end.gear.length ? `<span class="tk-gears">${end.gear.slice(0, 6).map((g) => gearPic(g, 96)).join('')}</span>` : ''}${act('again red', '다시 떠나기', 5)}${act('town', '마을로', 2)}</div></div>`,
+    <div class="tk-acts">${end.gear.length ? `<span class="tk-gears"><small>얻은 장비</small>${end.gear.slice(0, 6).map((g, i) => `<button type="button" class="tk-thing" data-i="${i}" aria-label="${g.name}">${gearPic(g, 96)}</button>`).join('')}${tipHtml}</span>` : ''}${act('again red', '다시 떠나기', 5)}${act('town', '마을로', 2)}</div></div>`,
   );
+  tellThings(el, shell.root, (b) => {
+    const g = end.gear[+b.dataset.i!];
+    return { name: g.name, text: LABEL[g.slot] ? `${LABEL[g.slot]} ${pct(g)}` : g.description.join(' ') };
+  }, signal);
   const strip = el.querySelector<HTMLElement>('.tk-strip')!;
   const canvas = el.querySelector('canvas')!;
   const again = el.querySelector<HTMLButtonElement>('.again')!;

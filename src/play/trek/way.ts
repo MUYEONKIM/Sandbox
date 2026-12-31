@@ -8,13 +8,13 @@ import { roadMap, UNROLL_MS } from '../trip/roadMap';
 import { trekGuide } from './guide';
 import { artOf } from './parts';
 import { thingsHtml, tellThings } from './things';
-import { click, pageOf, roadRun, wait, type Page, type Stage } from './stage';
+import { calm, pageOf, roadRun, wait, type Page, type Stage } from './stage';
 import { teamHtml } from './team';
 
 /** 누른 뒤 붓이 칸까지 가는 시간 */
 const DRAW_MS = 360;
 
-/** 길 지도(2026-12-31). 두루마리는 갈림길의 것(roadMap.ts)이고, 아래 칸에 팀이 모두 선다. 팀에서 누르면 그 자리에서 싸울 사람이 바뀐다 */
+/** 길 지도(2026-12-31). 두루마리는 갈림길의 것(roadMap.ts)이고, 아래 칸에 팀이 모두 선다. 팀에서 두 사람을 누르면 그 자리에서 싸울 사람이 바뀐다 */
 export function wayPage(stage: Stage): Page {
   const { trek, shell, R, kit, signal } = stage;
   const run = trek.r;
@@ -23,7 +23,7 @@ export function wayPage(stage: Stage): Page {
   const el = pageOf('way', `<div class="tk-foot">${ink('pool', 0, '', 'spill')}<div class="tk-have">${thingsHtml(R, kit, view.bag)}${growthButton()}</div>${teamHtml(stage, { front: trek.front })}</div>`, 'tk-way');
   // 내 성장은 팀 모두의 것을 적는다
   const shut = growthOver(el, shell.root, R, { ...view, party: run.team.slice(1).map((m) => m.id) }, true);
-  tellThings(el, shell.root, R, signal);
+  tellThings(el, shell.root, (b) => R.gift(b.dataset.id!), signal);
   el.prepend(map.el);
   const mates = [...el.querySelectorAll<HTMLButtonElement>('.tk-mate')];
 
@@ -47,27 +47,55 @@ export function wayPage(stage: Stage): Page {
   }
   for (const b of map.open) b.onclick = () => void choose(b);
 
-  click(el, '.tk-mate', (b) => {
-    if (busy) return;
-    const was = [...trek.front];
-    if (!trek.swap(b.dataset.id!)) {
-      sound.play('ui_click');
-      press(b);
-      return;
+  // 자리 바꾸기: 한 사람을 고르고, 바꿀 사람을 고른다. 바꿀 사람이 하나뿐이면 바로 바뀐다
+  const fights = (m: HTMLElement) => trek.front.includes(m.dataset.id!);
+  const others = (m: HTMLElement) => (m.dataset.id === 'me' ? [] : mates.filter((o) => o.dataset.id !== 'me' && fights(o) !== fights(m)));
+  let held: HTMLButtonElement | null = null;
+  function hold(b: HTMLButtonElement | null) {
+    held = b;
+    const to = b ? others(b) : [];
+    for (const m of mates) {
+      m.classList.toggle('held', m === b);
+      m.classList.toggle('to', to.includes(m));
     }
+    to.forEach((m, i) => stamp(m.querySelector('.tk-swap')!, 180, i * 60));
+  }
+  function exchange(a: HTMLButtonElement, b: HTMLButtonElement) {
+    const [out, into] = fights(a) ? [a, b] : [b, a];
+    hold(null);
     swapped = true;
     sound.play('trip_pick');
-    for (const m of mates) {
-      const id = m.dataset.id!;
-      const on = id === 'me' || trek.front.includes(id);
+    trek.swap(out.dataset.id!, into.dataset.id!);
+    const from = [out.offsetLeft, into.offsetLeft];
+    const gap = document.createComment('');
+    out.replaceWith(gap);
+    into.replaceWith(out);
+    gap.replaceWith(into);
+    [out, into].forEach((m, i) => {
+      const on = m === into;
       m.classList.toggle('on', on);
       m.classList.toggle('off', !on);
       m.setAttribute('aria-pressed', `${on}`);
-      m.setAttribute('aria-label', `${kit.name(id)}, ${on ? '싸움' : '쉼'}`);
-      if (on && id !== 'me' && !was.includes(id)) paint(m.querySelector('.tk-flame')!, 200);
-    }
+      m.setAttribute('aria-label', `${kit.name(m.dataset.id!)}, ${on ? '싸움' : '쉼'}`);
+      if (!calm()) m.animate([{ translate: `${from[i] - m.offsetLeft}px 0`, zIndex: on ? 2 : 1 }, { translate: '0 0', zIndex: on ? 2 : 1 }], { duration: 300, easing: 'cubic-bezier(.3,.1,.2,1)' });
+    });
+    paint(into.querySelector('.tk-flame')!, 200, 220);
     const us = map.el.querySelector('.wn .us');
     if (us) us.innerHTML = ['me', ...trek.front].map((id) => kit.face(id)).join('');
+  }
+  el.addEventListener('click', (e) => {
+    if (busy) return hold(null);
+    const b = (e.target as Element).closest<HTMLButtonElement>('.tk-mate');
+    if (!b) return void (held && hold(null));
+    if (held?.dataset.id !== b.dataset.id && b.classList.contains('to')) return exchange(held!, b);
+    const to = others(b);
+    if (to.length === 1) return exchange(b, to[0]);
+    sound.play('ui_click');
+    if (held === b || !to.length) {
+      hold(null);
+      return void press(b.querySelector('.tk-pic')!);
+    }
+    hold(b);
   });
 
   // 위아래는 두루마리를 밀고, 왼쪽과 오른쪽은 갈 수 있는 칸 사이를 옮긴다
@@ -116,7 +144,7 @@ export function wayPage(stage: Stage): Page {
         paint(b.querySelector('.nm')!, 220, late + 100 + i * 50, i % 2 === 1);
       });
       window.setTimeout(() => {
-        if (!signal.aborted && !busy && mates.some((m) => m.classList.contains('off'))) trekGuide(stage, 'swap', () => mates.filter((m) => m.classList.contains('off')), () => swapped);
+        if (!signal.aborted && !busy && mates.some((m) => m.classList.contains('off'))) trekGuide(stage, 'swap', () => (held ? others(held) : mates.filter((m) => m.classList.contains('off'))), () => swapped);
       }, late + 420);
     },
     close: shut,
