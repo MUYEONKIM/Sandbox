@@ -59,7 +59,7 @@ export const HOTSPRING_ROOMS = {
       { id: 'cup', x: 5, y: 4, stand: [6, 4], face: 'NW' },
       { id: 'tub', x: 9, y: 15, stand: [9, 16], face: 'NE' },
       { id: 'works', x: 6, y: 8, stand: [5, 8], face: 'SE' },
-      { id: 'npc-1', x: 12, y: 6, stand: [13, 6], face: 'NW' },
+      { id: 'npc-1', x: 12, y: 4, stand: [13, 4], face: 'NW' },
       { id: 'npc-2', x: 12, y: 14, stand: [12, 15], face: 'NE' },
       { id: 'npc-3', x: 18, y: 12, stand: [19, 12], face: 'NW' },
       { id: 'npc-4', x: 4, y: 11, stand: [4, 12], face: 'NE' },
@@ -107,10 +107,10 @@ export const HOTSPRING_ROOMS = {
       ['ruin/h-iris', 4, 12, 1, 1], ['ruin/h-lime', 10, 5, 1, 1], ['ruin/h-lime', 5, 8, 1, 1],
       ['ruin/h-camellia', 1, 1, 1, 1], ['ruin/h-camellia', 12, 9, 1, 1], ['ruin/h-steamer', 4, 6, 1, 1],
       ['ruin/h-steamer', 11, 3, 1, 1], ['ruin/h-steamer', 15, 7, 1, 1],
-      ['city/rg-paddle-0', 5, 0, 2, 2],
       ['land/hl-desk', 12, 13, 2, 1],
       ['ruin/b-lantern', 11, 7, 1, 1],
       ['ruin/hl-tea', 13, 1, 1, 1],
+      ['city/rg-wheel-0', 16, 0, 2, 2],
     ],
     spots: [
       { id: 'bath', x: 10, y: 7, stand: [10, 8], face: 'NE' },
@@ -119,7 +119,7 @@ export const HOTSPRING_ROOMS = {
       { id: 'rest', x: 13, y: 2, stand: [14, 2], face: 'NW' },
       { id: 'pail', x: 8, y: 7, stand: [8, 8], face: 'NE' },
       { id: 'event-pail', x: 8, y: 1, stand: [8, 2], face: 'NE' }, // 대통
-      { id: 'event-pipe', x: 6, y: 1, stand: [6, 2], face: 'NE' }, // 물레방아
+      { id: 'event-pipe', x: 16, y: 1, stand: [16, 2], face: 'NE' }, // 물레방아
       { id: 'event-towels', x: 13, y: 13, stand: [14, 13], face: 'NW' }, // 손님 장부
       { id: 'event-bath', x: 11, y: 7, stand: [11, 8], face: 'NE' }, // 행등의 나방
       { id: 'event-rest', x: 13, y: 1, stand: [14, 1], face: 'NW' }, // 찻잔에 비친 단풍

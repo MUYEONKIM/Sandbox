@@ -34,7 +34,7 @@ export const OLDTEMPLE_ROOMS = {
       ['ruin/o-brazier', 20, 8, 1, 1], ['ruin/o-brazier', 20, 14, 1, 1], ['ruin/o-brazier', 4, 8, 1, 1],
       ['ruin/o-brazier', 10, 17, 1, 1], ['land/o-arcade', 5, 0, 5, 1], ['land/o-arcade', 14, 0, 5, 1],
       ['land/o-relief', 3, 7, 3, 1], ['land/o-relief', 16, 18, 3, 1], ['land/o-roots', 0, 0, 3, 3],
-      ['land/o-roots', 21, 17, 3, 3], ['land/o-seat', 5, 4, 2, 1], ['land/o-seat', 5, 10, 2, 1],
+      ['land/o-seat', 5, 4, 2, 1], ['land/o-seat', 5, 10, 2, 1],
       ['land/o-seat', 16, 15, 2, 1], ['land/o-seat', 13, 5, 2, 1], ['ruin/o-slab', 1, 6, 1, 1],
       ['ruin/o-slab', 2, 7, 1, 1], ['ruin/o-slab', 1, 8, 1, 1], ['ruin/o-slab', 9, 3, 1, 1],
       ['ruin/o-slab', 18, 6, 1, 1], ['ruin/o-slab', 23, 16, 1, 1], ['ruin/o-urn', 11, 1, 1, 1],
@@ -45,9 +45,11 @@ export const OLDTEMPLE_ROOMS = {
       ['land/o-dig', 3, 17, 3, 2], ['ruin/o-tools', 6, 18, 1, 1], ['ruin/o-tools', 7, 17, 1, 1],
       ['ruin/o-relic', 4, 15, 1, 1], ['ruin/o-relic', 6, 7, 1, 1], ['ruin/o-relic', 17, 4, 1, 1],
       ['land/o-fount', 7, 13, 2, 2],
-      ['land/cv-handslab', 15, 12, 1, 1],
       ['ruin/cv-paint', 4, 20, 1, 1],
-      ['land/cv-handslab', 17, 16, 1, 1],
+      ['land/o-roots', 16, 19, 3, 3],
+      ['ruin/hl-mill', 20, 0, 1, 1],
+      ['land/cv-handslab', 21, 11, 1, 1],
+      ['land/cv-handslab', 22, 20, 1, 1],
     ],
     spots: [
       { id: 'idol', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -58,17 +60,19 @@ export const OLDTEMPLE_ROOMS = {
       { id: 'dig', x: 4, y: 18, stand: [4, 19], face: 'NE' },
       { id: 'fount', x: 8, y: 14, stand: [8, 15], face: 'NE' },
       { id: 'works', x: 8, y: 8, stand: [8, 7], face: 'SW' },
-      { id: 'npc-1', x: 16, y: 8, stand: [17, 8], face: 'NW' },
+      { id: 'npc-1', x: 16, y: 7, stand: [17, 7], face: 'NW' },
       { id: 'npc-2', x: 14, y: 15, stand: [14, 16], face: 'NE' },
       { id: 'npc-3', x: 22, y: 14, stand: [23, 14], face: 'NW' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },
       { id: 'find-1', x: 22, y: 8, stand: [23, 8], face: 'NW' },
       { id: 'find-2', x: 10, y: 15, stand: [10, 16], face: 'NE' },
       { id: 'find-3', x: 11, y: 6, stand: [11, 7], face: 'NE' },
-      { id: 'event-idol', x: 15, y: 12, stand: [15, 13], face: 'NE' }, // 문턱의 손자국
+      { id: 'event-idol', x: 21, y: 11, stand: [22, 11], face: 'NW' }, // 문턱의 손자국
       { id: 'event-dig', x: 4, y: 20, stand: [4, 21], face: 'NE' }, // 손도장
-      { id: 'event-seat', x: 17, y: 16, stand: [18, 16], face: 'NW' }, // 나란한 손도장
+      { id: 'event-seat', x: 22, y: 20, stand: [23, 20], face: 'NW' }, // 나란한 손도장
       { id: 'event-fount', x: 6, y: 16, stand: [7, 16], face: 'NW' }, // 문턱의 제비꽃
+      { id: 'event-urn', x: 20, y: 0, stand: [20, 1], face: 'NE' }, // 돌절구
+      { id: 'event-fire', x: 10, y: 17, stand: [11, 17], face: 'NW' }, // 횃불
     ],
   },
   lm_cloister: {
@@ -99,13 +103,15 @@ export const OLDTEMPLE_ROOMS = {
       ['land/o-fount', 8, 7, 2, 2], ['land/o-arcade', 5, 1, 5, 1], ['land/o-arcade-x', 0, 4, 1, 4],
       ['ruin/o-fern', 2, 6, 1, 1], ['ruin/o-fern', 5, 4, 1, 1], ['ruin/o-fern', 6, 12, 1, 1],
       ['ruin/o-fern', 11, 14, 1, 1], ['ruin/o-fern', 14, 9, 1, 1], ['ruin/o-fern', 15, 5, 1, 1],
-      ['land/o-roots', 14, 11, 3, 3], ['land/o-roots', 2, 12, 3, 3], ['ruin/o-urn', 6, 8, 1, 1],
+      ['ruin/o-urn', 6, 8, 1, 1],
       ['ruin/o-urn', 15, 6, 1, 1], ['land/o-seat', 8, 12, 2, 1], ['land/o-seat', 12, 4, 2, 1],
       ['ruin/f-lotus', 5, 6, 1, 1], ['ruin/f-lotus', 12, 10, 1, 1], ['ruin/f-lotus', 10, 4, 1, 1],
       ['ruin/o-slab', 2, 9, 1, 1], ['ruin/o-slab', 13, 3, 1, 1], ['ruin/o-slab', 10, 13, 1, 1],
       ['ruin/o-brazier', 4, 10, 1, 1], ['ruin/o-brazier', 13, 6, 1, 1],
       ['land/o-relief', 9, 10, 3, 1],
       ['land/cv-handslab', 8, 5, 1, 1],
+      ['land/o-roots', 16, 8, 3, 3],
+      ['land/o-roots', 8, 14, 3, 3],
     ],
     spots: [
       { id: 'spring', x: 8, y: 8, stand: [8, 9], face: 'NE' },

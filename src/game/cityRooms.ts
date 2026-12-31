@@ -239,7 +239,7 @@ export function roomSprites(id: unknown): SpriteName[] {
     if (room.walls?.some(([, kind]) => kind === 'breach')) names.add('city/lm-breach');
   }
   if (names.has('land/st-orrery-base')) names.add('land/st-orrery-rings');
-  return [...names].filter((name) => /^(city|kroom|shoproom|ranch|land|ruin)\//.test(name));
+  return [...names].filter((name) => /^(city|kroom|shoproom|orchard|ranch|land|ruin)\//.test(name));
 }
 
 /** 이 방 엘리베이터가 서는 방들(자료에 적은 차례)과 그 방에서 내려 서는 칸. 엘리베이터가 없는 방이면 빈 배열 */

@@ -37,9 +37,11 @@ export const VOLCANO_ROOMS = {
       ['ruin/y-books', 6, 14, 1, 1], ['ruin/i-crate', 4, 13, 1, 1], ['ruin/i-crate', 5, 13, 1, 1],
       ['ruin/i-crate', 5, 14, 1, 1], ['ruin/i-crate', 1, 10, 1, 1],
       ['city/dr-glass', 14, 0, 2, 1],
-      ['city/dr-glass', 17, 0, 2, 1],
       ['city/lm-stove', 12, 1, 3, 3],
       ['city/ch-tea', 11, 10, 1, 1],
+      ['city/dn-clockpost', 18, 11, 1, 1],
+      ['ruin/dr-bowl', 0, 12, 1, 1],
+      ['city/ch-screen', 18, 0, 2, 1],
     ],
     furniture: [
       ['rd_stool_round', 3, 8], ['rd_stool_round', 4, 11],
@@ -53,7 +55,7 @@ export const VOLCANO_ROOMS = {
       { id: 'journal', x: 1, y: 8, stand: [0, 8], face: 'SE' },
       { id: 'rock', x: 11, y: 14, stand: [11, 15], face: 'NE' },
       { id: 'works', x: 6, y: 6, stand: [6, 5], face: 'SW' },
-      { id: 'npc-1', x: 11, y: 5, stand: [12, 5], face: 'NW' },
+      { id: 'npc-1', x: 18, y: 5, stand: [18, 4], face: 'SW' },
       { id: 'npc-2', x: 11, y: 11, stand: [12, 11], face: 'NW' },
       { id: 'npc-3', x: 16, y: 11, stand: [16, 12], face: 'NE' },
       { id: 'npc-4', x: 5, y: 11, stand: [6, 11], face: 'NW' },
@@ -61,12 +63,12 @@ export const VOLCANO_ROOMS = {
       { id: 'find-2', x: 8, y: 12, stand: [9, 12], face: 'NW' },
       { id: 'find-3', x: 9, y: 4, stand: [10, 4], face: 'NW' },
       { id: 'event-seismograph', x: 15, y: 0, stand: [16, 0], face: 'NW' }, // 관측창
-      { id: 'event-npc-3', x: 18, y: 0, stand: [18, 1], face: 'NE' }, // 닫힌 환기창
-      { id: 'event-kit', x: 13, y: 9, stand: [13, 10], face: 'NE' }, // 계기판
+      { id: 'event-npc-3', x: 19, y: 0, stand: [19, 1], face: 'NE' }, // 닫힌 환기창
+      { id: 'event-kit', x: 18, y: 11, stand: [19, 11], face: 'NW' }, // 계기판
       { id: 'event-pot', x: 12, y: 1, stand: [11, 1], face: 'SE' }, // 풀무
-      { id: 'event-sulfur', x: 1, y: 4, stand: [2, 4], face: 'NW' }, // 재받이
+      { id: 'event-sulfur', x: 0, y: 12, stand: [0, 13], face: 'NE' }, // 재받이
       { id: 'event-sample', x: 8, y: 14, stand: [8, 15], face: 'NE' }, // 걷히는 재
-      { id: 'event-journal', x: 3, y: 9, stand: [3, 10], face: 'NE' }, // 관측 일지
+      { id: 'event-journal', x: 14, y: 8, stand: [15, 8], face: 'NW' }, // 관측 일지
       { id: 'event-npc-2', x: 11, y: 10, stand: [12, 10], face: 'NW' }, // 떨리는 잔
     ],
   },
@@ -99,10 +101,11 @@ export const VOLCANO_ROOMS = {
       ['ruin/v-pot', 13, 2, 1, 1], ['ruin/v-cinder', 1, 7, 1, 1], ['ruin/v-cinder', 2, 10, 1, 1],
       ['ruin/v-cinder', 6, 9, 1, 1], ['ruin/v-sulfur', 3, 6, 1, 1], ['ruin/v-sulfur', 5, 8, 1, 1],
       ['city/ln-r-bookpile', 8, 5, 1, 1], ['city/ln-r-bookpile', 10, 9, 1, 1], ['city/ln-r-cart', 12, 10, 1, 1],
-      ['land/h-pipe', 0, 5, 3, 1],
       ['ruin/m-jar', 4, 12, 1, 1],
       ['city/rg-r-lens', 7, 6, 1, 1],
       ['ruin/v-lava-a', 12, 12, 1, 1],
+      ['city/dn-clockpost', 0, 3, 1, 1],
+      ['city/mk-kilnout', 14, 0, 2, 2],
     ],
     furniture: [
       ['rd_stool_round', 9, 5], ['rd_stool_round', 4, 7],
@@ -113,9 +116,9 @@ export const VOLCANO_ROOMS = {
       { id: 'test', x: 2, y: 8, stand: [2, 9], face: 'NE' },
       { id: 'case', x: 4, y: 10, stand: [4, 11], face: 'NE' },
       { id: 'cart', x: 12, y: 10, stand: [12, 11], face: 'NE' },
-      { id: 'event-test', x: 2, y: 5, stand: [2, 6], face: 'NE' }, // 압력관
+      { id: 'event-test', x: 0, y: 3, stand: [1, 3], face: 'NW' }, // 압력관
       { id: 'event-case', x: 4, y: 12, stand: [5, 12], face: 'NW' }, // 재를 담은 유리병
-      { id: 'event-globe', x: 13, y: 2, stand: [13, 3], face: 'NE' }, // 유리 불기
+      { id: 'event-globe', x: 14, y: 1, stand: [14, 2], face: 'NE' }, // 유리 불기
       { id: 'event-register', x: 7, y: 6, stand: [7, 7], face: 'NE' }, // 비뚤어진 보안경
       { id: 'event-cart', x: 12, y: 12, stand: [13, 12], face: 'NW' }, // 아지랑이
     ],

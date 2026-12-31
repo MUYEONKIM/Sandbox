@@ -40,13 +40,13 @@ export const REDCANYON_ROOMS = {
       ['land/c-glyph', 10, 1, 2, 1], ['land/c-seat', 3, 7, 2, 1], ['land/c-seat', 14, 13, 2, 1],
       ['land/c-seat', 10, 7, 2, 1], ['land/d-rug', 3, 5, 2, 2], ['land/d-rug', 14, 4, 2, 2],
       ['ruin/b-basket', 4, 9, 1, 1], ['ruin/b-basket', 12, 8, 1, 1], ['ruin/b-basket', 17, 10, 1, 1],
-      ['city/dr-glass', 0, 12, 2, 1],
-      ['land/c-pump', 11, 10, 2, 1],
-      ['land/rope', 0, 2, 2, 1],
-      ['city/ch-ladder', 6, 16, 1, 1],
-      ['ruin/c-lantern', 11, 0, 1, 1],
       ['ruin/hl-scrolls', 13, 13, 1, 1],
-      ['ruin/ct-laundry', 20, 12, 1, 1],
+      ['ruin/ct-laundry', 0, 4, 1, 1],
+      ['land/n-crane', 8, 11, 2, 2],
+      ['work-crane', 8, 15, 2, 2],
+      ['land/rope-x', 7, 5, 1, 2],
+      ['city/ch-screen-x', 0, 15, 1, 2],
+      ['ruin/c-lantern', 18, 0, 1, 1],
     ],
     spots: [
       { id: 'loom', x: 14, y: 10, stand: [14, 11], face: 'NE' },
@@ -57,21 +57,21 @@ export const REDCANYON_ROOMS = {
       { id: 'glyph', x: 10, y: 1, stand: [10, 0], face: 'SW' },
       { id: 'rest', x: 14, y: 13, stand: [14, 14], face: 'NE' },
       { id: 'works', x: 6, y: 7, stand: [6, 6], face: 'SW' },
-      { id: 'npc-1', x: 12, y: 6, stand: [12, 5], face: 'SW' },
+      { id: 'npc-1', x: 12, y: 4, stand: [11, 4], face: 'SE' },
       { id: 'npc-2', x: 12, y: 12, stand: [12, 13], face: 'NE' },
       { id: 'npc-3', x: 18, y: 12, stand: [18, 13], face: 'NE' },
       { id: 'npc-4', x: 4, y: 10, stand: [4, 11], face: 'NE' },
       { id: 'find-1', x: 17, y: 7, stand: [17, 8], face: 'NE' },
       { id: 'find-2', x: 9, y: 13, stand: [9, 14], face: 'NE' },
       { id: 'find-3', x: 10, y: 4, stand: [10, 5], face: 'NE' },
-      { id: 'event-glaze', x: 1, y: 12, stand: [1, 13], face: 'NE' }, // 덧문
-      { id: 'event-loom', x: 12, y: 10, stand: [12, 11], face: 'NE' }, // 도르래
-      { id: 'event-weft', x: 1, y: 2, stand: [1, 3], face: 'NE' }, // 밧줄
-      { id: 'event-wheel', x: 6, y: 16, stand: [7, 16], face: 'NW' }, // 줄사다리
-      { id: 'event-glyph', x: 11, y: 0, stand: [12, 0], face: 'NW' }, // 창가의 등
+      { id: 'event-glaze', x: 0, y: 15, stand: [1, 15], face: 'NW' }, // 덧문
+      { id: 'event-loom', x: 9, y: 11, stand: [10, 11], face: 'NW' }, // 도르래
+      { id: 'event-weft', x: 7, y: 6, stand: [8, 6], face: 'NW' }, // 밧줄
+      { id: 'event-wheel', x: 9, y: 15, stand: [10, 15], face: 'NW' }, // 줄사다리
+      { id: 'event-glyph', x: 18, y: 0, stand: [18, 1], face: 'NE' }, // 창가의 등
       { id: 'event-npc-2', x: 17, y: 10, stand: [17, 11], face: 'NE' }, // 바구니 속 꽃
       { id: 'event-rest', x: 13, y: 13, stand: [13, 14], face: 'NE' }, // 건너온 편지
-      { id: 'event-npc-3', x: 20, y: 12, stand: [20, 13], face: 'NE' }, // 걸린 빨래
+      { id: 'event-npc-3', x: 0, y: 4, stand: [1, 4], face: 'NW' }, // 걸린 빨래
     ],
   },
   lm_pottery: {

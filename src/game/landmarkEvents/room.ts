@@ -12,7 +12,8 @@ import { sound } from '../../sound/engine';
 import { anyModalOpen, Modal } from '../../ui/modal';
 import { tellTale, type Tale } from '../../ui/tale';
 import { bitmapFlipWorks } from '../adventureBackdrop';
-import { ROOM_AT, roomProps } from '../cityRooms';
+import { WALL_H } from '../../art/interior';
+import { CITY_ROOMS, ROOM_AT, roomProps } from '../cityRooms';
 import { alphaMask, opaqueAt } from '../alphaMask';
 import type { GuestRoom } from '../landmarkGuests/room';
 import { markPressed, type Press } from '../pressMarks';
@@ -54,6 +55,8 @@ interface Host {
   floor(): Strip | null;
   texture(name: SpriteName): string;
   art(tile: Tile): readonly Strip[];
+  /** 앉는 자리인 소품이면 그리로 가서 앉는다 */
+  sit(tile: Tile): boolean;
   walkable(tile: Tile): boolean;
   obscured(tile: Tile): number;
   /** 문과 나가는 칸에서 가까운가 */
@@ -85,6 +88,21 @@ function markAt(a: Action): Tile {
 }
 
 const center = (a: Tile) => gridToWorld(a.x + .5, a.y + .5);
+
+/** 칸 바닥에서 그 뒤 벽의 맨 위까지. 높은 물건의 느낌표가 방 밖 어두운 곳에 뜨지 않게 한다 */
+function wallTop(map: string, tile: Tile) {
+  const size = CITY_ROOMS[map as keyof typeof CITY_ROOMS]?.size;
+  if (!size) return Infinity;
+  const p = center(tile), far = ROOM_AT;
+  const away = [[0,0],[size[0],0],[0,size[1]],[size[0],size[1]]].map(([x,y]) => {
+    const q = gridToWorld(far+x, far+y);
+    return [(p.y-q.y) + (p.x-q.x)/2, (p.y-q.y) - (p.x-q.x)/2];
+  });
+  return Math.min(Math.max(...away.map(a => a[0])), Math.max(...away.map(a => a[1]))) + WALL_H;
+}
+
+/** 느낌표의 키: 이만큼은 벽 안에 들어와야 한다 */
+const MARK_H = 18;
 
 export class EventRoom {
   private actions: Action[] = [];
@@ -852,7 +870,7 @@ export class EventRoom {
     const limit = Math.max(60, this.host.scene.cameras.main.worldView.height / 2 - 36);
     return [
       ...(guest ? [{ ...guest, attention: !guest.seen, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : []),
-      ...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), ...markAt(a), lift: Math.min(limit,this.topOf(a)),
+      ...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), ...markAt(a), lift: Math.min(limit,this.topOf(a),Math.max(24,wallTop(this.map,markAt(a)) - MARK_H)),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
       seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
     ];
@@ -885,10 +903,10 @@ export class EventRoom {
   }
 
   /** 그림 위쪽을 누르면 그 뒤의 바닥 칸보다 실제로 누른 소품이 먼저다. */
-  private hit(actions: Action[], x: number, y: number) {
+  private hit<T extends Tile>(things: readonly T[], x: number, y: number) {
     if (!Number.isFinite(x)) return;
-    let hit: Action | undefined, depth = -Infinity;
-    for (const a of actions) for (const part of this.host.art(a)) {
+    let hit: T | undefined, depth = -Infinity;
+    for (const a of things) for (const part of this.host.art(a)) {
       if (!part.visible || part.depth <= depth) continue;
       const px = Math.floor((x-part.x) / part.scaleX + part.displayOriginX);
       const py = Math.floor((y-part.y) / part.scaleY + part.displayOriginY);
@@ -899,6 +917,15 @@ export class EventRoom {
       }
     }
     return hit;
+  }
+
+  /** 빨랫줄이나 사다리처럼 사이가 빈 그림은 바로 옆을 눌러도 그 물건이다 */
+  private near(actions: Action[], x: number, y: number) {
+    for (const gap of [4,8]) for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const a = this.hit(actions, x+dx*gap, y+dy*gap);
+      if (a) return a;
+    }
+    return undefined;
   }
 
   private beside() {
@@ -979,15 +1006,23 @@ export class EventRoom {
       this.host.walk(met);
       return true;
     }
-    const live = this.live;
-    const a = this.hit(live,x,y) ?? live.find(a => at(a,tile)) ?? live.find(a => covers(tile,a)) ?? live.find(a => {
+    // 할 일이 없는 물건이 앞에 있으면 그 물건을 누른 것이다. 뒤에 가린 다른 물건을 대신 열지 않는다.
+    const front = this.hit(roomProps(this.map),x,y);
+    const inside = (a: Tile) => !!front && a.x >= front.x && a.x < front.x+front.w && a.y >= front.y && a.y < front.y+front.d;
+    const idle = !!front && !this.live.some(inside);
+    const live = idle ? this.live.filter(a => !a.footprint) : this.live;
+    const a = this.hit(live,x,y) ?? this.near(live,x,y) ?? live.find(a => at(a,tile)) ?? live.find(a => covers(tile,a)) ?? live.find(a => {
       const p = center(markAt(a));
       const large = a.event === 0 || (this.site === 'sky' && a.event === 4);
       // 작은 물건의 테도 누를 수 있게 하되, 그림보다 한참 위의 다른 물건까지 잡지 않는다.
       const height = a.onMap ? Math.min(37,this.topOf(a)+5) : large ? 78 : 37;
       return Math.abs(x-p.x) < (large ? 28 : 12) && y > p.y-height && y < p.y+5;
     });
-    if (!a) return false;
+    if (!a) {
+      if (idle) for (let j = 0; j < front.d; j++) for (let i = 0; i < front.w; i++)
+        if (this.host.sit({ x: front.x+i, y: front.y+j })) return true;
+      return false;
+    }
     if (covers(this.host.here(),a,1) || at(this.host.here(),a.stand)) this.open(a);
     else {
       this.goal = a;

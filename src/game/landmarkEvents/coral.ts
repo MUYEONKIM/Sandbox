@@ -24,7 +24,7 @@ export const script: Script = {
 
 export const cues: Cues = {
   1: ['ruin/i-flag', 'tilt', undefined, { do:'pull', direction:'right', how:'덧문을 오른쪽으로 여세요', at:[[.54,.4],[.67,.4]] }],
-  2: ['ruin/ct-laundry', 'slide', undefined, { do:'pull', direction:'up', how:'수건을 위로 걷으세요', at:[[.52,.63],[.52,.42]] }],
+  2: ['ruin/ct-laundry', 'slide', undefined, { do:'pull', direction:'up', how:'수건 끝을 들어 올리세요', at:[[.52,.63],[.52,.42]] }],
   3: ['ruin/shell-a', 'roll', undefined, { do:'hold', direction:'out', how:'소라를 꾹 눌러 소리를 들으세요', at:[[.5,.51]] }],
   5: ['ruin/coral-a', 'grow', undefined, { watch:[['light',.5,.37],['glint',.48,.36]], grow:[[.51,.23]] }],
   6: ['ruin/coral-b', 'light', undefined, { watch:[['shimmer',.46,.54]], grow:[[.46,.64]], focus:[.46,.54] }],

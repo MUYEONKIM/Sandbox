@@ -39,6 +39,7 @@ export const WRECKBEACH_ROOMS = {
       ['ruin/k-barrel', 24, 2, 1, 1], ['ruin/k-barrel', 19, 20, 1, 1], ['ruin/k-barrel', 20, 20, 1, 1],
       ['ruin/k-wheel', 4, 17, 1, 1], ['ruin/k-wheel', 19, 2, 1, 1],
       ['land/hl-desk', 0, 6, 2, 1],
+      ['ruin/k-wheel', 4, 21, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 17, 9], ['rd_chair_wood_1', 19, 9], ['rd_chair_wood_3', 16, 12],
@@ -53,7 +54,7 @@ export const WRECKBEACH_ROOMS = {
       { id: 'bench', x: 17, y: 14, stand: [17, 15], face: 'NE' },
       { id: 'wheel', x: 4, y: 17, stand: [4, 18], face: 'NE' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 8, stand: [15, 9], face: 'NE' },
+      { id: 'npc-1', x: 15, y: 7, stand: [14, 7], face: 'SE' },
       { id: 'npc-2', x: 15, y: 15, stand: [15, 16], face: 'NE' },
       { id: 'npc-3', x: 21, y: 15, stand: [21, 16], face: 'NE' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },
@@ -62,7 +63,7 @@ export const WRECKBEACH_ROOMS = {
       { id: 'find-3', x: 11, y: 5, stand: [11, 6], face: 'NE' },
       { id: 'event-bench', x: 4, y: 5, stand: [4, 6], face: 'NE' }, // 옆 해먹
       { id: 'event-chest', x: 0, y: 6, stand: [0, 7], face: 'NE' }, // 선장의 항해 일지
-      { id: 'event-wheel', x: 1, y: 20, stand: [2, 20], face: 'NW' }, // 세 번의 노크
+      { id: 'event-wheel', x: 4, y: 21, stand: [5, 21], face: 'NW' }, // 세 번의 노크
     ],
   },
   wreck_hold: {
@@ -102,6 +103,7 @@ export const WRECKBEACH_ROOMS = {
       ['ruin/k-shells', 1, 8, 1, 1], ['ruin/k-shells', 6, 10, 1, 1], ['ruin/k-shells', 14, 8, 1, 1],
       ['ruin/k-chest', 9, 9, 1, 1], ['ruin/k-chest', 8, 9, 1, 1], ['ruin/k-chest', 1, 5, 1, 1],
       ['ruin/k-chest', 13, 14, 1, 1], ['land/k-boat', 11, 6, 3, 1],
+      ['land/fo-chest', 12, 8, 1, 1],
     ],
     spots: [
       { id: 'haul', x: 6, y: 4, stand: [7, 4], face: 'NW' },
@@ -109,6 +111,7 @@ export const WRECKBEACH_ROOMS = {
       { id: 'barrel', x: 14, y: 1, stand: [14, 0], face: 'SW' },
       { id: 'casket', x: 9, y: 9, stand: [10, 9], face: 'NW' },
       { id: 'boat', x: 12, y: 6, stand: [12, 7], face: 'NE' },
+      { id: 'event-casket', x: 12, y: 8, stand: [12, 9], face: 'NE' }, // 선창 자물쇠
     ],
   },
   wreck_bow: {
@@ -144,15 +147,15 @@ export const WRECKBEACH_ROOMS = {
       ['ruin/k-kelp', 17, 9, 1, 1], ['ruin/k-kelp', 15, 2, 1, 1], ['ruin/k-kelp', 14, 1, 1, 1],
       ['ruin/k-barrel', 7, 1, 1, 1], ['ruin/k-barrel', 6, 1, 1, 1], ['ruin/k-barrel', 2, 7, 1, 1],
       ['ruin/k-chest', 10, 9, 1, 1],
-      ['land/hl-rail', 14, 11, 2, 1],
       ['ruin/hl-books-open', 9, 9, 1, 1],
+      ['city/dr-rail', 14, 13, 2, 1],
     ],
     spots: [
       { id: 'helm', x: 15, y: 6, stand: [16, 6], face: 'NW' },
       { id: 'prow', x: 11, y: 5, stand: [11, 6], face: 'NE' },
       { id: 'signal', x: 14, y: 9, stand: [14, 10], face: 'NE' },
       { id: 'locker', x: 10, y: 9, stand: [10, 10], face: 'NE' },
-      { id: 'event-signal', x: 14, y: 11, stand: [14, 12], face: 'NE' }, // 난간을 넘는 날치
+      { id: 'event-signal', x: 14, y: 13, stand: [13, 13], face: 'SE' }, // 난간을 넘는 날치
       { id: 'event-locker', x: 9, y: 9, stand: [9, 10], face: 'NE' }, // 일지 마지막 장
     ],
   },

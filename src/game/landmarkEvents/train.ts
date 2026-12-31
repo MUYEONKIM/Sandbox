@@ -24,7 +24,7 @@ export const script: Script = {
 
 export const cues: Cues = {
   1: ['ruin/u-signal', 'tilt', undefined, { do:'hold', direction:'out', how:'검표기 손잡이를 꾹 누르세요', at:[[.61,.25]] }],
-  2: ['ruin/f-cloudlet', 'rise', undefined, { do:'turn', direction:'up', how:'기적의 밸브를 돌리세요', at:[[.38,.49]] }],
+  2: ['ruin/f-cloudlet', 'rise', undefined, { do:'turn', direction:'up', how:'기차 경적의 밸브를 돌리세요', at:[[.38,.49]] }],
   3: ['ruin/u-basket', 'grow', undefined, { do:'page', direction:'down', how:'짐칸 덮개를 아래로 여세요', at:[[.51,.45],[.51,.74]] }],
   5: ['ruin/u-wheel', 'light', undefined, { watch:[['light',.5,.49],['glint',.57,.65]] }],
   6: ['ruin/u-lamp', 'light', undefined, { watch:[['sweep',.5,.52]] }],

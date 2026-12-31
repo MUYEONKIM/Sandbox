@@ -897,7 +897,7 @@ const instruments = {
   castle: { name:'건반', voice:'sk_cup', count:7, gap:8.25, y:68, height:34 },
   bone:   { name:'구멍', voice:'sk_ray', count:5, gap:7.9, y:46, height:16 },
   geode:  { name:'수정', voice:'level_tick', count:5, gap:10, y:46, height:35 },
-  pagoda: { name:'통과 종', voice:'trip_drum', count:3, gap:17, y:51, height:43 },
+  pagoda: { name:'대나무통과 종', voice:'trip_drum', count:3, gap:17, y:51, height:43 },
 } as const;
 
 function instrument({ box, signal, done }: Play, photo: HTMLElement, site: keyof typeof instruments) {

@@ -39,11 +39,12 @@ export const BACKHILL_ROOMS = {
       ['city/ln-r-bookpile', 14, 1, 1, 1], ['city/ln-r-bookpile', 4, 12, 1, 1], ['city/lm-shelf-2', 6, 14, 2, 1],
       ['city/lm-shelf-2', 8, 14, 2, 1],
       ['city/dr-windowseat', 16, 0, 2, 1],
-      ['ruin/ab-blanket', 0, 6, 2, 1],
       ['city/fr-fence', 14, 15, 2, 1],
       ['ruin/ab-blanket', 0, 2, 2, 1],
-      ['ruin/fm-sign', 4, 0, 1, 1],
-      ['ruin/dr-furroll', 9, 11, 1, 1],
+      ['ruin/f-puff', 11, 14, 1, 1],
+      ['city/ln-gatewall-x', 16, 7, 1, 2],
+      ['ruin/ab-blanket', 2, 15, 2, 1],
+      ['ruin/fm-sign', 5, 5, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 2, 4], ['rd_chair_wood_1', 3, 4], ['rd_chair_wood_1', 11, 6],
@@ -59,7 +60,7 @@ export const BACKHILL_ROOMS = {
       { id: 'fireplace', x: 8, y: 1, stand: [8, 2], face: 'NE' },
       { id: 'bin', x: 15, y: 13, stand: [15, 14], face: 'NE' },
       { id: 'works', x: 6, y: 6, stand: [6, 5], face: 'SW' },
-      { id: 'npc-1', x: 11, y: 5, stand: [11, 4], face: 'SW' },
+      { id: 'npc-1', x: 13, y: 3, stand: [13, 4], face: 'NE' },
       { id: 'npc-2', x: 10, y: 11, stand: [10, 12], face: 'NE' },
       { id: 'npc-3', x: 16, y: 11, stand: [17, 11], face: 'NW' },
       { id: 'npc-4', x: 4, y: 10, stand: [4, 11], face: 'NE' },
@@ -67,11 +68,12 @@ export const BACKHILL_ROOMS = {
       { id: 'find-2', x: 8, y: 12, stand: [8, 11], face: 'SW' },
       { id: 'find-3', x: 9, y: 4, stand: [9, 5], face: 'NE' },
       { id: 'event-herbs', x: 16, y: 0, stand: [15, 0], face: 'SE' }, // 목초지
-      { id: 'event-meal', x: 0, y: 6, stand: [0, 7], face: 'NE' }, // 담요
+      { id: 'event-meal', x: 3, y: 15, stand: [4, 15], face: 'NW' }, // 담요
       { id: 'event-bin', x: 15, y: 15, stand: [16, 15], face: 'NW' }, // 울타리
       { id: 'event-range', x: 1, y: 2, stand: [2, 2], face: 'NW' }, // 한 담요
-      { id: 'event-bread', x: 4, y: 0, stand: [4, 1], face: 'NE' }, // 문 옆 문패
-      { id: 'event-npc-2', x: 9, y: 11, stand: [9, 12], face: 'NE' }, // 굴러온 양털
+      { id: 'event-bread', x: 5, y: 5, stand: [5, 6], face: 'NE' }, // 문 옆 문패
+      { id: 'event-npc-2', x: 11, y: 14, stand: [12, 14], face: 'NW' }, // 굴러온 양털
+      { id: 'event-npc-3', x: 16, y: 8, stand: [17, 8], face: 'NW' }, // 풀린 빗장
     ],
   },
   lm_herbs: {
@@ -107,10 +109,10 @@ export const BACKHILL_ROOMS = {
       ['kroom/crates', 10, 10, 1, 1], ['kroom/crates', 11, 10, 1, 1], ['kroom/crates', 11, 11, 1, 1],
       ['kroom/crates', 13, 5, 1, 1],
       ['city/fr-fence', 8, 7, 2, 1],
-      ['city/fr-fence', 3, 5, 2, 1],
       ['city/dr-bell', 5, 1, 1, 1],
-      ['city/sc-r-horse', 7, 4, 1, 1],
-      ['ruin/dr-oillamp', 5, 8, 1, 1],
+      ['city/sc-r-horse', 7, 12, 1, 1],
+      ['ruin/dr-oillamp', 1, 12, 1, 1],
+      ['ruin/fm-hayroll', 1, 3, 1, 1],
     ],
     furniture: [
       ['rd_stool_round', 8, 8], ['rd_stool_round', 10, 6],
@@ -122,10 +124,10 @@ export const BACKHILL_ROOMS = {
       { id: 'mortar', x: 10, y: 7, stand: [10, 8], face: 'NE' },
       { id: 'harvest', x: 5, y: 5, stand: [5, 6], face: 'NE' },
       { id: 'event-mortar', x: 9, y: 7, stand: [9, 8], face: 'NE' }, // 양 몰이
-      { id: 'event-harvest', x: 4, y: 5, stand: [4, 6], face: 'NE' }, // 새끼 양의 첫걸음
+      { id: 'event-harvest', x: 1, y: 3, stand: [2, 3], face: 'NW' }, // 새끼 양의 첫걸음
       { id: 'event-garlic', x: 5, y: 1, stand: [5, 2], face: 'NE' }, // 방울
-      { id: 'event-drying', x: 7, y: 4, stand: [8, 4], face: 'NW' }, // 이슬 맺힌 발굽
-      { id: 'event-spice', x: 5, y: 8, stand: [5, 9], face: 'NE' }, // 등잔의 풀벌레
+      { id: 'event-drying', x: 7, y: 12, stand: [8, 12], face: 'NW' }, // 이슬 맺힌 발굽
+      { id: 'event-spice', x: 1, y: 12, stand: [2, 12], face: 'NW' }, // 등잔의 풀벌레
     ],
   },
 } satisfies Record<string, RoomDef>;

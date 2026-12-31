@@ -39,7 +39,8 @@ export const CRYSTAL_ROOMS = {
       ['ruin/cg-moss', 6, 9, 1, 1], ['ruin/cg-moss', 13, 13, 1, 1], ['ruin/cg-moss', 22, 15, 1, 1],
       ['land/cg-arch', 12, 0, 5, 2], ['ruin/bv-tools', 8, 17, 1, 1], ['ruin/bv-crate', 5, 17, 1, 1],
       ['ruin/bv-crate', 6, 17, 1, 1], ['ruin/bv-crate', 7, 19, 1, 1], ['ruin/bv-crate', 10, 3, 1, 1],
-      ['ruin/f-prism', 12, 9, 1, 1],
+      ['ruin/f-prism', 12, 10, 1, 1],
+      ['land/pr-glasschest', 8, 13, 1, 1],
     ],
     spots: [
       { id: 'twin', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -50,15 +51,16 @@ export const CRYSTAL_ROOMS = {
       { id: 'arch', x: 14, y: 1, stand: [14, 2], face: 'NE' },
       { id: 'pick', x: 8, y: 17, stand: [9, 17], face: 'NW' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 7, stand: [15, 8], face: 'NE' },
+      { id: 'npc-1', x: 22, y: 10, stand: [22, 11], face: 'NE' },
       { id: 'npc-2', x: 15, y: 15, stand: [15, 16], face: 'NE' },
       { id: 'npc-3', x: 20, y: 15, stand: [20, 16], face: 'NE' },
       { id: 'npc-4', x: 7, y: 14, stand: [8, 14], face: 'NW' },
       { id: 'find-1', x: 20, y: 8, stand: [20, 9], face: 'NE' },
       { id: 'find-2', x: 11, y: 16, stand: [11, 17], face: 'NE' },
       { id: 'find-3', x: 12, y: 7, stand: [13, 7], face: 'NW' },
-      { id: 'event-lamp', x: 12, y: 9, stand: [12, 10], face: 'NE' }, // 프리즘
+      { id: 'event-lamp', x: 12, y: 10, stand: [13, 10], face: 'NW' }, // 프리즘
       { id: 'event-pick', x: 9, y: 16, stand: [10, 16], face: 'NW' }, // 깨진 결정
+      { id: 'event-chime', x: 8, y: 13, stand: [9, 13], face: 'NW' }, // 공명함
     ],
   },
   lm_mine: {

@@ -35,9 +35,10 @@ export const MAPLEWOOD_ROOMS = {
       ['city/sc-r-plant', 11, 3, 1, 1], ['city/sc-r-plant', 17, 13, 1, 1], ['ruin/b-basket', 2, 7, 1, 1],
       ['ruin/b-basket', 8, 11, 1, 1], ['ruin/b-basket', 16, 5, 1, 1], ['city/sc-r-arttable', 13, 2, 2, 1],
       ['city/sc-r-notes', 9, 13, 2, 1],
-      ['city/dr-pane', 12, 0, 2, 1],
       ['city/lm-stove', 14, 12, 3, 3],
-      ['ruin/wt-leaves', 1, 6, 1, 1],
+      ['ruin/b-basket', 0, 11, 1, 1],
+      ['ruin/wt-leaves', 17, 0, 1, 1],
+      ['city/dr-glass-x', 0, 6, 1, 2],
     ],
     furniture: [
       ['rd_chair_wood_1', 12, 6], ['rd_chair_wood_1', 14, 6], ['rd_chair_wood_1', 13, 10],
@@ -53,17 +54,18 @@ export const MAPLEWOOD_ROOMS = {
       { id: 'basket', x: 8, y: 11, stand: [9, 11], face: 'NW' },
       { id: 'palette', x: 13, y: 2, stand: [13, 3], face: 'NE' },
       { id: 'works', x: 7, y: 6, stand: [7, 5], face: 'SW' },
-      { id: 'npc-1', x: 12, y: 5, stand: [13, 5], face: 'NW' },
+      { id: 'npc-1', x: 11, y: 5, stand: [10, 5], face: 'SE' },
       { id: 'npc-2', x: 11, y: 11, stand: [11, 12], face: 'NE' },
       { id: 'npc-3', x: 16, y: 11, stand: [17, 11], face: 'NW' },
       { id: 'npc-4', x: 4, y: 10, stand: [5, 10], face: 'NW' },
       { id: 'find-1', x: 18, y: 5, stand: [19, 5], face: 'NW' },
       { id: 'find-2', x: 8, y: 13, stand: [8, 14], face: 'NE' },
       { id: 'find-3', x: 9, y: 4, stand: [9, 3], face: 'SW' },
-      { id: 'event-palette', x: 13, y: 0, stand: [13, 1], face: 'NE' }, // 녹는 서리
+      { id: 'event-palette', x: 17, y: 0, stand: [17, 1], face: 'NE' }, // 녹는 서리
       { id: 'event-npc-3', x: 16, y: 12, stand: [17, 12], face: 'NW' }, // 막힌 굴뚝
       { id: 'event-mat', x: 6, y: 3, stand: [6, 4], face: 'NE' }, // 두 잎갈피
-      { id: 'event-shelf', x: 1, y: 6, stand: [1, 7], face: 'NE' }, // 붉은 잎비
+      { id: 'event-shelf', x: 0, y: 7, stand: [0, 8], face: 'NE' }, // 붉은 잎비
+      { id: 'event-basket', x: 0, y: 11, stand: [1, 11], face: 'NW' }, // 바구니
     ],
   },
   lm_studio: {
@@ -95,8 +97,8 @@ export const MAPLEWOOD_ROOMS = {
       ['city/sc-r-plant', 1, 1, 1, 1], ['city/sc-r-plant', 12, 11, 1, 1], ['city/ln-r-bookpile', 5, 6, 1, 1],
       ['city/ln-r-bookpile', 10, 8, 1, 1], ['city/ln-r-desk', 10, 2, 2, 1], ['city/sc-r-notes', 8, 10, 2, 1],
       ['city/dr-windowseat', 7, 0, 2, 1],
-      ['city/mk-r-pull', 12, 4, 2, 1],
-      ['city/fr-fence', 10, 1, 2, 1],
+      ['orchard/place/press', 14, 0, 2, 2],
+      ['land/y-moongate', 13, 8, 3, 2],
     ],
     furniture: [
       ['rd_chair_wood_3', 7, 7], ['rd_chair_wood_3', 11, 3],
@@ -108,8 +110,8 @@ export const MAPLEWOOD_ROOMS = {
       { id: 'sketch', x: 11, y: 2, stand: [12, 2], face: 'NW' },
       { id: 'letter', x: 9, y: 10, stand: [10, 10], face: 'NW' },
       { id: 'event-paint', x: 8, y: 0, stand: [8, 1], face: 'NE' }, // 숲길
-      { id: 'event-study', x: 12, y: 4, stand: [12, 5], face: 'NE' }, // 압화틀
-      { id: 'event-sketch', x: 11, y: 1, stand: [12, 1], face: 'NW' }, // 담장 위 달
+      { id: 'event-study', x: 14, y: 1, stand: [14, 2], face: 'NE' }, // 압화틀
+      { id: 'event-sketch', x: 14, y: 9, stand: [14, 10], face: 'NE' }, // 담장 위 달
     ],
   },
 } satisfies Record<string, RoomDef>;

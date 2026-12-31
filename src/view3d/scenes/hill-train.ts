@@ -48,11 +48,12 @@ export function build(kit: Kit) {
   const wall = (name: string, x0: number, x1: number, y0: number, y1: number, s: number, t: number, tint = 1, z = 0) =>
     wood.quad(name, [frame.clone().set(x0, y0, z), frame.clone().set(x1, y0, z), frame.clone().set(x1, y1, z), frame.clone().set(x0, y1, z)], [0, 0, s, t], tint, tint * .85);
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 2; i++) {
-      const x = s * (wide + .62 + i * 1.24);
-      wall('train-damask', x - .62, x + .62, sill, head + .1, 1.3, 1.5);
-      wood.box('train-table', x + s * .62, 1.5, .03, .1, 1.7, .1, { scale: .8 });
-    }
+    const edge = s * (wide + 1.24);
+    wall('train-damask', s * wide, edge, sill, head + .1, 1.3, 1.5);
+    wood.box('train-table', edge, 1.5, .03, .1, 1.7, .1, { scale: .8 });
+    // 창 양끝에서 벽지를 좌석 뒤로 꺾어 천장과 바닥까지 잇는다.
+    wood.quad('train-damask', [new V(edge, 0, 0), new V(edge, 0, 3.5), new V(edge, 3.5, 3.5), new V(edge, 3.5, 0)], [0, 0, 3.5, 3.5], .96, .7);
+    wood.box('train-table', edge, 1.5, 1.85, .1, 3.1, .1, { scale: .8 });
   }
   for (let i = -3; i <= 3; i++) wall('train-panel', i * .92 - .46, i * .92 + .46, -.05, sill - .02, 1, 1, .95, .01);
   for (let i = -2; i <= 2; i++) wall('train-panel', i * 1.2 - .6, i * 1.2 + .6, head, head + .42, 1, .32, 1.1, .015);

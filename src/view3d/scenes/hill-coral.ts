@@ -124,7 +124,7 @@ export function build(kit: Kit) {
 
   // 거북
   const turtle = new Group(), poses = ['coral-turtle', 'coral-swim0', 'coral-swim1'].map((n, i) => {
-    const image = art.image(n), h = i ? 1.7 : 1.25, c = place.card(n, h * image.width / image.height, h, { middle: true });
+    const image = art.image(n), h = i ? 1.7 : 1.25, c = place.card(n, h * image.width / image.height, h, { middle: true, glow: place.night ? .32 : .06 });
     turtle.add(c);
     return c;
   });
@@ -170,7 +170,7 @@ export function build(kit: Kit) {
   const bubbles = place.motes(70, new V(9, 11, 7), { color: 0xcffcff, alpha: .55, size: .1, sway: .5, speed: new V(0, 1.1, 0) });
   const plankton = place.motes(150, new V(12, 9, 10), { color: place.night ? 0x8affea : 0xd9fff2, alpha: place.night ? .9 : .45, size: .035, sway: .6, speed: new V(.12, -.05, 0), add: place.night === 1 });
 
-  let level = 0, depth = 0, pressed = 0, finger: Vector2 | undefined, calm = 0, visit = 0, gaze = 0, leaving = 0, whirl = 0, stroke = 0, tick = 0, sink = 0, blip = 1, met = false;
+  let level = 0, depth = 0, pressed = 0, finger: Vector2 | undefined, calm = 0, visit = .001, first = true, gaze = 0, leaving = 0, whirl = 0, stroke = 0, tick = 0, sink = 0, blip = 1, met = false;
   const goal = new V(1, 0, -7), at = new V(1, 0, -7), dir = new V(), pos = new V();
   place.grab(knob, {
     down() {
@@ -182,7 +182,7 @@ export function build(kit: Kit) {
       place.bell(220, .05, .1);
     },
   });
-  const touch = (p: Vector2) => { finger = p; if (visit > 0 && leaving === 0 && visit < .45) leaving = .001; };
+  const touch = (p: Vector2) => { finger = p; if (!first && visit > 0 && leaving === 0 && visit < .45) leaving = .001; };
   place.grab(null, {
     down(_at, p) { calm = 0; touch(p); place.note(700, { to: 980, long: .09, gain: .03 }); },
     move(_x, _y, p) { calm = 0; touch(p); },
@@ -248,13 +248,14 @@ export function build(kit: Kit) {
       calm += finger ? 0 : dt;
       if (calm > 4.5 && ready && !visit) { visit = .001; leaving = 0; met = false; }
       if (visit) {
-        visit = Math.min(1, visit + dt / 7);
+        // 첫 방문에는 잠수종을 따라와 결과 글이 뜰 때까지 창 앞에 머문다.
+        visit = Math.min(1, visit + dt / (first ? 4 : 7));
         if (visit >= 1) gaze += dt;
-        if ((gaze > 9 || (leaving === 0 && !ready)) && !leaving) leaving = .001;
+        if (!leaving && (first ? gaze > 12 : gaze > 9 || !ready)) leaving = .001;
         if (leaving) leaving += dt / 6;
         const come = smooth(0, 1, visit), go = leaving ? smooth(0, 1, leaving) : 0;
         const front = visit > .8 && !leaving;
-        pos.set(-8.5 + 8 * come, y - 1.2 + .95 * come, -12 + 9.1 * come);
+        pos.set(-8.5 + 8.5 * come, y - 1.2 + 1.12 * come, -12 + 9.1 * come);
         if (go) pos.lerp(dir.set(9, y + 1.6, -11), go);
         pos.y += Math.sin(t * 1.1) * .07;
         turtle.position.copy(pos);
@@ -266,7 +267,7 @@ export function build(kit: Kit) {
         turtle.rotation.z = front ? Math.sin(t * .8) * .1 : .1 - .16 * come + Math.sin(stroke * 3.1) * .04;
         turtle.scale.setScalar(front ? 1 + .12 * smooth(.8, 1, visit) : 1);
         if (front && !met) { met = true; place.note(260, { to: 330, long: .5, gain: .06, rise: .1 }); place.note(330, { to: 300, long: .6, gain: .05, delay: .45, rise: .1 }); }
-        if (leaving >= 1) { visit = leaving = gaze = 0; calm = 0; turtle.visible = false; }
+        if (leaving >= 1) { first = false; visit = leaving = gaze = 0; calm = 0; turtle.visible = false; }
       }
       gate.material.uniforms.lit.value = 1 + .16 * smooth(.8, 1, low) * (1 + Math.sin(t * .8) * .4);
 

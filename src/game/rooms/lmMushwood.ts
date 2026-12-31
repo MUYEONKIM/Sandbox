@@ -45,7 +45,8 @@ export const MUSHWOOD_ROOMS = {
       ['land/m-log', 3, 16, 3, 1], ['land/m-log', 11, 15, 3, 1],
       ['city/mk-r-dry', 4, 12, 2, 1],
       ['ruin/hl-cabinet', 5, 4, 1, 1],
-      ['ruin/cg-moss', 1, 10, 1, 1],
+      ['ruin/cg-moss', 0, 11, 1, 1],
+      ['ruin/m-puff', 21, 6, 1, 1],
     ],
     furniture: [
       ['rd_bed_low_1', 1, 14],
@@ -59,7 +60,7 @@ export const MUSHWOOD_ROOMS = {
       { id: 'seat', x: 2, y: 13, stand: [2, 12], face: 'SW' },
       { id: 'fiddle', x: 5, y: 11, stand: [6, 11], face: 'NW' },
       { id: 'works', x: 6, y: 7, stand: [6, 6], face: 'SW' },
-      { id: 'npc-1', x: 13, y: 6, stand: [13, 7], face: 'NE' },
+      { id: 'npc-1', x: 15, y: 1, stand: [16, 1], face: 'NW' },
       { id: 'npc-2', x: 12, y: 13, stand: [13, 13], face: 'NW' },
       { id: 'npc-3', x: 19, y: 12, stand: [20, 12], face: 'NW' },
       { id: 'npc-4', x: 4, y: 11, stand: [4, 10], face: 'SW' },
@@ -68,8 +69,8 @@ export const MUSHWOOD_ROOMS = {
       { id: 'find-3', x: 11, y: 4, stand: [12, 4], face: 'NW' },
       { id: 'event-fiddle', x: 5, y: 12, stand: [6, 12], face: 'NW' }, // 건조대
       { id: 'event-table', x: 5, y: 4, stand: [5, 5], face: 'NE' }, // 찬장의 이름표
-      { id: 'event-basket', x: 1, y: 10, stand: [1, 11], face: 'NE' }, // 벽 이끼
-      { id: 'event-npc-3', x: 19, y: 6, stand: [20, 6], face: 'NW' }, // 시든 갓
+      { id: 'event-basket', x: 0, y: 11, stand: [1, 11], face: 'NW' }, // 벽 이끼
+      { id: 'event-npc-3', x: 21, y: 6, stand: [21, 7], face: 'NE' }, // 시든 갓
       { id: 'event-jar', x: 3, y: 0, stand: [3, 1], face: 'NE' }, // 유리병
     ],
   },

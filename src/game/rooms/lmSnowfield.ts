@@ -37,12 +37,13 @@ export const SNOWFIELD_ROOMS = {
       ['city/ln-r-catbed', 6, 13, 1, 1], ['city/gt-r-bench', 11, 12, 3, 1], ['city/gt-r-bench', 2, 8, 3, 1],
       ['city/sc-r-shoes', 12, 2, 2, 1], ['city/sc-r-shoes', 2, 10, 2, 1],
       ['city/dr-windowseat', 12, 0, 2, 1],
-      ['city/dr-pane', 16, 0, 2, 1],
-      ['city/dr-glass', 0, 14, 2, 1],
+      ['city/dr-glass-x', 0, 14, 1, 2],
       ['land/dr-hearth', 9, 14, 2, 1],
       ['land/i-seat', 12, 14, 2, 1],
       ['ruin/hl-scrolls', 4, 15, 1, 1],
-      ['ruin/dr-furroll', 7, 13, 1, 1],
+      ['city/dr-glass', 0, 0, 2, 1],
+      ['ruin/f-puff', 6, 15, 1, 1],
+      ['land/u-heap', 18, 10, 2, 2],
     ],
     furniture: [
       ['rd_armchair_2', 2, 4], ['rd_armchair_2', 5, 4], ['rd_armchair_2', 10, 7],
@@ -58,7 +59,7 @@ export const SNOWFIELD_ROOMS = {
       { id: 'bench', x: 12, y: 12, stand: [12, 13], face: 'NE' },
       { id: 'logs', x: 10, y: 10, stand: [10, 11], face: 'NE' },
       { id: 'works', x: 5, y: 6, stand: [4, 6], face: 'SE' },
-      { id: 'npc-1', x: 11, y: 5, stand: [12, 5], face: 'NW' },
+      { id: 'npc-1', x: 7, y: 5, stand: [6, 5], face: 'SE' },
       { id: 'npc-2', x: 8, y: 11, stand: [8, 12], face: 'NE' },
       { id: 'npc-3', x: 16, y: 11, stand: [16, 12], face: 'NE' },
       { id: 'npc-4', x: 4, y: 10, stand: [5, 10], face: 'NW' },
@@ -66,12 +67,13 @@ export const SNOWFIELD_ROOMS = {
       { id: 'find-2', x: 7, y: 11, stand: [7, 12], face: 'NE' },
       { id: 'find-3', x: 9, y: 4, stand: [9, 5], face: 'NE' },
       { id: 'event-stove', x: 13, y: 0, stand: [13, 1], face: 'NE' }, // 설경
-      { id: 'event-ski', x: 17, y: 0, stand: [18, 0], face: 'NW' }, // 성에꽃
-      { id: 'event-cushion', x: 1, y: 14, stand: [2, 14], face: 'NW' }, // 달빛 눈밭
+      { id: 'event-ski', x: 1, y: 0, stand: [1, 1], face: 'NE' }, // 성에꽃
+      { id: 'event-cushion', x: 0, y: 14, stand: [1, 14], face: 'NW' }, // 달빛 눈밭
       { id: 'event-logs', x: 10, y: 14, stand: [10, 15], face: 'NE' }, // 벽난로 위 금화 한 닢
       { id: 'event-bench', x: 13, y: 14, stand: [13, 15], face: 'NE' }, // 썰매 뒷자리
       { id: 'event-bags', x: 4, y: 15, stand: [5, 15], face: 'NW' }, // 사냥꾼의 쪽지
-      { id: 'event-npc-2', x: 7, y: 13, stand: [8, 13], face: 'NW' }, // 눈 묻은 토끼
+      { id: 'event-npc-2', x: 6, y: 15, stand: [7, 15], face: 'NW' }, // 눈 묻은 토끼
+      { id: 'event-npc-3', x: 18, y: 11, stand: [18, 12], face: 'NE' }, // 문 앞 눈더미
     ],
   },
   lm_ski: {
@@ -106,10 +108,10 @@ export const SNOWFIELD_ROOMS = {
       ['land/i-seat', 7, 7, 2, 1], ['city/sc-r-shoes', 5, 4, 2, 1], ['city/sc-r-shoes', 10, 4, 2, 1],
       ['city/gt-r-bags', 2, 9, 2, 1], ['city/gt-r-bags', 10, 10, 2, 1], ['city/gt-r-bench', 6, 10, 3, 1],
       ['city/gt-r-bench', 12, 6, 3, 1], ['city/sc-r-broom', 1, 6, 1, 1],
-      ['ruin/i-spike', 0, 6, 1, 1],
       ['city/lm-sledge', 12, 0, 3, 3],
-      ['ruin/va-boots', 4, 3, 1, 1],
       ['ruin/dr-towels', 0, 10, 1, 1],
+      ['ruin/va-boots', 0, 3, 1, 1],
+      ['ruin/i-spike', 0, 2, 1, 1],
     ],
     spots: [
       { id: 'pair', x: 7, y: 2, stand: [7, 3], face: 'NE' },
@@ -117,9 +119,9 @@ export const SNOWFIELD_ROOMS = {
       { id: 'sled', x: 8, y: 7, stand: [9, 7], face: 'NW' },
       { id: 'boots', x: 5, y: 4, stand: [5, 5], face: 'NE' },
       { id: 'broom', x: 1, y: 6, stand: [1, 7], face: 'NE' },
-      { id: 'event-broom', x: 0, y: 6, stand: [0, 7], face: 'NE' }, // 지붕의 고드름
+      { id: 'event-broom', x: 0, y: 2, stand: [0, 1], face: 'SW' }, // 지붕의 고드름
       { id: 'event-pair', x: 14, y: 2, stand: [14, 3], face: 'NE' }, // 썰매
-      { id: 'event-boots', x: 4, y: 3, stand: [5, 3], face: 'NW' }, // 장화
+      { id: 'event-boots', x: 0, y: 3, stand: [1, 3], face: 'NW' }, // 장화
       { id: 'event-heater', x: 0, y: 10, stand: [0, 11], face: 'NE' }, // 털장갑
     ],
   },

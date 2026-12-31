@@ -1551,6 +1551,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       pair: stand => this.eventPair(id, stand),
       texture: name => this.spriteTexture(name),
       art: tile => this.eventArt.get(tile.x + ',' + tile.y) ?? [],
+      sit: tile => {
+        if (!propSeatAt(this.mapId, tile.x, tile.y)) return false;
+        if (inReach(this.me.tile, tile) && this.useFurniture(tile)) return true;
+        this.walkTo(tile);
+        this.seatGoal = tile;
+        return true;
+      },
       walkable: tile => this.world.isWalkable(tile.x, tile.y),
       obscured: tile => this.storyOcclusion(tile, 42),
       door: tile => this.world.portals.some(p => Math.abs(p.x - tile.x) <= 2 && Math.abs(p.y - tile.y) <= 2),
