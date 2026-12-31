@@ -28,7 +28,7 @@ export function build(kit: Kit) {
 
   // 골짜기: 바위산과 붉은 나무, 용암 폭포와 강
   const flow = (w: number, h: number, at: V, speed: number, river = false, turn = 0) => {
-    const m = new Mesh(new PlaneGeometry(w, h, 1, 1), new ShaderMaterial({
+    const m = new Mesh(new PlaneGeometry(w, h, 1, river ? 1 : 4), new ShaderMaterial({
       uniforms: { ...u, map: { value: place.texture('volcano-lava') }, speed: { value: speed }, size: { value: new V(w, h, turn * 9) } }, side: DoubleSide,
       defines: river ? { RIVER: 1 } : {},
       vertexShader: 'varying vec2 v;varying float d;void main(){v=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}',
@@ -60,9 +60,16 @@ export function build(kit: Kit) {
   land.mesh.position.y = base - .02;
   flow(9, 34, new V(1.5, base + .02, -22), 1.1, true, .06);
   flow(8, 26, new V(-9, base + .01, -30), .9, true, .55);
-  const falls = ([[2.4, -21, 1.9, 9.4], [-7.4, -27, 1.6, 8.4], [11.5, -29, 1.8, 10.4]] as const).map(([x, z, w, h], i) => {
+  // 바위 앞면의 갈라진 틈에서 시작해 비탈을 따라 흐르도록 윗줄부터 자리를 잡는다.
+  const falls = ([[6.1, -20.46, .92, 8.9, -3.6], [-1.3, -21.64, .8, 7.3, 3], [-10.86, -26.56, .86, 8.1, 3.4]] as const).map(([x, z, w, h, drift], i) => {
     const m = flow(w, h, new V(x, base + h / 2, z), 3 + i * .3);
-    const heat = [place.glow(0xff6a1e, 5.2, new V(x, base + .7, z + .5), scene, .5), place.glow(0xff7a28, 3.6, new V(x, base + h * .55, z + .4), scene, 1.7)];
+    const points = m.geometry.getAttribute('position');
+    for (const [row, offset] of [0, .08, .4, .65, 1].entries()) {
+      const width = row === 0 ? .18 : w * .5;
+      points.setX(row * 2, drift * offset - width);
+      points.setX(row * 2 + 1, drift * offset + width);
+    }
+    const heat = [place.glow(0xff6a1e, 5.2, new V(x + drift, base + .7, z + .5), scene, .5), place.glow(0xff7a28, 3.6, new V(x + drift * .4, base + h * .55, z + .4), scene, 1.7)];
     heat[0].power.value = .8; heat[1].power.value = .34;
     return { m, heat, x, z, h };
   });
@@ -170,7 +177,7 @@ export function build(kit: Kit) {
     m.position.set(0, g.position.y - pitch * .3, front - .1);
     m.renderOrder = 6;
     scene.add(m);
-    return power;
+    return { m, power };
   });
   const lamps = [-1, 1].map(s => {
     const lamp = place.puff('ice-lantern', .5, { depth: .9, ember: 1, glow: .25 });
@@ -238,7 +245,8 @@ export function build(kit: Kit) {
       const hot = (.3 + o * .62) * flick * (1 + fire * .25);
       u.amb.value.set(.5 + o * .06, .41 + o * .02, .52).multiplyScalar(day ? 1 : .85);
       u.lamp.value.set(2.3, .95, .42).multiplyScalar(hot);
-      for (const b of beams) b.value = .16 + Math.sin(Math.min(1, open * 1.6) * Math.PI) * .7 + o * .16;
+      const rays = (1 - lift) * (.16 + Math.sin(Math.min(1, open * 1.6) * Math.PI) * .7 + o * .16);
+      for (const b of beams) { b.m.visible = rays > 0; b.power.value = rays; }
       frame.material.uniforms.glow.value = .05 + o * .12;
       falls.forEach((f, i) => { f.heat[0].power.value = .75 + .12 * Math.sin(t * 5 + i * 2); });
       lamps.forEach((l, i) => { l.power.value = .6 * (1 + .07 * Math.sin(t * 9 + i * 2)); });
