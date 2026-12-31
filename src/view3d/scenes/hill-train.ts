@@ -181,6 +181,7 @@ export function build(kit: Kit) {
   const mark = new V();
   return {
     guide: {
+      how: '줄을 아래로 당기세요',
       verb: '기적 줄 당기기',
       spot: () => held ? null : tug.getWorldPosition(mark),
       act() { place.touch(); held = 1; self = 0; },

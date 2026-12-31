@@ -202,6 +202,7 @@ export function build(kit: Kit) {
       wind(.018, 620);
     },
     guide: {
+      how: '바다에 손을 대고 계세요',
       verb: '바다에 손 대기',
       // 낮은 화면(휴대폰 가로)은 아래 가운데가 단추 자리라 더 옆의 바다를 가리킨다
       spot: () => held || jump >= 0 ? null : mark.setX(innerHeight < 500 ? -9 : -6),

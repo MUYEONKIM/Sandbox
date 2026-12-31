@@ -102,7 +102,7 @@ export function build(kit: Kit) {
     place.note(150, { to: 90, long: .12, gain: .07, wave: 'triangle' });
   }
   return {
-    guide: { verb: '불씨 잇기', press: true, spot: () => lit < 0 ? sparks[0].position : null, act },
+    guide: { how: '단추를 눌러 불씨를 이으세요', verb: '불씨 잇기', press: true, spot: () => lit < 0 ? sparks[0].position : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (lit >= 0) {

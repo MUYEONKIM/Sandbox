@@ -117,6 +117,7 @@ export function build(kit: Kit) {
   const mark = new V(0, level, cz - 1.2);
   return {
     guide: {
+      how: '물을 눌러 돌을 던지세요',
       verb: '물에 돌 던지기',
       spot: () => stones.some(s => s.t >= 0) ? null : mark,
       // 보는 쪽이 어디든 화면 가운데 아래는 물이다
