@@ -1,3 +1,4 @@
+import { DYES7, forkTints } from './guestScenes7';
 import type { Brush, ForkOf, Hue, Look } from './forkScenes';
 import type { Box } from './scenes';
 import type { Spark } from './vfx';
@@ -99,7 +100,7 @@ type Opt = Partial<Omit<Spark, 'art' | 'hot' | 'cool'>>;
 type Point = { x: number; y: number };
 type Stage = () => Point & { z: number };
 
-export function toolLooks(k: Brush, stage: Stage) {
+export function toolLooks(k: Brush, stage: Stage, hues: Hue[]) {
   const { put, flare, wave, arc, spray, fire, smoke, beam, boom } = k;
   /** 물건 하나가 주인공이다. 같은 자리에 거듭 맞는 타격은 흔적만 이어 그린다. */
   function show([what, path, , hue, next]: Stroke, x: number, y: number, z: number) {
@@ -229,9 +230,20 @@ export function toolLooks(k: Brush, stage: Stage) {
       }
     },
   };
+  const shades = new Map<string, Look>();
   return (f: ForkOf): Look | undefined => {
     if (current === f) return look;
     const skill = f.id.slice(0, -2);
+    const palette = DYES7[skill.slice(0, -2)];
+    if (palette) {
+      let shade = shades.get(f.id);
+      if (!shade) {
+        const tint = forkTints[f.sign] ?? palette[1];
+        shade = { dye: new Map([...hues, ...palette].map(h => [h, h === palette[1] ? palette[0] : tint])) };
+        shades.set(f.id, shade);
+      }
+      return shade;
+    }
     const pair = (f.other && other[skill]) || moves[skill];
     if (!pair) return;
     current = f;

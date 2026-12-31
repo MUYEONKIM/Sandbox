@@ -170,6 +170,13 @@ export function numbersOf(k: Partial<TripSkill>, dmg = k.dmg, hit = 'hit') {
   if (k.again) add('encore', '');
   if (k.shell) add('shelling', k.shell);
   if (k.well) add('spring', k.well);
+  if (k.bank) add('bank', k.bank);
+  if (k.bud) add('bud', k.bud);
+  if (k.pass) add('pass', '');
+  if (k.send) add('send', k.send);
+  if (k.join) add('join', '');
+  if (k.pull) add('pull', k.pull);
+  if (k.pin) add('pin', k.pin);
   // 두 모습의 기술은 다른 모습의 숫자를 이어 적는다(전투에서는 지금 모습의 것만 온다)
   if (k.form) {
     const other = numbersOf({ ...k, ...k.form, form: undefined });
