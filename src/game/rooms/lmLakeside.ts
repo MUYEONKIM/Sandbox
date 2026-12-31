@@ -38,8 +38,9 @@ export const LAKESIDE_ROOMS = {
       ['city/lm-shelf-0', 1, 10, 2, 1], ['city/lm-shelf-0', 1, 14, 2, 1], ['land/k-net', 4, 1, 3, 1],
       ['city/dr-glass', 0, 0, 2, 1],
       ['city/dr-windowseat', 9, 15, 2, 1],
-      ['city/rg-r-lens', 10, 8, 1, 1],
-      ['ruin/w-reel', 0, 12, 1, 1],
+      ['city/dr-aqua', 16, 0, 2, 1],
+      ['ruin/w-reel', 5, 15, 1, 1],
+      ['city/pk-r-oars-x', 5, 7, 1, 2],
     ],
     furniture: [
       ['rd_chair_wood_1', 11, 6], ['rd_chair_wood_1', 13, 6], ['rd_chair_wood_1', 12, 10],
@@ -63,9 +64,10 @@ export const LAKESIDE_ROOMS = {
       { id: 'find-3', x: 9, y: 4, stand: [9, 3], face: 'SW' },
       { id: 'event-cooler', x: 0, y: 0, stand: [0, 1], face: 'NE' }, // 물안개
       { id: 'event-npc-2', x: 10, y: 15, stand: [11, 15], face: 'NW' }, // 창가의 물새
-      { id: 'event-chart', x: 10, y: 8, stand: [10, 9], face: 'NE' }, // 물안경
-      { id: 'event-work', x: 0, y: 12, stand: [0, 13], face: 'NE' }, // 릴
+      { id: 'event-chart', x: 17, y: 0, stand: [17, 1], face: 'NE' }, // 물안경
+      { id: 'event-work', x: 5, y: 15, stand: [6, 15], face: 'NW' }, // 릴
       { id: 'event-bench', x: 13, y: 1, stand: [13, 2], face: 'NE' }, // 나란한 두 찌
+      { id: 'event-oars', x: 5, y: 8, stand: [5, 9], face: 'NE' }, // 노
     ],
   },
   lm_fishing: {

@@ -40,9 +40,9 @@ export const CAPE_ROOMS = {
       ['ruin/i-crate', 12, 15, 1, 1], ['city/ar-r-lowshelf', 4, 1, 2, 1], ['city/ar-r-lowshelf', 6, 0, 2, 1],
       ['city/ar-r-lowshelf', 10, 16, 2, 1], ['ruin/y-books', 5, 2, 1, 1], ['ruin/y-books', 13, 10, 1, 1],
       ['city/dr-glass-x', 0, 14, 1, 2],
-      ['city/dr-glass', 16, 0, 2, 1],
       ['land/hl-desk', 18, 9, 2, 1],
-      ['ruin/n-lamp', 0, 11, 1, 1],
+      ['ruin/n-lamp', 0, 8, 1, 1],
+      ['land/nest', 15, 0, 2, 2],
     ],
     furniture: [
       ['rd_bed_double_white_1', 1, 2], ['rd_chair_wood_1', 14, 7], ['rd_chair_wood_1', 16, 7],
@@ -64,9 +64,9 @@ export const CAPE_ROOMS = {
       { id: 'find-2', x: 8, y: 13, stand: [8, 14], face: 'NE' },
       { id: 'find-3', x: 9, y: 3, stand: [9, 4], face: 'NE' },
       { id: 'event-meal', x: 0, y: 14, stand: [1, 14], face: 'NW' }, // 섬의 등불
-      { id: 'event-tools', x: 17, y: 0, stand: [18, 0], face: 'NW' }, // 젖은 깃털
+      { id: 'event-tools', x: 16, y: 1, stand: [16, 2], face: 'NE' }, // 젖은 깃털
       { id: 'event-log', x: 18, y: 9, stand: [18, 10], face: 'NE' }, // 등대 일지
-      { id: 'event-range', x: 0, y: 11, stand: [0, 12], face: 'NE' }, // 심지
+      { id: 'event-range', x: 0, y: 8, stand: [0, 9], face: 'NE' }, // 심지
     ],
   },
   lm_spiral: {
@@ -106,8 +106,8 @@ export const CAPE_ROOMS = {
       ['kroom/barrel', 15, 5, 1, 1], ['kroom/barrel', 14, 5, 1, 1], ['land/k-seat', 6, 1, 2, 1],
       ['land/k-seat', 6, 13, 2, 1],
       ['city/dr-glass', 6, 0, 2, 1],
-      ['ruin/f-prism', 1, 7, 1, 1],
       ['ruin/pr-mirror', 10, 11, 1, 1],
+      ['city/rg-r-lens', 0, 6, 2, 2],
     ],
     spots: [
       { id: 'chime', x: 7, y: 3, stand: [8, 3], face: 'NW' },

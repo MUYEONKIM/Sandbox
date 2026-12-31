@@ -108,17 +108,18 @@ export const WORLDTREE_ROOMS = {
       ['ruin/wt-jar', 2, 7, 1, 1], ['ruin/wt-jar', 9, 3, 1, 1], ['ruin/wt-basket', 3, 9, 1, 1],
       ['ruin/wt-basket', 11, 12, 1, 1], ['ruin/wt-daisy', 5, 6, 1, 1], ['ruin/wt-daisy', 9, 12, 1, 1],
       ['ruin/wt-daisy', 14, 6, 1, 1], ['ruin/wt-daisy', 8, 3, 1, 1],
-      ['ruin/wt-knob', 3, 0, 1, 1],
-      ['ruin/wt-knob', 11, 10, 1, 1],
+      ['work-stump', 0, 4, 1, 1],
+      ['ruin/wt-knob', 15, 0, 1, 1],
+      ['ruin/wt-knob', 16, 11, 1, 1],
     ],
     spots: [
       { id: 'rings', x: 8, y: 7, stand: [8, 8], face: 'NE' },
       { id: 'sprout', x: 6, y: 2, stand: [6, 3], face: 'NE' },
       { id: 'light', x: 12, y: 10, stand: [12, 9], face: 'SW' },
       { id: 'jar', x: 2, y: 7, stand: [2, 8], face: 'NE' },
-      { id: 'event-rings', x: 6, y: 11, stand: [7, 11], face: 'NW' }, // 나이테
-      { id: 'event-sprout', x: 3, y: 0, stand: [4, 0], face: 'NW' }, // 뿌리
-      { id: 'event-light', x: 11, y: 10, stand: [11, 11], face: 'NE' }, // 뿌리의 물줄기
+      { id: 'event-rings', x: 0, y: 4, stand: [1, 4], face: 'NW' }, // 나이테
+      { id: 'event-sprout', x: 15, y: 0, stand: [15, 1], face: 'NE' }, // 뿌리
+      { id: 'event-light', x: 16, y: 11, stand: [17, 11], face: 'NW' }, // 뿌리의 물줄기
     ],
   },
   lm_nest: {

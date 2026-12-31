@@ -44,6 +44,7 @@ export const BONEVALE_ROOMS = {
       ['land/tc-pit', 7, 19, 2, 2],
       ['land/bn-flute', 3, 9, 1, 1],
       ['ruin/bv-ribs', 4, 18, 1, 1],
+      ['ruin/l-torch', 11, 21, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 7, 14], ['rd_chair_wood_1', 8, 17],
@@ -69,7 +70,7 @@ export const BONEVALE_ROOMS = {
       { id: 'event-tusk', x: 3, y: 9, stand: [4, 9], face: 'NW' }, // 피리
       { id: 'event-claw', x: 4, y: 18, stand: [5, 18], face: 'NW' }, // 두 빛줄기
       { id: 'event-frame', x: 4, y: 12, stand: [5, 12], face: 'NW' }, // 불 피운 자리의 돌
-      { id: 'event-tools', x: 6, y: 16, stand: [6, 17], face: 'NE' }, // 한 걸음 더
+      { id: 'event-tools', x: 11, y: 21, stand: [12, 21], face: 'NW' }, // 한 걸음 더
     ],
   },
   lm_jaw: {
@@ -105,9 +106,9 @@ export const BONEVALE_ROOMS = {
       ['ruin/bv-bone', 14, 4, 1, 1], ['ruin/bv-bone', 17, 9, 1, 1], ['ruin/bv-claw', 11, 6, 1, 1],
       ['ruin/bv-claw', 5, 9, 1, 1],
       ['land/bn-skull', 12, 6, 2, 2],
-      ['land/tc-pit', 5, 5, 2, 2],
-      ['ruin/bv-ribs', 10, 4, 1, 1],
       ['land/bn-flute', 10, 9, 1, 1],
+      ['ruin/bv-ribs', 5, 1, 1, 1],
+      ['land/tc-pit', 19, 8, 2, 2],
     ],
     spots: [
       { id: 'spine', x: 9, y: 6, stand: [10, 6], face: 'NW' },
@@ -115,8 +116,8 @@ export const BONEVALE_ROOMS = {
       { id: 'joint', x: 14, y: 6, stand: [14, 7], face: 'NE' },
       { id: 'talon', x: 11, y: 6, stand: [11, 7], face: 'NE' },
       { id: 'event-joint', x: 13, y: 7, stand: [13, 8], face: 'NE' }, // 턱뼈
-      { id: 'event-ivory', x: 6, y: 6, stand: [7, 6], face: 'NW' }, // 모닥불 그림자
-      { id: 'event-spine', x: 10, y: 4, stand: [10, 5], face: 'NE' }, // 갈비뼈
+      { id: 'event-ivory', x: 19, y: 9, stand: [19, 10], face: 'NE' }, // 모닥불 그림자
+      { id: 'event-spine', x: 5, y: 1, stand: [5, 2], face: 'NE' }, // 갈비뼈
       { id: 'event-talon', x: 10, y: 9, stand: [11, 9], face: 'NW' }, // 바람 피리
     ],
   },

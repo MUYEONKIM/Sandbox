@@ -47,7 +47,8 @@ export const WINDISLE_ROOMS = {
       ['land/w-mini', 16, 16, 2, 2],
       ['land/w-mini', 20, 11, 2, 2],
       ['ruin/fm-sacks', 1, 14, 1, 1],
-      ['ruin/st-gears', 9, 0, 1, 1],
+      ['ranch/place/bin', 12, 17, 2, 1],
+      ['shoproom/scale', 17, 0, 2, 1],
     ],
     furniture: [
       ['rd_stool_round', 6, 3], ['rd_stool_round', 11, 8], ['rd_stool_round', 17, 10],
@@ -73,8 +74,9 @@ export const WINDISLE_ROOMS = {
       { id: 'event-reel', x: 17, y: 16, stand: [18, 16], face: 'NW' }, // 날개 축의 새김
       { id: 'event-npc-3', x: 20, y: 12, stand: [20, 13], face: 'NE' }, // 멎은 날개
       { id: 'event-wheat', x: 1, y: 14, stand: [1, 15], face: 'NE' }, // 자루
-      { id: 'event-pulley', x: 9, y: 0, stand: [9, 1], face: 'NE' }, // 톱니
+      { id: 'event-pulley', x: 18, y: 0, stand: [18, 1], face: 'NE' }, // 톱니
       { id: 'event-npc-2', x: 7, y: 11, stand: [8, 11], face: 'NW' }, // 황금 이삭
+      { id: 'event-basket', x: 13, y: 17, stand: [14, 17], face: 'NW' }, // 체
     ],
   },
   lm_bake: {
@@ -111,9 +113,9 @@ export const WINDISLE_ROOMS = {
       ['ruin/b-basket', 5, 10, 1, 1], ['ruin/b-basket', 12, 7, 1, 1], ['ruin/w-ear', 4, 8, 1, 1],
       ['ruin/w-ear', 3, 10, 1, 1],
       ['land/w-mini', 4, 1, 2, 2],
-      ['ruin/fm-sacks', 9, 8, 1, 1],
       ['ruin/fm-sacks', 4, 6, 1, 1],
       ['ruin/fm-sacks', 0, 10, 1, 1],
+      ['ruin/fm-sacks', 8, 11, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_3', 7, 9], ['rd_chair_wood_3', 9, 7],
@@ -125,7 +127,7 @@ export const WINDISLE_ROOMS = {
       { id: 'pastry', x: 11, y: 10, stand: [11, 11], face: 'NE' },
       { id: 'spice', x: 1, y: 10, stand: [1, 11], face: 'NE' },
       { id: 'event-oven', x: 5, y: 1, stand: [6, 1], face: 'NW' }, // 날개 그림자
-      { id: 'event-dough', x: 9, y: 8, stand: [9, 9], face: 'NE' }, // 햇살 속 밀가루
+      { id: 'event-dough', x: 8, y: 11, stand: [8, 12], face: 'NE' }, // 햇살 속 밀가루
       { id: 'event-loaf', x: 4, y: 6, stand: [4, 7], face: 'NE' }, // 자루 속 들쥐
       { id: 'event-pastry', x: 12, y: 3, stand: [12, 4], face: 'NE' }, // 빵 반죽
       { id: 'event-spice', x: 0, y: 10, stand: [0, 11], face: 'NE' }, // 밀가루 묻은 뺨

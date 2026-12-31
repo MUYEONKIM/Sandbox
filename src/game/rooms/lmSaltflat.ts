@@ -37,10 +37,10 @@ export const SALTFLAT_ROOMS = {
       ['ruin/u-basket', 21, 1, 1, 1], ['ruin/u-basket', 6, 1, 1, 1], ['land/u-seat', 20, 6, 2, 1],
       ['land/u-seat', 3, 7, 2, 1],
       ['city/dr-glass', 14, 0, 2, 1],
-      ['land/u-loco', 2, 3, 2, 2],
-      ['city/ar-r-ticket', 27, 0, 1, 1],
-      ['ruin/u-signal', 6, 0, 1, 1],
-      ['city/ar-r-ticket', 17, 7, 1, 1],
+      ['ruin/hl-scrolls', 8, 8, 1, 1],
+      ['city/ar-r-ticket', 0, 4, 2, 2],
+      ['city/dr-glass', 17, 0, 2, 1],
+      ['ruin/u-wheel', 27, 0, 1, 1],
     ],
     furniture: [
       ['rd_lamp_floor', 1, 0], ['rd_lamp_floor', 15, 2], ['rd_lamp_floor', 26, 0],
@@ -62,11 +62,12 @@ export const SALTFLAT_ROOMS = {
       { id: 'find-2', x: 12, y: 5, stand: [12, 4], face: 'SW' },
       { id: 'find-3', x: 12, y: 3, stand: [13, 3], face: 'NW' },
       { id: 'event-model', x: 15, y: 0, stand: [15, 1], face: 'NE' }, // 차창
-      { id: 'event-wheel', x: 2, y: 4, stand: [2, 5], face: 'NE' }, // 기적
-      { id: 'event-board', x: 27, y: 0, stand: [27, 1], face: 'NE' }, // 검표기
-      { id: 'event-timetable', x: 6, y: 0, stand: [7, 0], face: 'NW' }, // 신호기
-      { id: 'event-lantern', x: 0, y: 6, stand: [0, 7], face: 'NE' }, // 빛나는 레일
-      { id: 'event-seat', x: 17, y: 7, stand: [17, 8], face: 'NE' }, // 차표
+      { id: 'event-wheel', x: 27, y: 0, stand: [27, 1], face: 'NE' }, // 기적
+      { id: 'event-board', x: 1, y: 4, stand: [2, 4], face: 'NW' }, // 검표기
+      { id: 'event-timetable', x: 11, y: 0, stand: [11, 1], face: 'NE' }, // 신호기
+      { id: 'event-lantern', x: 18, y: 0, stand: [19, 0], face: 'NW' }, // 빛나는 레일
+      { id: 'event-seat', x: 8, y: 8, stand: [8, 7], face: 'SW' }, // 차표
+      { id: 'event-npc-3', x: 25, y: 7, stand: [25, 8], face: 'NE' }, // 놓고 간 가방
     ],
   },
   lm_dining: {
@@ -101,10 +102,10 @@ export const SALTFLAT_ROOMS = {
       ['kroom/shelf', 1, 7, 2, 1], ['kroom/shelf', 21, 0, 2, 1], ['city/gt-r-bags', 16, 7, 2, 1],
       ['ruin/u-lamp', 1, 1, 1, 1], ['ruin/u-lamp', 12, 1, 1, 1], ['ruin/u-lamp', 18, 7, 1, 1],
       ['city/dr-rail', 16, 0, 2, 1],
-      ['city/dr-windowseat', 16, 8, 2, 1],
-      ['city/dr-windowseat', 2, 8, 2, 1],
-      ['city/dr-pane', 23, 0, 2, 1],
       ['ruin/hl-books-open', 26, 2, 1, 1],
+      ['city/dr-windowseat', 7, 0, 2, 1],
+      ['city/dr-windowseat-x', 0, 2, 1, 2],
+      ['city/dr-glass', 25, 0, 2, 1],
     ],
     furniture: [
       ['rd_chair_wood_2', 4, 1], ['rd_chair_wood_2', 7, 1], ['rd_chair_wood_2', 8, 1],
@@ -121,9 +122,9 @@ export const SALTFLAT_ROOMS = {
       { id: 'beans', x: 26, y: 1, stand: [27, 1], face: 'NW' },
       { id: 'galley', x: 24, y: 7, stand: [24, 8], face: 'NE' },
       { id: 'event-cake', x: 17, y: 0, stand: [17, 1], face: 'NE' }, // 흔들린 손잡이
-      { id: 'event-bar', x: 17, y: 8, stand: [18, 8], face: 'NW' }, // 세 정거장
-      { id: 'event-tea', x: 3, y: 8, stand: [4, 8], face: 'NW' }, // 창가 자리
-      { id: 'event-galley', x: 24, y: 0, stand: [25, 0], face: 'NW' }, // 성에 너머 역
+      { id: 'event-bar', x: 7, y: 0, stand: [6, 0], face: 'SE' }, // 세 정거장
+      { id: 'event-tea', x: 0, y: 3, stand: [1, 3], face: 'NW' }, // 창가 자리
+      { id: 'event-galley', x: 26, y: 0, stand: [27, 0], face: 'NW' }, // 성에 너머 역
       { id: 'event-dinner', x: 1, y: 1, stand: [0, 1], face: 'SE' }, // 역의 불
       { id: 'event-beans', x: 26, y: 2, stand: [27, 2], face: 'NW' }, // 차장의 수첩
     ],

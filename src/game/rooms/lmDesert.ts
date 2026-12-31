@@ -48,6 +48,7 @@ export const DESERT_ROOMS = {
       ['ruin/d-rocks-b', 9, 15, 1, 1], ['ruin/d-rocks-b', 8, 7, 1, 1], ['land/d-rug', 2, 16, 2, 2],
       ['land/d-rug', 6, 5, 2, 2], ['land/d-fallen-x', 0, 5, 1, 3], ['land/d-fallen-x', 23, 18, 1, 3],
       ['land/ab-clock', 16, 13, 1, 1],
+      ['ruin/d-spice', 4, 0, 1, 1],
     ],
     spots: [
       { id: 'sun', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -64,7 +65,7 @@ export const DESERT_ROOMS = {
       { id: 'find-1', x: 19, y: 7, stand: [19, 8], face: 'NE' },
       { id: 'find-2', x: 11, y: 16, stand: [11, 15], face: 'SW' },
       { id: 'find-3', x: 11, y: 5, stand: [11, 6], face: 'NE' },
-      { id: 'event-jars', x: 6, y: 6, stand: [6, 7], face: 'NE' }, // 모래 그림
+      { id: 'event-jars', x: 4, y: 0, stand: [4, 1], face: 'NE' }, // 모래 그림
       { id: 'event-sun', x: 16, y: 13, stand: [16, 14], face: 'NE' }, // 모래시계
       { id: 'event-rose', x: 9, y: 15, stand: [9, 16], face: 'NE' }, // 앞선 발자국
     ],
@@ -106,6 +107,7 @@ export const DESERT_ROOMS = {
       ['ruin/d-lamp', 18, 6, 1, 1],
       ['land/oc-well', 9, 6, 2, 2],
       ['ruin/o-slab', 8, 11, 1, 1],
+      ['ruin/d-rocks-a', 20, 11, 1, 1],
     ],
     spots: [
       { id: 'slab', x: 11, y: 10, stand: [11, 11], face: 'NE' },
@@ -114,7 +116,7 @@ export const DESERT_ROOMS = {
       { id: 'fire', x: 15, y: 8, stand: [15, 9], face: 'NE' },
       { id: 'event-guardian', x: 10, y: 7, stand: [10, 8], face: 'NE' }, // 우물별
       { id: 'event-slab', x: 8, y: 11, stand: [9, 11], face: 'NW' }, // 석판
-      { id: 'event-fire', x: 17, y: 10, stand: [18, 10], face: 'NW' }, // 돌 틈 이슬
+      { id: 'event-fire', x: 20, y: 11, stand: [20, 12], face: 'NE' }, // 돌 틈 이슬
     ],
   },
   lm_sandwell: {
@@ -149,8 +151,8 @@ export const DESERT_ROOMS = {
       ['ruin/d-rocks-b', 13, 2, 1, 1], ['ruin/d-rocks-b', 10, 13, 1, 1], ['land/d-rug', 14, 7, 2, 2],
       ['land/d-ram-x', 7, 12, 1, 2], ['land/d-colon-x', 0, 3, 1, 4], ['land/d-colon-x', 16, 2, 1, 4],
       ['land/d-colon', 13, 10, 4, 1],
-      ['land/d-gate', 1, 8, 2, 2],
       ['land/oc-well', 16, 7, 2, 2],
+      ['city/mk-well', 0, 14, 2, 2],
     ],
     spots: [
       { id: 'well', x: 8, y: 8, stand: [8, 9], face: 'NE' },
@@ -158,7 +160,7 @@ export const DESERT_ROOMS = {
       { id: 'flower', x: 12, y: 10, stand: [12, 11], face: 'NE' },
       { id: 'mat', x: 14, y: 8, stand: [14, 9], face: 'NE' },
       { id: 'event-flower', x: 13, y: 10, stand: [13, 11], face: 'NE' }, // 신기루
-      { id: 'event-water', x: 2, y: 9, stand: [3, 9], face: 'NW' }, // 수문
+      { id: 'event-water', x: 1, y: 14, stand: [2, 14], face: 'NW' }, // 수문
       { id: 'event-mat', x: 16, y: 8, stand: [16, 9], face: 'NE' }, // 우물 속의 두 목소리
     ],
   },

@@ -42,6 +42,7 @@ export const MISTPEAK_ROOMS = {
       ['ruin/w-vane', 13, 10, 1, 1],
       ['ruin/hl-tea', 7, 11, 1, 1],
       ['city/sc-r-umbrella', 12, 14, 1, 1],
+      ['ruin/f-puff', 9, 8, 1, 1],
     ],
     furniture: [
       ['rd_table_low', 6, 9], ['rd_table_low', 7, 9], ['rd_cushion_rose', 6, 8],
@@ -70,6 +71,7 @@ export const MISTPEAK_ROOMS = {
       { id: 'event-board', x: 13, y: 10, stand: [14, 10], face: 'NW' }, // 풍향계
       { id: 'event-cup', x: 7, y: 11, stand: [7, 12], face: 'NE' }, // 찻잔 둘
       { id: 'event-bench', x: 12, y: 14, stand: [12, 15], face: 'NE' }, // 우산 속의 두 사람
+      { id: 'event-npc-2', x: 9, y: 8, stand: [10, 8], face: 'NW' }, // 낮은 구름
     ],
   },
   lm_retreat: {
@@ -103,8 +105,9 @@ export const MISTPEAK_ROOMS = {
       ['ruin/b-jar', 5, 12, 1, 1],
       ['city/dr-glass-x', 0, 11, 1, 2],
       ['city/dr-glass', 12, 0, 2, 1],
-      ['city/bf-gate-arch', 0, 5, 2, 2],
-      ['city/sc-r-broom', 5, 0, 1, 1],
+      ['city/ln-gatewall-x', 0, 4, 1, 2],
+      ['ruin/b-jar', 5, 8, 1, 1],
+      ['city/sc-r-broom', 16, 0, 1, 1],
     ],
     furniture: [
       ['rd_table_low', 8, 6], ['rd_table_low', 8, 7], ['rd_cushion_check', 7, 6],
@@ -118,9 +121,9 @@ export const MISTPEAK_ROOMS = {
       { id: 'tea', x: 9, y: 6, stand: [10, 6], face: 'NW' },
       { id: 'event-cairn', x: 0, y: 11, stand: [1, 11], face: 'NW' }, // 창의 물무늬
       { id: 'event-meditate', x: 12, y: 0, stand: [12, 1], face: 'NE' }, // 구름 바다
-      { id: 'event-gong', x: 0, y: 5, stand: [0, 4], face: 'SW' }, // 바람문
-      { id: 'event-tea', x: 1, y: 8, stand: [2, 8], face: 'NW' }, // 차통
-      { id: 'event-beat', x: 5, y: 0, stand: [5, 1], face: 'NE' }, // 빗자루
+      { id: 'event-gong', x: 0, y: 5, stand: [1, 5], face: 'NW' }, // 바람문
+      { id: 'event-tea', x: 5, y: 8, stand: [5, 9], face: 'NE' }, // 차통
+      { id: 'event-beat', x: 16, y: 0, stand: [16, 1], face: 'NE' }, // 빗자루
     ],
   },
 } satisfies Record<string, RoomDef>;
