@@ -171,6 +171,7 @@ export async function playJourney(host: Host, key: JourneyStep, walking: boolean
   if (!host.alive()) return;
   const saved = await journeyStep(step, 'finish', picks);
   if (!saved) { host.failed(); return; }
+  if (walking && saved.arrive) await say(host, saved, saved.arrive);
   if (fetch) {
     await host.refresh(saved);
     if (!await perform(host, saved, picks) || !await view(host, saved)) return;
@@ -200,7 +201,7 @@ export async function replayJourney(host: Host, id: string) {
       } finally {
         if (letter) URL.revokeObjectURL(letter.url);
       }
-      if ('bubbles' in page && page.bubbles && !await say(host, page, roadLines(page))) return true;
+      if ('bubbles' in page && page.bubbles && !await say(host, page, [...roadLines(page), ...page.arrive ?? []])) return true;
       if (!('seq' in page) && lines && !await say(host, page, lines)) return true;
     }
   }

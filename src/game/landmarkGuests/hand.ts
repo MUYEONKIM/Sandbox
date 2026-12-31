@@ -282,6 +282,8 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     // 아래쪽에서도 그림이 바뀌면 공통 단추 위로 그 부분까지 들어오게 한다.
     const inset = hand.art === 'visitor_10-7' ? Math.round(cover.top * .65) : 0;
     if (inset || aboveButton) scale = Math.min(scale, (h-inset-(aboveButton ? cover.bottom : 0))/800);
+    // 옮길 물건과 놓을 자리는 좁은 화면에서도 함께 보인다. 들어오지 않으면 그림을 줄여 가운데에 둔다.
+    if (place) scale = Math.min(scale, (w-104) / (Math.abs(end()[0]-target()[0])*1280 || 1));
     width = 1280 * scale;
     height = 800 * scale;
     if (place || (painting && (kind === 'pull' || kind === 'page' || kind === 'pour'))) {
@@ -296,7 +298,7 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     const middle = (cover.top + h - cover.bottom) / 2;
     const from = h - cover.bottom - 14 - height * low, to = cover.top + 14 - height * high;
     y = Math.max(Math.min(from, to), Math.min(Math.max(from, to), middle - height*v));
-    y = inset || aboveButton ? inset : Math.round(Math.max(h-height, Math.min(0, y)));
+    y = inset || aboveButton ? inset : height < h ? Math.round((h-height)/2) : Math.round(Math.max(h-height, Math.min(0, y)));
     view.style.backgroundSize = width+'px '+height+'px';
     view.style.backgroundPosition = x+'px '+y+'px';
     if (layers) {

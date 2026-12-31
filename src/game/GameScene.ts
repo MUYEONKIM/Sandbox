@@ -1823,6 +1823,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.journeyGoal = { at, open };
   }
 
+  /** 둘레가 모두 막힌 건물 한가운데라면 가장 가까운 건축물의 문. 없으면 그 자리 */
+  private nearDoor(at: Tile): Tile {
+    const far = (t: Tile) => Math.hypot(t.x - at.x, t.y - at.y);
+    return this.world.portals.filter(p => isLandmarkRoom(p.to) && far(p) < 8).sort((a, b) => far(a) - far(b))[0] ?? at;
+  }
+
   private stepPress(step: JourneyStep, target: JourneyPlace): Press | undefined {
     if (target.map !== this.mapId) return;
     if (target.gate === 'trip') {
@@ -1838,8 +1844,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (x === undefined || y === undefined) return;
     const here = { x, y };
     const open = () => void this.meetStep(step);
-    const foot = spot?.foot ?? [here, { x, y: y+1 }, { x: x+1, y }, { x: x-1, y }, { x, y: y-1 }]
+    const beside = ({ x, y }: Tile) => [{ x, y }, { x, y: y+1 }, { x: x+1, y }, { x: x-1, y }, { x, y: y-1 }]
       .find(t => this.world.isWalkable(t.x,t.y) && !this.world.crossingAt(t.x,t.y));
+    const foot = spot?.foot ?? beside(here) ?? beside(this.nearDoor(here));
     if (!foot) return;
     return { id, x, y, lift: 46 + this.world.groundLift(x,y), foot,
       press: () => npc ? this.goNpc(npc) : this.walkJourney(foot, open) };
@@ -11144,7 +11151,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const step = this.currentStep;
       if (!step || this.goalOf(step) !== step.place) return '찾아가기';
       if (step.kind === 'walk') return '말 걸기';
-      if (step.ready && step.kind === 'fetch' && step.goals.some(goal => goal.kind !== 'hunt')) return '건네기';
+      if (step.ready && step.kind === 'fetch') return step.goals.some(goal => goal.kind !== 'hunt') ? '건네기' : '말 걸기';
       return step.ready && step.hand?.button ? step.hand.button : '말 걸기';
     }
     if (place.id.startsWith('who:') && this.trail) return this.trail.who ? `${this.trail.name}에게 가기` : `${josaRo(this.trail.name)} 가기`;
