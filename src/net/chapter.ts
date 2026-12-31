@@ -3,7 +3,7 @@ import { TripError, type TripRunRow, type TripWords } from './trip';
 import type { HeroGrade, RunGear } from './run';
 import type { HeartScene } from './heartScene';
 import { botNext, botTurn } from '../game/tripBot';
-import { tripPlay, type TripRules, type TripState } from '../game/tripRules';
+import { tripPlay, type TripGift, type TripRules, type TripState } from '../game/tripRules';
 
 /**
  * 챕터 원정의 서버 쪽(SQL 20270409100000_chapters.sql). 레벨, 능력치, 별, 조각, 열린 곳은 서버가 셈하고 화면은 받은 것을 보여 주기만 한다.
@@ -32,6 +32,8 @@ export interface ChapterLevel {
 export interface ChapterHero extends ChapterLevel {
   id: string;
   name: string;
+  /** 싸움이 기술의 바탕 값에 곱하는 두 백분율(공격 쪽, 체력 쪽). 장비의 효과는 들지 않는다 */
+  mul: { atk: number; hp: number };
   /** 나에게는 없다 */
   grade: HeroGrade | null;
   /** 지금 오를 수 있는 가장 높은 레벨 */
@@ -141,6 +143,8 @@ export interface ChapterEnd {
   /** 사람마다 전에 가진 조각과 이번에 받은 조각 */
   shards: Record<string, { was: number; got: number }>;
   gear: RunGear[];
+  /** 처음 이겨서 받은 요리와 이번에 받은 수. 1-3에만 있고 나머지는 빈 배열 */
+  foods: { id: string; name: string; count: number }[];
   /** 새로 열린 것. 없으면 null */
   opened: { episode: { chapter: number; no: number } | null; chapter: number | null };
   /** 이번에 합류한 사람 */
@@ -260,6 +264,34 @@ export const chapterQuit = (run: string) => call<ChapterAnswer>('chapter_quit', 
 export const chapterDone = (run: string) => call<null>('chapter_done', { run });
 export const chapterFeed = (hero: string, food: string, count: number) => call<ChapterFed>('chapter_feed', { hero, food, count });
 export const chapterBox = (chapter: number, stars: number) => call<ChapterBoxed>('chapter_box', { chapter, stars });
+export interface ChapterForks {
+  hero: string;
+  /** 지금 고를 수 있는 자리의 수(레벨 10, 20, 30마다 하나). 0이면 아직 없다 */
+  max: number;
+  /** 고른 것: 기술의 번호 → 갈래의 id(forks[].fork) */
+  picked: Record<string, string>;
+  /** 배운 기술 가운데 갈래가 있는 것(끼지 않은 것도) */
+  skills: {
+    pos: number;
+    /** 기술의 id(HeroBook.moves의 id) */
+    id: string;
+    name: string;
+    act: 'attack' | 'skill' | 'guard';
+    forks: ChapterFork[];
+  }[];
+}
+export interface ChapterFork {
+  /** chapterFork에 보내는 것 */
+  id: string;
+  name: string;
+  /** 하는 일 한 줄 */
+  text: string;
+  sign: NonNullable<TripGift['sign']>;
+  /** 기술의 바탕 값에 덮어쓰는 바탕 값. 화면에 적을 때 그 사람의 mul로 셈한다 */
+  patch: TripGift['patch'];
+}
+/** 한 사람의 갈래 화면을 열 때 */
+export const chapterForks = (hero: string) => call<ChapterForks>('chapter_forks', { hero });
 /** pos는 기술의 번호(HeroBook.moves의 pos), fork는 갈래의 id. null이면 비운다 */
 export const chapterFork = (hero: string, pos: number, fork: string | null) => call<ChapterHero>('chapter_fork', { hero, pos, fork });
 /** 이야기 한 편. 나온 것과 이긴 것만 */
