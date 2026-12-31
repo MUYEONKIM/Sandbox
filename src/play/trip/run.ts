@@ -39,6 +39,8 @@ export class TripRun {
   state: TripState | null = null;
   /** 지금 싸움, 또는 막 끝난 싸움(움직임을 다 보일 때까지 남겨 둠) */
   fight: TripState['fight'] = null;
+  /** 한 차례 안의 기술을 모아 보내려고 기다리는 동안(ms) */
+  gather = ACT_WAIT_MS;
   over: 'win' | 'lose' | null = null;
   /** 서버의 것으로 다시 열었다: 화면을 처음부터 그린다 */
   onReset: () => void = () => undefined;
@@ -323,7 +325,7 @@ export class TripRun {
     if (this.s.fight) this.fight = this.s.fight;
     if (move.startsWith('w:')) this.over = null;
     for (const e of ev) if (e.e === 'win' || e.e === 'lose') this.over = e.e;
-    this.later(/^[ai]:/.test(move) && !this.over ? ACT_WAIT_MS : 0);
+    this.later(/^[ai]:/.test(move) && !this.over ? this.gather : 0);
     return ev;
   }
 
@@ -374,7 +376,11 @@ export class TripRun {
 
   /** 서버의 판과 값으로 다시 시작한다 */
   async reopen() {
-    if (this.closed) return;
+    if (this.closed) {
+      // 닫힌 뒤에 거절된 수는 버린다. 두면 쉬지 않고 다시 보낸다
+      this.queue = [];
+      return;
+    }
     try {
       const plain = this.plain && !this.road ? await plainOpen() : null;
       const book = this.road ? await this.road.open() : this.plain ? plain && { rules: plain.rules, words: plain.words, run: plain.me.fight?.run ?? null, teams: [] } : await openTrip();

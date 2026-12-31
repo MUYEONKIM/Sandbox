@@ -13,8 +13,7 @@ import { inkFont } from './inkFont';
 import { assetUrl } from '../../assetUrl';
 import { myBattleSheet } from '../../game/look';
 import { element } from '../../ui/dom';
-import { helpButton } from '../../ui/help';
-import type { HelpId } from '../../ui/helpText';
+import { helpButton, type HelpSource } from '../../ui/help';
 import { Modal } from '../../ui/modal';
 import { byInput } from '../../ui/touch';
 
@@ -73,7 +72,7 @@ window.addEventListener('popstate', () => {
   if (returning) setTimeout(() => (returning = false));
 });
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover, calm, guide, back }: { back?: (close: () => void) => () => void; help?: HelpId; cover?: (on: boolean) => void; calm?: boolean; /** ? 안에 처음 안내 다시 보기를 둔다 */ guide?: boolean }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover, calm, guide, back }: { back?: (close: () => void) => () => void; help?: HelpSource; cover?: (on: boolean) => void; calm?: boolean; /** ? 안에 처음 안내 다시 보기를 둔다 */ guide?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);

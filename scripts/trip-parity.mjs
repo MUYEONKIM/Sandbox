@@ -5,6 +5,7 @@
 //   PAIRS=1 REGION=plain node scripts/trip-parity.mjs plain 300   둘의 필살기와 개인 필살기, 갈래
 //   FORKS=1 REGION=plain node scripts/trip-parity.mjs plain 300   원정의 갈래와 큰 강화(run_rules, run_fight)
 //   FORKS=3 REGION=plain node scripts/trip-parity.mjs plain 300   랜드마크의 손님과 자리 5~8. 자료를 먼저 넣은 시험 DB에서 쓴다.
+//   DEF=1이면 사람마다 방어력을 섞는다. GUESTS=7이면 FORKS=3의 손님이 뒤의 일곱이다. PGDB=<이름>이면 그 사본 DB에서 돌린다
 //   node scripts/trip-parity.mjs balance [맵마다 판 수=40] [조각 번호=1] [사람 번호] [맵]   평원의 균형 표. 스텟 합마다 이긴 비율, 차례, 남은 체력. 사람 번호(0~7)를 주면 그 줄만, 맵을 주면 그 맵만 세므로 나눠 함께 돌린다
 //   node scripts/trip-parity.mjs grade [자리마다 판 수=40] [조각 번호=1] [field|pass|court]   세기 갈래(plain_grade)의 경계: 내 힘 ÷ 무리 힘(백분율)마다 대충 둔 봇과 잘 둔 봇이 이긴 비율. 들판은 아이템 없이 센다
 //   plain, balance, grade는 REGION=<content_plain_regions의 id>로 지역을 고른다(없으면 첫 지역). TRIP_RULES=<파일>이면 그 규칙 파일로 견준다(고치기 전의 것과 새 SQL)
@@ -32,7 +33,7 @@ const REGION = process.env.REGION ?? 'plain';
 if (!/^[a-z]+$/.test(REGION)) throw new Error('REGION');
 
 const psql = (input) => {
-  const out = spawnSync('docker', ['exec', '-i', 'supabase_db_iso-sandbox', 'psql', '-U', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const out = spawnSync('docker', ['exec', '-i', 'supabase_db_iso-sandbox', 'psql', '-U', 'postgres', '-d', process.env.PGDB ?? 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
   return out.stdout.trim();
 };
@@ -303,7 +304,7 @@ if (mode === 'trek') {
   // FORKS=2는 지역 동료, 3은 랜드마크의 손님과 배운 기술을 섞는다.
   const third = process.env.FORKS === '3';
   const more = process.env.FORKS === '2';
-  const extra = third ? Array.from({ length: 6 }, (_, i) => 'visitor_0' + (i + 1))
+  const extra = third ? (process.env.GUESTS === '7' ? [7, 8, 9, 10, 11, 12, 13] : [1, 2, 3, 4, 5, 6]).map((n) => 'visitor_' + String(n).padStart(2, '0'))
     : more ? JSON.parse(ask(`select coalesce(jsonb_agg(hero order by hero),'[]') from public.content_hero_people;`)[0]) : [];
   if (more && extra.length !== 14) throw new Error('지역 동료 명단 확인 필요');
   const ids = ['me', ...R.crew, ...extra];
@@ -360,9 +361,11 @@ if (mode === 'trek') {
       }
     }
   }
-  const rulesSql = (prefix = '') => pows.map((p, i) => forks
-    ? `${prefix}select public.run_rules('${JSON.stringify(p)}','${REGION}','${JSON.stringify(spots[i])}');`
-    : `${prefix}select public.plain_rules('${JSON.stringify(p)}','${REGION}');`).join('\n');
+  const guarded = (sql) => process.env.DEF !== '1' ? `select ${sql};`
+    : `select jsonb_set(q.r,'{heroes}',(select jsonb_object_agg(k,v||jsonb_build_object('def',60+(ascii(right(k,1))*37+length(k)*53)%300)) from jsonb_each(q.r->'heroes') h(k,v))) from (select ${sql} r) q;`;
+  const rulesSql = (prefix = '') => pows.map((p, i) => prefix + guarded(forks
+    ? `public.run_rules('${JSON.stringify(p)}','${REGION}','${JSON.stringify(spots[i])}')`
+    : `public.plain_rules('${JSON.stringify(p)}','${REGION}')`)).join('\n');
   const rules = ask(rulesSql()).map((l) => JSON.parse(l));
   const usedForks = new Set();
   const usedPairs = {};

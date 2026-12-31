@@ -12,6 +12,9 @@ export type HelpId =
   | 'mine'
   | 'trip'
   | 'plains'
+  | 'chapter'
+  | 'chapterForest'
+  | 'chapterMarsh'
   | 'crossroad'
   | 'crossMarsh'
   | 'crossForest'
@@ -124,6 +127,8 @@ const RULE = {
   bury: '파묻기: 꺼지는 모래 표식 옆의 사람은 기술을 썼어도 다음 차례에 발이 빠집니다. 피해는 없고, 다른 사람이 앞에 서도 대신하지 못합니다.',
 } as const;
 
+const SINK = '잠기기: 물에 잠긴 적은 다시 움직일 때까지 한 명씩 때리는 기술로 노릴 수 없습니다. 모두를 때리는 기술은 닿습니다.';
+
 /** 갈림길 한 판. rules는 그 지역의 전투 규칙(평원에는 없다) */
 const crossroad = (...rules: string[]): HelpText => ({
   title: '동료 원정',
@@ -138,6 +143,36 @@ const crossroad = (...rules: string[]): HelpText => ({
     '이야기는 한 사람과 하루에 한 번입니다.',
     '지도: M이나 지도 단추로 언제든 봅니다. 다음 칸은 문으로 들어가서 고릅니다. 쉼터, 보물, 낯선 곳에는 처음부터 문이 있습니다.',
     ...tripFight('떠날 때 상처약 둘과 기운 사탕 하나를 갖고, 쉼터의 짐에서 하나를 더 챙깁니다.'),
+    ...rules,
+  ],
+});
+
+/** 챕터 원정(2026-12-31). 싸움의 줄은 helpOf가 네 기술의 것으로 바꾼다. rules는 고른 챕터의 땅 규칙 */
+const chapter = (...rules: string[]): HelpText => ({
+  title: '동료 원정',
+  lines: [
+    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 3챕터까지 있습니다.',
+    '에피소드 하나에 싸움이 둘이고, 일곱째부터는 셋입니다. 체력은 다음 싸움까지 이어지고, 에피소드가 끝나면 모두 찹니다. 쓰러진 사람은 다음 싸움에서 체력의 4분의 1로 일어납니다.',
+    '다섯이 함께 갑니다. 앞의 셋이 싸우고 뒤의 둘은 기다립니다. 편성에서도, 싸움과 싸움 사이에서도 두 사람을 차례로 누르면 자리가 바뀝니다.',
+    '경험치는 다섯이 똑같이 받습니다. 레벨이 오르면 공격력, 방어력, 체력이 저절로 오릅니다. 내 캐릭터도 같습니다.',
+    '지면 경험치의 절반을 받습니다. 잃는 것은 없습니다. 권장 레벨보다 낮으면 앞의 에피소드를 다시 이기거나 요리를 먹여 레벨을 올립니다.',
+    '되풀이: 이긴 에피소드의 결과만 받습니다. 하루 서른 번까지이고 새벽 5시에 다시 찹니다. 경험치는 직접 이길 때의 5분의 1입니다. 직접 싸우는 데에는 횟수 제한이 없습니다.',
+    '요리: 동료에게 먹이면 경험치를 얻습니다. 한 사람에 하루 세 번까지이고, 재료가 많이 드는 요리일수록 많이 얻습니다.',
+    '레벨의 끝은 등급이 정합니다. R 20, SR 40, SSR 60, UR 80, UIR 110, SPR 140입니다. 등급은 조각을 모아 올립니다. 내 캐릭터는 등급이 가장 높은 동료와 같은 레벨까지 오릅니다.',
+    '등급, 하트, 장비는 공격력과 체력에 더해집니다. 내 캐릭터에는 마을 스텟도 더해집니다. 모두 합쳐 14%까지입니다.',
+    '기술: 싸움에는 공격 하나, 스킬 둘, 방어 하나를 들고 갑니다. 필살기는 UR에서 열립니다. 동료 화면에서 기술을 누르면 배운 다른 기술로 바꿉니다. 새 기술은 등급이 오를 때 열립니다.',
+    '갈래: 레벨 10, 20, 30에 기술 하나씩 갈래를 고릅니다. 기술의 수와 하는 일이 바뀝니다. 언제든 다시 고를 수 있습니다.',
+    '장비: 무기, 옷, 악세서리를 하나씩 낍니다. 에피소드와 별 상자에서 나오고, 갈림길 원정과 함께 씁니다.',
+    '느낌표: 등급을 올릴 수 있거나, 고를 갈래가 남았거나, 지금 것보다 센 장비가 가방에 있는 동료에게 붙습니다.',
+    '별: 이기면 하나, 아무도 쓰러지지 않으면 하나, 정해진 차례 안에 이기면 하나입니다. 한 챕터에서 별 열 개, 스무 개, 서른 개를 모으면 상자가 하나씩 열립니다. 차례로 장비, 초대장, 조각이 들어 있습니다.',
+    '이야기: 지나온 에피소드의 이야기를 다시 봅니다.',
+    '갈림길: 지도에서 길을 골라 가는 원정입니다. 규칙과 보상은 전과 같고, 레벨은 들지 않습니다.',
+    '마을 부탁의 사냥은 여기서 이긴 것도 셉니다. 그 몬스터가 나오는 에피소드에 느낌표가 붙습니다.',
+    '창을 닫거나 접속이 끊겨도 하던 싸움은 남습니다. 돌문에서 이어 합니다.',
+    '싸움: 스스로 이어집니다. 세 사람이 한 번씩 움직이면 적이 움직이고, 다시 우리 차례입니다. 다음에 움직일 사람의 얼굴에 주황 테가 찹니다. 설명이나 물음이 떠 있으면 멈춥니다.',
+    '표시: 싸움에서 적이나 동료 곁의 표시를 누르면 이름과 하는 일이 보입니다.',
+    // 챕터에는 물건이 없다
+    ...tripFight('').filter((line) => !line.startsWith('아이템:')),
     ...rules,
   ],
 });
@@ -184,9 +219,13 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
       RULE.shell,
     ],
   },
+  // ── 챕터 원정(2026-12-31) ──
+  chapter: chapter(),
+  chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
+  chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
   crossroad: crossroad(),
-  crossMarsh: crossroad('잠기기: 물에 잠긴 적은 다시 움직일 때까지 한 명씩 때리는 기술로 노릴 수 없습니다. 모두를 때리는 기술은 닿습니다.', RULE.poison),
+  crossMarsh: crossroad(SINK, RULE.poison),
   crossForest: crossroad(RULE.bound, RULE.thorn, RULE.call),
   crossCliff: crossroad(RULE.wind, RULE.fly, RULE.shell),
   crossPrism: crossroad(RULE.light, RULE.veil, RULE.split),
@@ -772,6 +811,8 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
+/** 챕터의 글은 고른 챕터의 땅 규칙이 끝에 붙는다 */
+export const chapterHelp = (land = ''): HelpId => (land === 'forest' ? 'chapterForest' : land === 'marsh' ? 'chapterMarsh' : 'chapter');
 
 /** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
 const FOUR: Readonly<Record<string, readonly string[]>> = {
@@ -788,6 +829,16 @@ const FOUR: Readonly<Record<string, readonly string[]>> = {
     '장비: 전투나 상자에서 장비가 떨어질 때가 있습니다. 다가가면 줍고, 두고 떠나도 짐에 들어옵니다. 판이 끝나도 남습니다.',
   ],
 };
+/** 챕터의 싸움은 스스로 흘러간다(2027-01-01, play/trip/flow.ts): 갈림길과 다른 줄 */
+const FLOW: Readonly<Record<string, string>> = {
+  '명령:': '스킬: 누르면 그 사람이 바로 씁니다. 다른 사람이나 적이 움직이는 중이면 칸이 붉게 켜졌다가 이어서 나갑니다. 한 사람에 하나씩 담고, 다시 누르면 거둡니다. 이미 움직였거나 기력이 모자라면 다음 차례에 씁니다. 꾹 누르면 하는 일이 보이고 싸움이 멈춥니다. 기본 공격은 스스로 합니다.',
+  '필살기:': '필살기: 기술을 한 번 쓸 때마다 얼굴이 차오릅니다. 다 찬 얼굴을 누르면 필살기를 씁니다. 누르지 않아도 스스로 씁니다. 싸움이 끝나면 비워집니다.',
+  '둘의 필살기:': '둘의 필살기: 두 사람의 하트가 하나씩 차고 그 둘과 원정을 다녀오면 둘의 이야기가 나옵니다. 다 보면 열립니다. 두 사람이 기술을 네 번 쓰면 기력 줄의 오른쪽에 매듭이 생기고, 누르면 함께 씁니다. 기력은 들지 않고 둘 다 움직인 것이 됩니다. 한 사람이라도 이미 움직였으면 다음 차례에 씁니다.',
+  '동료에게 쓰는 기술은': '동료에게 쓰는 기술은 받을 사람을 스스로 고릅니다. 방패는 가장 크게 다칠 사람, 회복은 가장 많이 다친 사람에게 갑니다.',
+  '자판:': '자판: 1부터 9는 왼쪽부터 스킬 칸, 왼쪽과 오른쪽 화살표는 겨눌 적입니다.',
+};
+/** 적을 누르는 줄은 스킬의 줄 뒤에 놓는다 */
+const AIM = '적: 누르면 그 적을 겨눕니다. 쓰러질 때까지 우리의 공격이 그 적에게 갑니다. 누르지 않으면 스스로 고릅니다.';
 let four = false;
 /** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
 export const helpFour = (on: boolean) => void (four = on);
@@ -805,11 +856,36 @@ const DEEP = [
 let deep = false;
 /** 서버에 깊은 원정이 켜져 있는지(game/plainTrip.ts가 알린다) */
 export const helpDeep = (on: boolean) => void (deep = on);
+let chapters = false;
+/** 돌문이 챕터 화면을 여는지(game/plainTrip.ts와 play/trip/journey.ts가 알린다). 깊은 원정의 글은 나오지 않는다 */
+export const helpChapters = (on: boolean) => void (chapters = on);
+/** 챕터가 켜져 있을 때의 갈림길: 챕터와 다른 원정이라 그 이름으로 짧게 적는다. 싸움과 땅의 줄은 뒤에 그대로 붙는다 */
+const CROSSROADS = [
+  '챕터와 따로 하는 원정입니다. 떠날 곳과 동료 둘을 고르면 여덟 층의 갈림길 지도가 열립니다. 이어진 칸 가운데 하나를 골라 가고, 여덟 번째 칸에 군주가 있습니다.',
+  '칸은 전투, 강적, 쉼터, 보물, 낯선 곳, 군주입니다. 할 일을 마치면 문이 서고, 들어가면 지도에서 다음 칸을 고릅니다.',
+  '싸움에서 이기거나 상자를 열면 셋 가운데 하나를 챙깁니다. 챙긴 것은 그 판이 끝날 때까지 듣습니다.',
+  '체력은 칸을 옮겨도 이어지고, 쉼터에서 쉬면 찹니다.',
+  '져도 잃는 것은 없습니다. 그 판이 끝나고 마을로 돌아옵니다.',
+  '챕터에서 올린 레벨과 갈래는 들지 않습니다. 등급, 기술, 장비는 같이 씁니다.',
+  '군주를 이기면 갈림길의 다음 지역이 열립니다.',
+  '창을 닫거나 접속이 끊겨도 판은 남습니다. 돌문에서 이어 합니다.',
+  '지도: 지도 단추를 누르면 챕터 지도로 돌아갑니다. 떠난 뒤에는 갈림길 지도가 열립니다.',
+];
 export const helpOf = (id: HelpId): HelpText => {
   const text = HELP_TEXT[id];
-  if (id === 'plains') return { ...text, lines: [...text.lines, ...(letters ? [LETTERS] : []), ...(deep ? DEEP : [])] };
-  if (!four || !id.startsWith('cross')) return text;
-  return { ...text, lines: text.lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]) };
+  const ours = id.startsWith('chapter');
+  const fours = (lines: readonly string[]) => lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]);
+  if (ours) return { ...text, lines: fours(text.lines).flatMap((line) => {
+    const own = Object.keys(FLOW).find((k) => line.startsWith(k));
+    return own === '명령:' ? [FLOW[own], AIM] : own ? [FLOW[own]] : [line];
+  }) };
+  if (chapters && (id === 'plains' || id.startsWith('cross'))) {
+    const old = HELP_TEXT[id === 'plains' ? 'crossroad' : id].lines;
+    const fight = old.slice(old.findIndex((line) => line.startsWith('기력:')));
+    return { ...text, title: '갈림길 원정', lines: [...CROSSROADS, ...(letters ? [LETTERS] : []), ...fours(fight)] };
+  }
+  const lines = id === 'plains' ? [...text.lines, ...(letters ? [LETTERS] : []), ...(deep && !chapters ? DEEP : [])] : four && id.startsWith('cross') ? fours(text.lines) : text.lines;
+  return { ...text, lines };
 };
 
 export function mapHelp(id: MapId): HelpId | null {

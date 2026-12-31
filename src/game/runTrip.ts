@@ -1032,7 +1032,7 @@ export class RunTrip {
     // 군주는 모습을 드러낼 때까지 조용하다.
     sound.overlay(song === 'trip_lord' ? 'quiet' : song, FIGHT_FADE);
     try {
-      const [trip, w] = await Promise.all([meet ? meet() : j.fight(), this.screens(), veil.down]);
+      const [trip, w] = await Promise.all([meet ? meet() : j.resume(), this.screens(), veil.down]);
       await Promise.race([w.warmRunFight(back, j.run!.party, foes), nap(ART_WAIT_MS)]);
       this.huntNotes = [];
       host.fighting(true);

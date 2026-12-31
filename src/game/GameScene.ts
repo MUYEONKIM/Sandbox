@@ -26,7 +26,7 @@ import { DOOR_MARK, fieldKey, fieldSprite, isVillageArt, paintDoorMark, VILLAGE_
 import { anyModalOpen } from '../ui/modal';
 import { openNpcTalk, type NpcTalkHandle, type NpcTalkOptions } from '../ui/npcTalk';
 import { jobNpcFace, residentFace } from './npcFace';
-import { npcPortrait, storyPortrait } from './npcPortrait';
+import { chapterPortrait, npcPortrait, storyPortrait } from './npcPortrait';
 import { AiTalk } from '../net/aiTalk';
 import { loadNpcContent, loadResidentNames } from '../net/npcContent';
 import { NpcAffinity } from '../net/npcAffinity';
@@ -10903,6 +10903,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       light: (x, y, power) => this.glows.setPower(x, y, power),
       fighting: (on) => this.session.sendFight(on),
       toast: (text) => void this.hud.toast(text),
+      tell: (scene) =>
+        new Promise((closed) => {
+          const root = document.getElementById('hud');
+          if (!root) return closed(null);
+          openHeartReplay(root, scene, {
+            camp: true,
+            skip: true,
+            me: this.session.profile.nickname,
+            slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
+            portraitOf: chapterPortrait,
+            fond: (id) => fondOf(id)(),
+            closed,
+          });
+        }),
     };
   }
 

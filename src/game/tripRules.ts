@@ -239,7 +239,7 @@ export interface TripRules {
   /** 첫 쉼터에서 먹은 뒤의 보정(만분율). 최대 체력은 서버가 이미 더했다. */
   lunch?: Record<string, { dmg: number; shield: number }>;
   gear?: Record<string, Record<string, TripGear>>;
-  heroes: Record<string, { name: string; hp: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
+  heroes: Record<string, { name: string; hp: number; /** 방어력(백분율). 적의 공격이 100/def로 준다. 없으면 그대로 */ def?: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
   /** 데려갈 수 있는 사람(차례대로) */
   crew: string[];
   skills: Record<string, TripSkill>;
@@ -252,7 +252,7 @@ export interface TripRules {
   items?: TripItem[];
   /** 기술마다의 명령(별자리가 뜨는 곳에만) */
   acts?: Record<string, TripAct>;
-  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number; /** 흡혈이 있는 곳에만: drink가 되찾는 백분율 */ drink?: number; /** 역린이 있는 곳에만: 성난 적의 공격(백분율) */ rage?: number; /** 나는 적과 껍질이 있을 때만 온다 */ fly?: number; fell?: number; crack?: number; /** 장막이 있는 적에게 들어가는 백분율 */ veil?: number; /** 낙뢰가 치는 곳에만: 모이는 사이, 젖은 쪽이 받는 번개의 백분율, 젖어 있는 차례, 튕긴 번개의 백분율 */ every?: number; wet?: number; soak?: number; back?: number; /** 별자리가 뜨는 곳에만: 하나와 셋을 이은 별빛의 백분율, 셋이 뜨는 백분율, 별이 떨어지기까지의 차례, 튼 별의 백분율 */ one?: number; three?: number; often?: number; far?: number; swerve?: number; /** 메아리가 울리는 곳에만: 적이 되풀이하는 공격의 백분율 */ again?: number; /** 수압이 있는 곳에만: 수압의 끝 */ most?: number; /** 열기가 있는 곳에만: 칸의 끝, 터질 때 우리와 적이 다치는 양(최대 체력의 백분율) */ brim?: number; erupt?: number; scorch?: number };
+  cfg: { energy: number; mark: number; weak: number; rest: number; revive: number; bond: number; plain?: number; /** 수가 몇 배로 큰 판인지(봇만 쓴다) */ unit?: number; /** 흡혈이 있는 곳에만: drink가 되찾는 백분율 */ drink?: number; /** 역린이 있는 곳에만: 성난 적의 공격(백분율) */ rage?: number; /** 나는 적과 껍질이 있을 때만 온다 */ fly?: number; fell?: number; crack?: number; /** 장막이 있는 적에게 들어가는 백분율 */ veil?: number; /** 낙뢰가 치는 곳에만: 모이는 사이, 젖은 쪽이 받는 번개의 백분율, 젖어 있는 차례, 튕긴 번개의 백분율 */ every?: number; wet?: number; soak?: number; back?: number; /** 별자리가 뜨는 곳에만: 하나와 셋을 이은 별빛의 백분율, 셋이 뜨는 백분율, 별이 떨어지기까지의 차례, 튼 별의 백분율 */ one?: number; three?: number; often?: number; far?: number; swerve?: number; /** 메아리가 울리는 곳에만: 적이 되풀이하는 공격의 백분율 */ again?: number; /** 수압이 있는 곳에만: 수압의 끝 */ most?: number; /** 열기가 있는 곳에만: 칸의 끝, 터질 때 우리와 적이 다치는 양(최대 체력의 백분율) */ brim?: number; erupt?: number; scorch?: number };
 }
 export interface TripHero {
   id: string;
@@ -836,9 +836,14 @@ export const tripPower = (r: TripRules, s: TripState, f: TripFoe, shock = tripFu
 };
 /** 번개의 피해. 젖었으면 커진다 */
 const zap = (r: TripRules, n: number, wet: unknown) => (wet ? pct(n, r.cfg.wet ?? 100) : n);
+/** 방어력으로 줄어든 적의 공격. 독과 최대 체력의 몫으로 다치는 것에는 들지 않는다 */
+const ward = (r: TripRules, p: TripHero, n: number) => {
+  const def = r.heroes[p.id]?.def;
+  return def ? Math.floor((n * 100 + Math.floor(def / 2)) / def) : n;
+};
 /** 그 사람이 받을 피해(번개 공격이면 젖은 것까지) */
 export const tripBlow = (r: TripRules, s: TripState, f: TripFoe, p: TripHero) =>
-  zap(r, tripPower(r, s, f), p.wet && (tripFull(r, f) || r.foes[f.kind].moves[f.move].volt));
+  ward(r, p, zap(r, tripPower(r, s, f), p.wet && (tripFull(r, f) || r.foes[f.kind].moves[f.move].volt)));
 /** 튕긴 번개가 갈 적: 체력이 가장 많은 적, 같으면 앞 번호 */
 const tallest = (s: TripState) => tripFoes(s).reduce<{ f: TripFoe; i: number } | null>((a, x) => (a && a.f.hp >= x.f.hp ? a : x), null);
 /** 이 기술을 쓰면 낙뢰를 막게 되는지: 표시된 사람이 방패를 얻거나 누가 앞에 설 때 */
@@ -1443,7 +1448,7 @@ function strikeBolt(r: TripRules, s: TripState, ev: TripEvent[]) {
     if (!foe.hp) foeDown(r, s, i, ev);
     return;
   }
-  const n = zap(r, power, p.wet);
+  const n = ward(r, p, zap(r, power, p.wet));
   const block = Math.min(p.shield, n);
   p.shield -= block;
   p.hp = Math.max(0, p.hp - (n - block));
@@ -2250,11 +2255,11 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     if (foe.broken) ev.push({ e: 'stun', i });
     else if (m.t === 'echo') {
       if (again) ev.push({ e: 'again', i, all: !times });
-      if (again) strike(r, s, foe, times, () => power, null, ev, counters);
+      if (again) strike(r, s, foe, times, (p) => ward(r, p, power), null, ev, counters);
     } else if (full.has(i)) {
       ev.push({ e: 'discharge', i });
       const n = tripPower(r, s, foe, true);
-      for (const p of tripUp(s)) hurt(r, s, p, zap(r, n, p.wet), null, ev);
+      for (const p of tripUp(s)) hurt(r, s, p, ward(r, p, zap(r, n, p.wet)), null, ev);
       delete foe.charge;
       foe.open = true;
       ev.push({ e: 'open', i });
@@ -2337,7 +2342,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
       const p = s.party.find((q) => q.id === foe.at && q.hp > 0);
       ev.push(p ? { e: 'verdict', i, who: p.id } : { e: 'miss', i });
       if (p) {
-        incoming(r, s, p, tripPower(r, s, foe, false), m, ev, counters);
+        incoming(r, s, p, ward(r, p, tripPower(r, s, foe, false)), m, ev, counters);
       }
     } else if (m.t === 'gale' || m.t === 'harden' || m.t === 'deepen') {
       foe.up += tripGrow(r, s, m.up ?? 0);
@@ -2367,7 +2372,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
     } else {
       const drink = m.t === 'drink', whole = () => s.party.reduce((a, p) => a + p.hp, 0), was = whole();
       ev.push(drink ? { e: 'drink', i } : { e: 'swing', i, big: m.t === 'big', all: m.t === 'all' });
-      strike(r, s, foe, m.t === 'all' ? 0 : tripHits(r, foe), (p) => zap(r, tripPower(r, s, foe, false), m.volt && p.wet), m, ev, counters);
+      strike(r, s, foe, m.t === 'all' ? 0 : tripHits(r, foe), (p) => ward(r, p, zap(r, tripPower(r, s, foe, false), m.volt && p.wet)), m, ev, counters);
       delete foe.rage;
       const { sip } = r.steps[s.step], lost = Math.max(0, was - whole());
       if (sip && lost) {
@@ -2397,7 +2402,7 @@ function endTurn(r: TripRules, s: TripState, ev: TripEvent[]) {
       const { n } = f.comet;
       delete f.comet;
       ev.push({ e: 'crash', n });
-      for (const p of tripUp(s)) hurt(r, s, p, n, null, ev);
+      for (const p of tripUp(s)) hurt(r, s, p, ward(r, p, n), null, ev);
     } else if (f.comet.in < (r.cfg.far ?? 1)) ev.push({ e: 'near', in: f.comet.in });
   }
   if (!tripUp(s).length) {

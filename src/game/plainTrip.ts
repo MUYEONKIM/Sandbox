@@ -1,5 +1,8 @@
 import type Phaser from 'phaser';
-import { heartBook } from '../net/heartScene';
+import { chapterOn } from '../net/chapter';
+import { heartBook, type HeartScene } from '../net/heartScene';
+import { guestTasks } from '../net/landmarkEvents';
+import { quests } from '../net/quests';
 import { BETWEEN_MAPS, type BetweenMap } from './run/betweenMaps';
 import type { MateNote } from '../net/mates';
 import { plainHome, plainLeave, plainMeet, plainNook, plainOpen, plainRest, plainSetOut, plainSwap, plainTake, plainTalk, type PlainBook, type PlainMapId, type PlainRegion, type PlainMe, type PlainPack, type SpotKey } from '../net/plains';
@@ -8,7 +11,7 @@ import { TripError } from '../net/trip';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { trekOn } from '../net/trek';
-import { helpDeep } from '../ui/helpText';
+import { helpChapters, helpDeep } from '../ui/helpText';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { showNewVersion } from '../ui/newVersion';
@@ -96,7 +99,12 @@ export interface PlainHost {
   /** flat이면 선 채로 실려 간다(오가는 발판) */
   glide(to: Tile, ms: number, flat?: boolean): void;
   toast(text: string): void;
+  /** 이야기 한 편을 창으로 보인다. 끝까지 봤으면 고른 말, 닫았으면 null */
+  tell(scene: HeartScene): Promise<Record<string, string> | null>;
 }
+
+/** 남아 있는 사냥 부탁의 적(id나 이름) */
+const hunted = () => [...(quests.book?.active ?? []), ...guestTasks.journeys].flatMap((q) => q.goals.filter((g) => g.kind === 'hunt' && g.have < g.count).flatMap((g) => [g.id ?? '', g.label])).filter(Boolean);
 
 /** 갈림길로 하는 지역들(runTrip.ts). 그 지역을 고르면 걷는 여정 대신 go를 부른다 */
 export interface RoadGate {
@@ -223,8 +231,9 @@ export class PlainTrip {
     this.busy = true;
     sound.needTrip();
     try {
-      const [road, book, w, deep] = await Promise.all([roads, this.load(), this.windows(), trekOn()]);
+      const [road, book, w, deep, chapters] = await Promise.all([roads, this.load(), this.windows(), trekOn(), chapterOn()]);
       helpDeep(deep);
+      helpChapters(chapters);
       if (road === true) return true;
       if (!book) return false;
       if (this.host.map() !== 'plains') return true;
@@ -245,7 +254,7 @@ export class PlainTrip {
         const [x, y] = BETWEEN_MAPS[map].run!.enter.at;
         this.host.travel(map, { x, y });
       };
-      const usual = () => w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
+      const usual = (home?: () => void) => w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
         const land = region?.id ?? 'plain';
         if (road?.lands.has(land)) return road.go(two, land, heroes, food, pal);
         if (region && !canWalkLand(region)) {
@@ -255,9 +264,10 @@ export class PlainTrip {
         this.set(await this.here(() => (region ? plainSetOut(two, region.id) : plainLeave(two))));
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));
-      }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined);
-      // 깊은 원정(시험판)이 켜져 있으면 문이 먼저 뜬다
-      this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();
+      }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined, home);
+      // 챕터 원정이 켜져 있으면 바로 챕터 화면이고, 깊은 원정(시험판)만 켜져 있으면 문이 먼저 뜬다
+      if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, tell: (scene) => this.host.tell(scene), crossroads: usual, hunted });
+      else this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
     } finally {

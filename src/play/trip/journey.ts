@@ -4,7 +4,8 @@ import {
   runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runPal, runQuit, runRest, runStart, runSwap, runTake, runTalk,
   type LunchEvent, type RunAnswer, type RunBook, type RunLand, type RunRules, type RunView,
 } from '../../net/run';
-import { helpFour } from '../../ui/helpText';
+import { chapterOn } from '../../net/chapter';
+import { helpChapters, helpFour } from '../../ui/helpText';
 import { TripRun } from './run';
 
 const RETRY_MS = [1000, 2000, 4000, 8000];
@@ -12,7 +13,7 @@ const RETRY_MS = [1000, 2000, 4000, 8000];
 const STALE = ['out of step', 'no run', 'run over', 'not now', 'already on', 'bad pack'];
 
 /** 도움말이 이 판의 명령 수에 맞게 바뀐다 */
-const heard = (rules: RunRules) => (helpFour(Object.values(rules.heroes).some((h) => h.skills.length === 4)), rules);
+const heard = (rules: RunRules) => (helpFour(Object.values(rules.heroes).some((h) => h.skills.length === 4)), void chapterOn().then(helpChapters), rules);
 
 /**
  * 갈림길 한 판(서버 run_*, net/run.ts). 화면은 여기에 고른 것을 말하고, 늘 마지막에 받은 run을 그린다.
@@ -174,6 +175,8 @@ export class Journey {
         const { row, run } = await runMoves(id, after, picks);
         if (run && row.status === 'won') refreshHunt();
         ended = run ?? ended;
+        // 창만 닫았다가 이을 때 여기까지 둔 판에서 시작한다
+        if (row.status === 'on' && this.run?.fight?.run.id === id) this.run.fight.run = row;
         return row;
       },
       open: async () => {
@@ -187,6 +190,11 @@ export class Journey {
     });
     this.after = { trip, run: () => ended };
     return trip;
+  }
+  /** 창만 닫은 전투를 잇는다. 닫으며 보낸 수가 닿은 뒤의 판이다 */
+  async resume(): Promise<TripRun> {
+    await this.after?.trip.flush();
+    return this.fight();
   }
   private after: { trip: TripRun; run: () => RunView | null } | null = null;
   /** 전투가 끝난 뒤: 남은 것을 보내고 run을 새로 한다. 끊겨서 결과를 받지 못했으면 false(다시 부른다) */

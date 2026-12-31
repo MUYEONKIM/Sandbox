@@ -9,11 +9,13 @@ import { TRIP_ART as Art } from './art';
 import { bagPage, gearPic, readGear, wornBy, type BagPage, type GearStore } from './bag';
 import { dot, ink } from './ink';
 import { load, markOf, numbersOf, sealOf, src, titled, tripKit, word } from './kit';
-import { paint, rise, shake, stamp } from './motion';
+import { paint, rise, stamp } from './motion';
 import { KNOT } from './pairs';
 import { palFace } from './pals';
 import type { TripRun } from './run';
+import { gradeRite } from './rite';
 import css from './heroes.css?inline';
+import riteSkin from './rite.css?inline';
 import palSkin from './pals.css?inline';
 
 /**
@@ -28,6 +30,10 @@ export interface HeroScreen {
 export interface HeroScreenOptions {
   R: TripRun;
   book: HeroBook;
+  /** 첫 화면의 제목 */
+  title?: string;
+  /** 제목 밑의 한 줄 */
+  under?: string;
   /** 배경 그림 이름 */
   back: string;
   two?: readonly string[];
@@ -114,7 +120,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
   const app = document.createElement('div');
   app.id = 'app';
   app.className = 'heroes';
-  app.innerHTML = `<style>${css}${palSkin}</style><div id="back" aria-hidden="true"><img class="on" src="${src(options.back)}" alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main>`;
+  app.innerHTML = `<style>${css}${riteSkin}${palSkin}</style><div id="back" aria-hidden="true"><img class="on" src="${src(options.back)}" alt=""></div><div id="veil" aria-hidden="true"></div><main id="screen"></main>`;
   for (const n of ['shade', 'ask']) app.style.setProperty(`--img-${n}`, `url(${new URL(src(`team-${n}`), location.href).href})`);
   app.style.setProperty('--paper', `url(${new URL(src('map/paper'), location.href).href})`);
   root.append(app);
@@ -186,7 +192,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     app.dataset.at = 'team';
     options.onPlace?.('team');
     picking = null;
-    screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : '동료 원정'}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
+    screen.innerHTML = `<section class="team"><h1 class="${options.title ? 'home' : ''}">${options.swap ? '동료 바꾸기' : options.title || '동료 원정'}${options.title ? `<small>${options.under ?? ''}</small>` : ''}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
       <div class="deck">${ink('pool', 0, '', 'floor')}<button type="button" class="br again" hidden>${ink('stroke', 3)}<span>지난번 둘</span></button><div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div><button type="button" class="pal-slot" aria-expanded="false" hidden></button></section>`;
     for (const n of [0, 1] as const) $<HTMLButtonElement>(`.f${n} .hit`).onclick = () => (picking === n ? (play('ui_tab'), fold(true)) : spreadPeople(n));
     if (!options.swap) for (const el of [$('.me .hit'), $('.me .look')]) el.onclick = () => soul('me');
@@ -623,7 +629,10 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     for (const b of $$<HTMLButtonElement>('.sure button')) b.disabled = true;
     try {
       keep(await heroPromote(id, was));
-      if (seeing(id)) await rite(was, book.roster[id].grade!);
+      if (seeing(id)) {
+        setMood($('.body .pt'), 'smile');
+        await gradeRite({ place: $('.soul'), body: $('.body'), was, now: book.roster[id].grade!, alive: () => !dead });
+      }
     } catch (e) {
       if (seeing(id)) refuse(e);
     }
@@ -633,37 +642,6 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     drawBelt();
     drawTraits();
   }
-  /** 1.2초: 옛 봉인에 금이 가고 깨져 흩어지면 새 봉인이 눌린다 */
-  async function rite(was: string, now: string) {
-    const place = $('.soul');
-    const el = document.createElement('div');
-    el.className = 'rite';
-    const cuts = ['0 0, 58% 0, 44% 46%, 0 38%', '58% 0, 100% 0, 100% 42%, 44% 46%', '0 38%, 44% 46%, 30% 100%, 0 100%', '44% 46%, 72% 100%, 30% 100%', '44% 46%, 100% 42%, 100% 100%, 72% 100%'];
-    el.innerHTML = `<i class="dim"></i><div class="spot">${ink('splat', 1, '--c:var(--clot)', 'burst')}<div class="old">${cuts.map((p) => `<span style="clip-path:polygon(${p})">${sealOf(was, 'big')}</span>`).join('')}</div><div class="new">${sealOf(now, 'big')}</div></div>`;
-    place.append(el);
-    setMood($('.body .pt'), 'smile');
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const act = (q: Element, frames: Keyframe[], from: number, to: number, easing = 'linear') => q.animate(calm ? frames.map(({ opacity = 1, offset }) => ({ opacity, offset })) : frames, { delay: from, duration: to - from, easing, fill: 'both' });
-    act($('.dim', el), [{ opacity: 0 }, { opacity: 1 }], 0, 160);
-    act($('.old', el), [{ transform: 'scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 0, 180, 'cubic-bezier(.2,.8,.3,1)');
-    const fly = [[-70, -50, -34], [66, -62, 28], [-58, 74, -22], [6, 96, 14], [78, 50, 40]];
-    $$('.old > span', el).forEach((s, n) => {
-      const [x, y, r] = fly[n];
-      act(s, [{ transform: 'none', opacity: 1 }, { transform: `translate(${x * 0.05}%, ${y * 0.05}%)`, opacity: 1, offset: 0.35 }, { transform: `translate(${x * 1.5}%, ${y * 1.7}%) rotate(${r * 2}deg)`, opacity: 0 }], 260, 700, 'cubic-bezier(.4,0,.8,.6)');
-    });
-    act($('.new', el), [{ transform: 'scale(2.6) rotate(-9deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], 640, 840, 'cubic-bezier(.5,0,.9,.5)');
-    act($('.burst', el), [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], 800, 940, 'cubic-bezier(.1,.9,.2,1)');
-    play('strike_stone');
-    window.setTimeout(() => !dead && play('trip_crack'), 300);
-    window.setTimeout(() => {
-      if (dead || !place.isConnected) return;
-      play('forge_success');
-      if (!calm) shake($('.body', place), 1.4);
-    }, 800);
-    await act(el, [{ opacity: 1 }, { opacity: 0 }], 1040, 1200).finished.catch(() => undefined);
-    el.remove();
-  }
-
   // ── 자판과 뒤로 ──
   const back = () => {
     if (picking !== null) {

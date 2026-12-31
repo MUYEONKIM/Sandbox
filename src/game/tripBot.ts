@@ -13,12 +13,14 @@ export function botActs(r: TripRules, s: TripState): string[] {
 
 /** 판의 좋고 나쁨 */
 function worth(r: TripRules, s: TripState): number {
-  if (s.won === false) return -1e4;
-  let v = s.phase === 'fight' ? 0 : 300;
-  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 : 0) + Math.min(0, p.boost);
+  if (s.won === false) return -1e4 * (r.cfg.unit ?? 1);
+  // 수가 큰 판(챕터 원정)에서도 쓰러짐, 묶임 같은 것의 무게가 같게
+  const u = r.cfg.unit ?? 1;
+  let v = s.phase === 'fight' ? 0 : 300 * u;
+  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 * u : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 * u : 0) + Math.min(0, p.boost);
   // 아이템은 남길수록 낫다
   for (const it of r.items ?? []) v += (s.items?.[it.id] ?? 0) * (it.heal ? (s.party[0].max * it.heal * 0.8) / 100 : s.party[0].max * it.energy * 0.1);
-  if (s.fight) for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 : 0) + (f.veil ? 8 : 0);
+  if (s.fight) for (const { f } of tripFoes(s)) v -= f.hp + 12 * u + f.up * 4 - f.burn * 2 - (f.mark ? 3 * u : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 * u : 0) + (f.veil ? 8 * u : 0);
   return v;
 }
 

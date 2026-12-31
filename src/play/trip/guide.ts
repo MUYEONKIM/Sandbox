@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
+const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -36,6 +36,8 @@ interface Step {
   text: string;
   /** 칸이 아니라 그 안에 든 것만큼만 밝힌다(넓은 화면의 기력 줄은 칸이 훨씬 길다) */
   snug?: boolean;
+  /** 글이 가리지 않을 것 */
+  clear?: () => readonly Element[];
   /** 아래로 더 밝힐 만큼(높이의 배). 지도의 칸은 이름이 칸 아래에 있다 */
   low?: number;
   /** 있으면 밝힌 곳을 눌러야 하고, 참이 되면 넘어간다. 없으면 아무 곳이나 누르면 넘어간다 */
@@ -215,6 +217,13 @@ class Lamp {
     const full = press && (up ? ay < y + h : ay + ah > y);
     if (full) y = at(14);
     this.arrow.style.opacity = full ? '0' : '';
+    // 옆 적의 할 일을 가리면 그 너머로 비킨다
+    const o = this.el.getBoundingClientRect();
+    for (const e of this.step?.clear?.() ?? []) {
+      const r = e.getBoundingClientRect();
+      const [l, t, b] = [r.left - o.left, r.top - o.top, r.bottom - o.top];
+      if (r.width && x < l + r.width && x + w > l && y < b && y + h > t) y = up ? Math.max(8, t - h - 10) : Math.min(H - h - 12, b + 10);
+    }
     this.say.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   /** 움직임을 기다리는 동안 누르기를 받을지 */
@@ -258,6 +267,20 @@ export async function palGuide(root: ShadowRoot, button: Element, stop: AbortSig
   if (guided('pal')) return;
   const lamp = new Lamp(root, 'pal', stop);
   if (await lamp.show({ at: () => [button], text: '', through: true })) lamp.done();
+  else lamp.close();
+}
+/** 주황 눈금이 처음 보일 때 */
+export async function breakGuide(root: ShadowRoot, row: Element, stop: AbortSignal, id: 'brk' | 'flowBrk' = 'brk') {
+  if (guided(id)) return;
+  const lamp = new Lamp(root, id, stop);
+  if (await lamp.show({ at: () => [row], text: '이 눈금을 모두 없애면 휘청하고, 큰 공격이 멈춥니다.' })) lamp.done();
+  else lamp.close();
+}
+/** 스스로 흘러가는 싸움의 첫 안내(챕터 원정, 2027-01-01): 적의 예고와 스킬 칸, 둘뿐이다 */
+export async function flowGuide(root: ShadowRoot, plan: Element | null, cells: readonly Element[], stop: AbortSignal) {
+  const lamp = new Lamp(root, 'flow', stop);
+  if (plan) await lamp.show({ at: () => [plan], text: '이번 차례에 받을 공격입니다.' });
+  if (await lamp.show({ at: () => cells, text: '스킬을 누르면 바로 씁니다. 누르지 않으면 스스로 싸웁니다.' })) lamp.done();
   else lamp.close();
 }
 /** 전투 화면이 안내에 보여 주는 것(fight.ts) */
@@ -326,7 +349,7 @@ export function fightGuide(v: FightView, delay = 0): { close(): void } {
     // ① 적의 할 일
     const alive = R.fight!.foes.flatMap((f, i) => (f.hp > 0 && !f.broken ? [i] : []));
     const foe = alive.find((i) => ['hit', 'big', 'all'].includes(R.moveOf(R.fight!.foes[i]).t)) ?? alive[0];
-    if (foe !== undefined && v.plan(foe).childElementCount) await lamp.show({ at: () => [v.plan(foe)], text: planText(v, foe) });
+    if (foe !== undefined && v.plan(foe).childElementCount) await lamp.show({ at: () => [v.plan(foe)], text: planText(v, foe), clear: () => alive.filter((i) => i !== foe).map(v.plan) });
     // ② 이대로 두면 받을 피해
     const sore = () => people().filter((id) => v.sore(id));
     if (sore().length) await lamp.show({ at: () => sore().map(v.mate), text: '그대로 두면 이만큼 다칩니다.' });
@@ -358,7 +381,7 @@ export function fightGuide(v: FightView, delay = 0): { close(): void } {
       await use(guards(second)[0], '방패가 피해를 대신 받습니다.');
       if (over()) return;
       const less = people().filter((id) => v.sore(id) < was.get(id)!);
-      if (same() && less.length) await lamp.show({ at: () => less.map(v.mate), text: '다칠 만큼이 줄었습니다.' });
+      if (same() && less.length) await lamp.show({ at: () => less.map(v.mate), text: '받을 피해가 줄었습니다.' });
     }
     // ⑦ 남은 기력으로 하나 더
     if (same() && movable().length && R.s.party.some((p) => p.acted)) {
