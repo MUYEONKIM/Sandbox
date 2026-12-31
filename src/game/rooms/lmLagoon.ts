@@ -43,8 +43,8 @@ export const LAGOON_ROOMS = {
       ['land/fm-laundry-x', 0, 11, 1, 2],
       ['ruin/m-jar', 18, 14, 1, 1],
       ['ruin/ct-laundry', 0, 14, 1, 1],
-      ['city/dr-aqua', 0, 0, 2, 1],
-      ['ruin/k-shells', 3, 0, 1, 1],
+      ['city/lm-porthole', 0, 0, 2, 1],
+      ['ruin/l-crab', 3, 0, 1, 1],
       ['ruin/l-clam', 5, 0, 1, 1],
     ],
     furniture: [

@@ -42,7 +42,7 @@ export const SNOWFIELD_ROOMS = {
       ['land/i-seat', 12, 14, 2, 1],
       ['ruin/hl-scrolls', 4, 15, 1, 1],
       ['city/dr-glass', 0, 0, 2, 1],
-      ['ruin/f-puff', 6, 15, 1, 1],
+      ['ruin/i-rabbit', 6, 15, 1, 1],
       ['land/u-heap', 18, 10, 2, 2],
     ],
     furniture: [

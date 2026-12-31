@@ -47,7 +47,7 @@ export const DESERT_ROOMS = {
       ['ruin/d-rose', 22, 6, 1, 1], ['ruin/d-rocks-b', 4, 2, 1, 1], ['ruin/d-rocks-b', 0, 12, 1, 1],
       ['ruin/d-rocks-b', 9, 15, 1, 1], ['ruin/d-rocks-b', 8, 7, 1, 1], ['land/d-rug', 2, 16, 2, 2],
       ['land/d-rug', 6, 5, 2, 2], ['land/d-fallen-x', 0, 5, 1, 3], ['land/d-fallen-x', 23, 18, 1, 3],
-      ['land/ab-clock', 16, 13, 1, 1],
+      ['ruin/d-hourglass', 16, 20, 1, 1],
       ['ruin/d-spice', 4, 0, 1, 1],
     ],
     spots: [
@@ -66,7 +66,7 @@ export const DESERT_ROOMS = {
       { id: 'find-2', x: 11, y: 16, stand: [11, 15], face: 'SW' },
       { id: 'find-3', x: 11, y: 5, stand: [11, 6], face: 'NE' },
       { id: 'event-jars', x: 4, y: 0, stand: [4, 1], face: 'NE' }, // 모래 그림
-      { id: 'event-sun', x: 16, y: 13, stand: [16, 14], face: 'NE' }, // 모래시계
+      { id: 'event-sun', x: 16, y: 20, stand: [17, 20], face: 'NW' }, // 모래시계
       { id: 'event-rose', x: 9, y: 15, stand: [9, 16], face: 'NE' }, // 앞선 발자국
     ],
   },

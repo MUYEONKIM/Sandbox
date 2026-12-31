@@ -39,9 +39,9 @@ export const VOLCANO_ROOMS = {
       ['city/dr-glass', 14, 0, 2, 1],
       ['city/lm-stove', 12, 1, 3, 3],
       ['city/ch-tea', 11, 10, 1, 1],
-      ['city/dn-clockpost', 18, 11, 1, 1],
+      ['ruin/v-gauge', 18, 11, 1, 1],
       ['ruin/dr-bowl', 0, 12, 1, 1],
-      ['city/ch-screen', 18, 0, 2, 1],
+      ['city/lm-vent', 18, 0, 2, 1],
     ],
     furniture: [
       ['rd_stool_round', 3, 8], ['rd_stool_round', 4, 11],
@@ -104,7 +104,7 @@ export const VOLCANO_ROOMS = {
       ['ruin/m-jar', 4, 12, 1, 1],
       ['city/rg-r-lens', 7, 6, 1, 1],
       ['ruin/v-lava-a', 12, 12, 1, 1],
-      ['city/dn-clockpost', 0, 3, 1, 1],
+      ['ruin/v-gauge', 0, 3, 1, 1],
       ['city/mk-kilnout', 14, 0, 2, 2],
     ],
     furniture: [

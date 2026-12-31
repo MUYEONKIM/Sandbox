@@ -110,9 +110,9 @@ export const BACKHILL_ROOMS = {
       ['kroom/crates', 13, 5, 1, 1],
       ['city/fr-fence', 8, 7, 2, 1],
       ['city/dr-bell', 5, 1, 1, 1],
-      ['city/sc-r-horse', 7, 12, 1, 1],
+      ['ruin/fm-sheep', 7, 12, 1, 1],
       ['ruin/dr-oillamp', 1, 12, 1, 1],
-      ['ruin/fm-hayroll', 1, 3, 1, 1],
+      ['ruin/fm-lamb', 1, 3, 1, 1],
     ],
     furniture: [
       ['rd_stool_round', 8, 8], ['rd_stool_round', 10, 6],
