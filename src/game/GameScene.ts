@@ -3011,7 +3011,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         }
         if (this.clickPet() || this.clickFriend()) return;
         // 명소의 방은 놓을 것이 없으니 바닥을 누르면 그리로 걷는다. 막힌 칸이면 가장 가까운 칸까지
-        if (this.eventRoom && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
+        if ((this.eventRoom || isLandmarkRoom(this.mapId)) && !placing && !this.inventory.selectedArm && (!held || isBlockItem(held.id))) {
           const g = this.groundAtPoint(at.x, at.y);
           if (this.seated) this.standUp();
           this.walkFloor({ x: Math.floor(g.gx), y: Math.floor(g.gy) }, at.x, at.y);
@@ -10785,8 +10785,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private drawHover() {
     this.marker.clear();
     this.ghost.setVisible(false);
-    // 축사와 과수원은 눌러서 돌보는 곳이고 놓을 수 있는 것이 없다.
-    if (isBetweenMap(this.mapId) || this.ranch || this.orchard) return;
+    // 축사와 과수원은 눌러서 돌보는 곳이고, 랜드마크의 방은 눌러서 걷고 살펴보는 곳이라 놓지 않는다.
+    if (isBetweenMap(this.mapId) || this.ranch || this.orchard || isLandmarkRoom(this.mapId)) return;
 
     const stack = this.inventory.selectedStack;
     // 든 것은 화면 방향 그림이고, 놓는 것은 지금 화면 회전에서 그 쪽을 보는 월드 방향 id다(facing.ts placedBlock, 회전 0이면 그대로).
@@ -10928,7 +10928,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private drawRange() {
     this.range.clear();
     for (const rows of this.rangeRows) rows.clear().setVisible(false);
-    if (isBetweenMap(this.mapId) || this.mapId === 'orchard') return;
+    if (isBetweenMap(this.mapId) || this.mapId === 'orchard' || isLandmarkRoom(this.mapId)) return;
     const size = this.world.map.size;
     const me = this.me.tile;
     const far = BUILD_RANGE;
@@ -10987,6 +10987,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 칸은 그 가구 윗면), 빈 바닥을 가리키면 바닥이다. z는 그 칸에 쌓인 수다.
    */
   private placementSpot(id: BlockId): (Tile & { z: number }) | null {
+    if (isLandmarkRoom(this.mapId)) return null;
     // 매다는 것: 가리킨 칸의 천장 자리. 지붕이 있는 맵(벽지를 붙이는 맵과 같음)에서만 건다(room-rules.md 7절).
     if (isCeil(id)) {
       const tile = this.hoveredBlock ?? this.hoveredGround;
