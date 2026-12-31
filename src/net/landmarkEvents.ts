@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { JourneyStep } from './guestJourney';
 
 /** 랜드마크의 손님. at은 그 사람이 서는(또는 비치는) 자리의 사건 번호다. */
 export type Point = [number, number];
@@ -98,6 +99,7 @@ export async function landmarkSigns(): Promise<Signs | null> {
 /** 하던 이야기의 줄. 퀘스트 목록에서 누르면 'aim'(detail은 그 줄)을 알리고 GameScene이 그 자리로 걸어간다 */
 export const guestTasks = Object.assign(new EventTarget(), {
   lines: [] as string[],
+  journeys: [] as JourneyStep[],
   /** 그 랜드마크 안에 있는 동안: 위쪽 한 줄과 같은 말로 보일 이야기 줄 */
   now: undefined as { line: string; text: string } | undefined,
   tell(now: { line: string; text: string } | undefined) {
@@ -120,6 +122,7 @@ export async function guestTodos() {
   const token = ++revision;
   const { data } = await supabase.rpc('guest_todos');
   if (token !== revision || !Array.isArray(data)) return;
-  guestTasks.lines = data;
+  guestTasks.journeys = data.filter(item => typeof item !== 'string');
+  guestTasks.lines = data.map(item => typeof item === 'string' ? item : item.line);
   guestTasks.dispatchEvent(new Event('change'));
 }

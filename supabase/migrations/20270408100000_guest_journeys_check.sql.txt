@@ -1,0 +1,49 @@
+select
+ exists(select from public.content_settings where key='run.journeys') as setting,
+ (select count(*)=2 and bool_and(relrowsecurity and not has_table_privilege('authenticated',oid,'select')) from pg_class where oid in ('public.content_guest_journeys'::regclass,'public.player_guest_fights'::regclass)) as tables,
+ exists(select from pg_trigger where tgrelid='public.player_runs'::regclass and tgname='journey_hunt' and tgenabled='O') as hunt,
+ (select md5(prosrc)='e2546d027a22dcee0fcf55744f5931b2' from pg_proc where oid='public.guest_act(text,integer,boolean,jsonb)'::regprocedure) as guest_act,
+ (select md5(prosrc)='c71f6f5d990abccf738e952b37325fdf' from pg_proc where oid='public.landmark_visit(text,integer)'::regprocedure) as landmark_visit,
+ (select md5(prosrc)='9b6d1fb78d0fb5d3b305ea09edd45e3d' from pg_proc where oid='public.guest_todos()'::regprocedure) as guest_todos,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_current(public.player_landmark_guests)'::regprocedure) as journey_current,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_lines(uuid,jsonb)'::regprocedure) as journey_lines,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_act_view(uuid,public.player_landmark_guests,public.content_guest_acts)'::regprocedure) as journey_act_view,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_view(public.player_landmark_guests,public.content_guest_journeys)'::regprocedure) as journey_view,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_hunt()'::regprocedure) as journey_hunt,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_take(uuid,jsonb)'::regprocedure) as journey_take,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_advance(uuid,public.content_guest_journeys,jsonb)'::regprocedure) as journey_advance,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.guest_journey(text,int,int,text,jsonb)'::regprocedure) as guest_journey,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.guest_replay(text)'::regprocedure) as guest_replay,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_row(public.player_guest_fights)'::regprocedure) as journey_row,
+ (select prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.journey_battle(uuid,public.content_guest_journeys)'::regprocedure) as journey_battle,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.guest_fight(text,int,int)'::regprocedure) as guest_fight,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.guest_moves(uuid,int,text[])'::regprocedure) as guest_moves,
+ (select prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.guest_chapters(text)'::regprocedure) as guest_chapters;
