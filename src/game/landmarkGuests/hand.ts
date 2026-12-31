@@ -1,4 +1,5 @@
 import './hand.css';
+import { reveal, type Reveal } from '../landmarkEvents/reveal';
 import { assetUrl } from '../../assetUrl';
 import type { Act, Hand, Point } from '../../net/landmarkEvents';
 import { sound } from '../../sound/engine';
@@ -60,25 +61,36 @@ export function prepare(site: string, act: Act) {
   return pictures;
 }
 
+/** 방에서 연 그림은 이미 열린 창을 쓰고, 끝나면 그 그림 위에 글을 남긴다. */
+interface Painting {
+  modal: Modal;
+  signal: AbortSignal;
+  direction?: Reveal;
+  done(): void;
+}
+
 /** 그림 기준 좌표. 좁은 화면은 지금 잡을 부분을 따라 잘라 내고, 손을 댄 동안은 고정한다. */
-export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (url: string) => Promise<void>) {
-  const modal = new Modal(document.getElementById('hud')!, 'lm-stage', '', 'paper');
+export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: ((url: string) => Promise<void>) | Painting) {
+  const painting = typeof after === 'function' ? undefined : after;
+  const modal = painting?.modal ?? new Modal(document.getElementById('hud')!, 'lm-stage', '', 'paper');
   const { box } = modal;
   box.classList.add('act-closeup');
   const { front, back, parts } = pictures;
   const view = element('lm-view', box);
-  const canvas = element('lm-field', box, 'canvas') as HTMLCanvasElement;
-  const ctx = canvas.getContext('2d')!;
+  // 방 그림은 캔버스 없이 두 장을 포개어 쓴다.
+  const field = element('lm-field', box, painting ? 'div' : 'canvas');
+  const ctx = field instanceof HTMLCanvasElement ? field.getContext('2d')! : undefined;
   const gleam = element('act-gleam', box);
   const goal = element('act-gleam', box);
   goal.hidden = true;
-  const close = element('lm-close', box, 'button');
+  const close = box.querySelector<HTMLElement>('.lm-close') ?? element('lm-close', box, 'button');
   close.textContent = '×';
   close.setAttribute('aria-label', '닫기');
   close.onclick = () => modal.close();
-  let unhook: (() => void) | undefined = closeOnBack(() => modal.close());
+  let unhook: (() => void) | undefined = painting ? undefined : closeOnBack(() => modal.close());
   const kind = hand.do;
   const at = hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const layers = painting && reveal(field, back.src, painting.direction);
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
   const demo = new HandShow(box);
@@ -149,7 +161,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     width = 1280 * scale;
     height = 800 * scale;
     let [u,v] = handlePoint();
-    if (place) {
+    if (place || (painting && kind === 'pull')) {
       u = (u+end()[0])/2;
       v = (v+end()[1])/2;
     }
@@ -159,20 +171,38 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     const from = h - cover.bottom - 14 - height * low, to = cover.top + 14 - height * high;
     y = Math.max(Math.min(from, to), Math.min(Math.max(from, to), middle - height*v));
     y = Math.round(Math.max(h-height, Math.min(0, y)));
+    view.style.backgroundSize = width+'px '+height+'px';
+    view.style.backgroundPosition = x+'px '+y+'px';
+    if (layers) {
+      const spot = ([a,b]: Point): Point => [x+a*width, y+b*height];
+      layers.layout(w, h, spot(target()), spot(end()));
+      layers.image.style.backgroundSize = view.style.backgroundSize;
+      layers.image.style.backgroundPosition = view.style.backgroundPosition;
+    }
+    if (!ctx) return;
+    const canvas = ctx.canvas;
     // 뒤 그림도 앞 그림만큼 또렷하게: 화면의 점 하나하나에 그린다(두 배까지).
     const dense = Math.min(2, Math.max(1, devicePixelRatio || 1));
     const cw = Math.round(w * dense), ch = Math.round(h * dense);
     if (canvas.width !== cw) canvas.width = cw;
     if (canvas.height !== ch) canvas.height = ch;
     ctx.setTransform(dense,0,0,dense,0,0);
-    view.style.backgroundSize = width+'px '+height+'px';
-    view.style.backgroundPosition = x+'px '+y+'px';
   };
   const draw = () => {
     if (solved || !changed) return;
     changed = false;
-    const [u,v] = handlePoint();
+    const [u,v] = painting && rub && pointer >= 0 ? last : handlePoint();
     const px = x+u*width, py = y+v*height;
+    gleam.style.transform = 'translate(' + px + 'px,' + py + 'px)';
+    goal.hidden = pointer < 0 || end() === target() || order || rub;
+    if (!goal.hidden) {
+      const [a,b] = end();
+      goal.style.transform = 'translate(' + (x+width*a) + 'px,' + (y+height*b) + 'px)';
+    }
+    if (!ctx) {
+      layers?.draw(progress);
+      return;
+    }
     ctx.clearRect(0,0,wide,tall);
     ctx.save();
     if (back.naturalWidth) {
@@ -234,12 +264,6 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
         ctx.fillRect(Math.round(px+(a-u)*width*t+Math.sin(i*4)*unit),Math.round(py+(b-v)*height*t*t),unit,unit);
       }
     }
-    gleam.style.transform = 'translate(' + px + 'px,' + py + 'px)';
-    goal.hidden = pointer < 0 || end() === target() || order || rub;
-    if (!goal.hidden) {
-      const [a,b] = end();
-      goal.style.transform = 'translate(' + (x+width*a) + 'px,' + (y+height*b) + 'px)';
-    }
   };
   const update = (value: number) => {
     if (solved) return;
@@ -266,7 +290,13 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       y = Math.round(Math.max(tall-height, Math.min(0, tall/2 - height*page.y/800)));
       view.style.backgroundPosition = x+'px '+y+'px';
     }
-    canvas.hidden = close.hidden = true;
+    field.hidden = true;
+    if (typeof after !== 'function') {
+      clearInterval(timer);
+      after.done();
+      return;
+    }
+    close.hidden = true;
     window.setTimeout(() => {
       if (!modal.isOpen) return;
       unhook?.();
@@ -275,7 +305,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     }, hand.text?.length ? 3200 : 1250);
   };
   const point = (e: PointerEvent): Point => {
-    const r = canvas.getBoundingClientRect();
+    const r = field.getBoundingClientRect();
     return [((e.clientX-r.left)*wide/r.width-x)/width,((e.clientY-r.top)*tall/r.height-y)/height];
   };
   const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
@@ -313,7 +343,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
     // 두 그림이 다른 칸이 먼지가 보이는 칸이다
     void Promise.all([front.decode(),back.decode()]).then(() => {
-      if (trails.size || autoAt) return;
+      if (!modal.isOpen || trails.size || autoAt) return;
       const small = document.createElement('canvas');
       small.width = 32;
       small.height = 20;
@@ -371,7 +401,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     moving = undefined;
     if (!solved) layout();
   };
-  canvas.onpointerdown = e => {
+  field.onpointerdown = e => {
     if (solved || autoAt || pointer >= 0) return;
     touchedAt = performance.now();
     demo.hide();
@@ -392,7 +422,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     began = progress;
     grab = [hu-last[0],hv-last[1]];
     pointer = e.pointerId;
-    canvas.setPointerCapture(pointer);
+    field.setPointerCapture(pointer);
     clock = performance.now();
     angle = Math.atan2(last[1]-v,(last[0]-u)*1.6);
     sound.play('switch_on');
@@ -403,7 +433,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       wipe(last);
     }
   };
-  canvas.onpointermove = e => {
+  field.onpointermove = e => {
     if (solved || e.pointerId !== pointer) return;
     const p = point(e), [u,v] = target(), [a,b] = end();
     if (kind === 'hold' && distance(p,target()) > radius()*3.6) return release();
@@ -431,7 +461,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     }
     last = p;
   };
-  canvas.onlostpointercapture = e => {
+  field.onlostpointercapture = e => {
     if (e.pointerId === pointer) release();
   };
   void back.decode().then(() => { changed = true; }).catch(() => {});
@@ -451,11 +481,13 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     if (now - touchedAt >= REST_MS) show();
   }, 50);
   window.addEventListener('resize',layout);
-  modal.whenClosed(() => {
+  const dispose = () => {
     unhook?.();
     if (written) URL.revokeObjectURL(written);
     clearInterval(timer);
     window.removeEventListener('resize',layout);
-  });
+  };
+  if (painting) painting.signal.addEventListener('abort', dispose, { once: true });
+  else modal.whenClosed(dispose);
   return modal;
 }
