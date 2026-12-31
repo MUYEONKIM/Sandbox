@@ -1337,7 +1337,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       signEl.innerHTML = `${at.slice(1).map(([x, y], i) => {
         const [x0, y0] = at[i];
         return `<i class="ln" style="left:${x0}px;top:${y0}px;width:${Math.hypot(x - x0, y - y0).toFixed(1)}px;rotate:${Math.atan2(y - y0, x - x0).toFixed(3)}rad"><i></i></i>`;
-      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="lt">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span></span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
+      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="sl">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span></span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
       signEl.setAttribute('aria-label', stars.map((a) => COMMANDS[SIGN_ACTS[a][0]]).join(', '));
     }
     $$('.st', signEl).forEach((s, i) => {
@@ -1364,7 +1364,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (s) drawSign(s.stars, s.lit, s.shine);
     drawComet(s?.comet ?? null);
   }
-  const starsAt = () => $$('.lt', signEl).map((e): [number, number] => {
+  const starsAt = () => $$('.sl', signEl).map((e): [number, number] => {
     const { x, y } = boxOf(e);
     return [x, y];
   });
@@ -5106,7 +5106,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           await wait(stage() ? 150 : 0);
           cue(`trip_star_${e.at + 1}`);
           drawSign(sign.split(',') as (keyof typeof SIGN_ACTS)[], e.at + 1, 0);
-          anim($('.lt', s), [{ transform: 'scale(2.1)', opacity: 0.4 }, { transform: 'scale(.92)', opacity: 1, offset: 0.4 }, STILL], 340);
+          anim($('.sl', s), [{ transform: 'scale(2.1)', opacity: 0.4 }, { transform: 'scale(.92)', opacity: 1, offset: 0.4 }, STILL], 340);
           await wait(full ? 90 : 60);
           break;
         }
