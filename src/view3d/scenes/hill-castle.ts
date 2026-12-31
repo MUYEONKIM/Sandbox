@@ -50,7 +50,7 @@ export function build(kit: Kit) {
   // 모든 집에 불이 켜지면 하늘에 엷은 빛의 장막이 드리운다
   const veil = { power: { value: 0 }, time: u.time };
   const curtain = new Mesh(new PlaneGeometry(190, 52), new ShaderMaterial({
-    uniforms: veil, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    uniforms: veil, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float power,time;varying vec2 v;
       float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
