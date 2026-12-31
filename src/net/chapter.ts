@@ -151,10 +151,12 @@ export interface ChapterEnd {
   joined: string[];
   /** 지금 볼 이야기(처음 이겼을 때만) */
   after: string[];
-  /** 권장 레벨, 팀의 평균 레벨(내림), 가장 낮은 사람 */
+  /** 권장 레벨, 팀의 평균 레벨(내림), 싸운 셋(나 포함) 가운데 레벨이 가장 낮은 사람 */
   level: number;
   mean: number;
   lowest: string;
+  /** 강적과 군주에게 졌을 때의 한 줄(질 때마다 번갈아). 그 밖에는 null */
+  hint: string | null;
   /** 이긴 판과 해 본 판. 직접 한 판은 1과 1(지면 0과 1) */
   wins: number;
   tried: number;
@@ -190,14 +192,14 @@ export interface ChapterRun {
   fight: ChapterFight | null;
   /** 막 끝난 싸움(break와 end에). 되풀이는 null */
   fought: { first: TripState; moves: string[] } | null;
-  /** again에만: 판마다 싸움마다의 첫 모습. 둘째 싸움부터는 체력이 가득한 모습이라 앞 싸움의 것을 잇는다(chapterReplay) */
-  firsts: TripState[][] | null;
+  /** 서버가 더는 보내지 않는다(되풀이는 바로 end로 온다). 화면이 chapterReplay를 떼면 함께 지운다 */
+  firsts?: TripState[][] | null;
   end: ChapterEnd | null;
 }
 export interface ChapterAnswer {
   run: ChapterRun;
-  /** 새로 오면 바꾼다. 앞에 선 사람이 바뀌면 달라진다 */
-  rules: TripRules;
+  /** 새로 오면 바꾼다. 앞에 선 사람이 바뀌면 달라진다. 싸우지 않는 되풀이는 null */
+  rules: TripRules | null;
 }
 export interface ChapterMoved {
   /** 되풀이는 null */
@@ -253,7 +255,7 @@ export const chapterOpen = () => call<ChapterBook | null>('chapter_open');
 /** 떠난다. team은 'me'가 첫째인 둘에서 다섯이고 앞의 셋이 싸운다. 끝 화면을 닫지 않은 판이 있으면 닫는다 */
 export const chapterStart = (chapter: number, no: number, team: readonly string[]) =>
   call<ChapterAnswer>('chapter_start', { chapter, no, team, again: false, times: 1 });
-/** 되풀이. 오늘 남은 수보다 많으면 남은 만큼 한다 */
+/** 되풀이. 싸우지 않고 그 수만큼 이긴 결과가 바로 온다(stage는 end). 오늘 남은 수보다 많으면 남은 만큼 한다 */
 export const chapterAgain = (chapter: number, no: number, team: readonly string[], times: 1 | 5) =>
   call<ChapterAnswer>('chapter_start', { chapter, no, team, again: true, times });
 /** fight는 run.fight.run.id. trekMoves와 같다 */
@@ -311,7 +313,7 @@ export function chapterCarry(first: TripState, was: TripState, revive: number): 
   return s;
 }
 
-/** 되풀이의 판을 봇이 모두 싸우고, 고른 것을 한 줄로 만든다('/'가 싸움의 끝). 지면 거기서 멈춘다. 판 하나마다 쉬어 화면이 멈추지 않는다 */
+/** (이제 쓰지 않는다. 화면이 떼면 지운다) 되풀이의 판을 봇이 모두 싸우고, 고른 것을 한 줄로 만든다('/'가 싸움의 끝). 지면 거기서 멈춘다. 판 하나마다 쉬어 화면이 멈추지 않는다 */
 export async function chapterReplay(r: TripRules, run: ChapterRun, tries = 12): Promise<string[]> {
   const out: string[] = [];
   for (const fights of run.firsts ?? []) {
