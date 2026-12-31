@@ -7,6 +7,7 @@ import type { HeroBook } from '../net/run';
 import { TripError } from '../net/trip';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
+import { trekOn } from '../net/trek';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { showNewVersion } from '../ui/newVersion';
@@ -221,7 +222,7 @@ export class PlainTrip {
     this.busy = true;
     sound.needTrip();
     try {
-      const [road, book, w] = await Promise.all([roads, this.load(), this.windows()]);
+      const [road, book, w, deep] = await Promise.all([roads, this.load(), this.windows(), trekOn()]);
       if (road === true) return true;
       if (!book) return false;
       if (this.host.map() !== 'plains') return true;
@@ -242,7 +243,7 @@ export class PlainTrip {
         const [x, y] = BETWEEN_MAPS[map].run!.enter.at;
         this.host.travel(map, { x, y });
       };
-      this.open = w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
+      const usual = () => w.openPlainPick(this.frame, { ...book, me: { ...book.me, open } }, async (two, region, heroes, food, pal) => {
         const land = region?.id ?? 'plain';
         if (road?.lands.has(land)) return road.go(two, land, heroes, food, pal);
         if (region && !canWalkLand(region)) {
@@ -253,6 +254,8 @@ export class PlainTrip {
         const to = region?.entry ?? 'duskfield';
         this.host.travel(to, this.wake(to));
       }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined);
+      // 깊은 원정(시험판)이 켜져 있으면 문이 먼저 뜬다
+      this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
     } finally {
