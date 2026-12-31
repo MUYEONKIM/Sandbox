@@ -2,6 +2,7 @@ import type { Brush, Hue } from './forkScenes';
 import type { GuestCast, GuestHost, PropStep } from './guestScenes';
 
 export const CAST7: Record<string, number> = {
+  g7_stand: 120, g7_aid: 220, g7_gale: 330, g7_ray: 170, g7_pour: 170, g7_rope: 300, g7_point: 170, g7_gs_geyser: 250,
   g7_scoop: 190, g7_sack: 260, g7_mill: 200, g7_axle: 230, g7_hill: 720,
   g7_pod: 180, g7_seed: 240, g7_leaf: 220, g7_jar: 260, g7_spring: 620,
   g7_gull: 210, g7_reef: 260, g7_beacon: 700, g7_thread: 180, g7_star: 300,
@@ -11,10 +12,11 @@ export const CAST7: Record<string, number> = {
   g7_mitten: 240, g7_roof: 300, g7_moonbow: 740,
 };
 export const GAP7: Record<string, number> = {
-  g7_mill: 140, g7_key: 55, g7_print: 90, g7_hold: 180, g7_hill: 75,
+  g7_point: 130, g7_ray: 140, g7_mill: 140, g7_key: 55, g7_print: 90, g7_hold: 180, g7_hill: 75,
   g7_galaxy: 90, g7_roof: 80, g7_moonbow: 60,
 };
 export const VOICE7: Record<string, string> = {
+  g7_stand: 'stand', g7_aid: 'aid', g7_gale: 'gale', g7_ray: 'ray', g7_pour: 'pour', g7_rope: 'rope', g7_point: 'point', g7_gs_geyser: 'pour',
   g7_scoop: 'hammer', g7_sack: 'pour', g7_mill: 'anvil', g7_axle: 'forge', g7_hill: 'gale',
   g7_pod: 'point', g7_seed: 'dose', g7_leaf: 'aid', g7_jar: 'meal', g7_spring: 'aid',
   g7_gull: 'cut', g7_reef: 'hammer', g7_beacon: 'ray', g7_thread: 'cut', g7_star: 'chart',
@@ -57,7 +59,7 @@ const bits = [11, 18, 10, 1, 0, 4, 16];
 
 export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
   const casts: Brush['casts'] = {}, hits: Brush['hits'] = {}, helps: Brush['helps'] = {};
-  for (const id of Object.keys(CAST7)) {
+  for (const id of Object.keys(owners)) {
     const name = id.slice(3);
     const n = Number(owners[id].slice(-2)) - 7;
     const [main, side] = DYES7[owners[id]];
@@ -70,9 +72,11 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
       const middle = list.reduce((x, b) => x + b.x, 0) / list.length;
       if (ratios[name]) {
         const ratio = ratios[name];
-        const w = Math.min(W * .42, H * .5 * ratio, floor * (friends ? .4 : .68) * ratio, 600) * k.lens();
-        const h = w / ratio, x = Math.max(w / 2, Math.min(W - w / 2, middle));
-        const y = friends ? c.y - h * .5 : Math.min(floor - h * .5, Math.max(h * .5, list[0].y));
+        const w = Math.min(W * .42, H * .5 * ratio, floor * (friends ? .34 : .52) * ratio, 540) * k.lens();
+        const h = w / ratio;
+        // 적과 겹쳐도 윤곽이 남도록 빈 쪽 위로 올린다.
+        const x = friends ? middle : name === 'moonbow' ? w * .6 : middle < W * .54 ? W * .69 : W * .31;
+        const y = friends ? floor - h * .56 : h * .54 + 4;
         const turn = name === 'hill' || name === 'galaxy' ? -180 : 0;
         const flight = name === 'beacon', fall = name === 'giant';
         const up = fall ? -h * .6 : h * .26;
@@ -101,6 +105,7 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
           case 'sack': {
             const end = i || slot === 6 ? b : us.energy ?? c;
             stroke(dx, dy, -26, end.x - x, end.y - y, 18, 'sack', friend ? .86 : .45);
+            if (slot === 6 && us.energy) stroke(dx, dy, 12, us.energy.x - x, us.energy.y - y, -12, 'sack', .67);
             k.line(main, c.x, c.y, x, y, 9, { ms });
             break;
           }
@@ -158,13 +163,15 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
           case 'moonbow':
           case 'hold':
           case 'arrow': {
-            const pin = name !== 'arrow', angle = Math.atan2(-dy, -dx) * 180 / Math.PI + 45;
-            const fly = pin ? 260 : ms;
-            const late = wait + (name === 'moonbow' ? ms - fly : slot === 6 ? 170 : 0);
+            const pin = name !== 'arrow', angle = Math.atan2(-dy, -dx) * 180 / Math.PI;
+            const fly = pin ? slot === 6 ? 180 : 260 : ms;
+            const late = wait + (name === 'moonbow' ? ms - fly : slot === 6 ? 210 : 0);
             if (slot === 6) stroke(dx, dy, angle, 0, 0, angle, 'arrow', .75);
-            const end = pin ? -w * .45 : 0, down = slot === 5 ? foot : 0;
+            const end = pin ? -b.w * .35 : 0, down = pin ? -b.h * .02 : slot === 5 ? foot : 0;
             if (!pin) k.line(side, c.x, c.y, x, y + down, 5, { ms });
-            paint([[0, dx, dy, .65, angle, 1], [.74, end, down, 1, pin ? 45 : angle, 1], [1, end, down, 1, pin ? 45 : angle, pin ? 1 : 0]], 'arrow', .76, late, fly + (pin ? 240 : 70));
+            const turn = pin ? 0 : angle;
+            const size = pin ? Math.min(1, Math.max(36, Math.min(W * .05, 80)) / (w * .76)) : 1;
+            paint([[0, dx, dy, .65, angle, 1], [fly / (fly + 70), end, down, size, turn, 1], [1, end, down, size, turn, pin ? 1 : 0]], 'arrow', .76, late, fly + 70);
             break;
           }
           case 'mitten': stroke(dx, 0, -28, 0, 0, 18); break;
@@ -188,6 +195,42 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
           [[0, 0, 0, .2, 0, 0], [.44, 0, 0, 1, 0, 1], [1, 0, 0, 1, 0, 0]]);
       }
     };
+  }
+  // 빌려 쓰는 기술도 한 칸씩 그린다.
+  const borrowed = ['stand', 'aid', 'gale', 'ray', 'pour', 'rope', 'point', 'gs_geyser'];
+  for (const base of borrowed) {
+    const id = 'g7_' + base;
+    const palette = () => DYES7[current().who] ?? DYES7.visitor_07;
+    casts[id] = (c, targets, ms) => {
+      const [main, side] = palette();
+      const list = targets.length ? targets : [c];
+      list.forEach((b, i) => {
+        const { x, y } = b, wait = i * 45;
+        const w = Math.min(b.w * .62, b.h * .62, 220);
+        switch (base) {
+          case 'stand':
+            k.put('shield', main, { x, y, w: b.h, ms: 340, wait, grow: [.48, 1] });
+            k.wave(side, x, y, b.h, { wait, ms: 320 }); break;
+          case 'aid':
+            k.drift(5, 18, side, { ...b, h: b.h * .46 }, { wait, vy: [25, 55], ms: [240, 310], big: [16, 26] });
+            k.flare(main, x, y, b.h * .75, { wait, ms }); break;
+          case 'gale':
+            for (const d of [-1, 1]) k.arc(0, main, x, y, w * 1.25, d * 25, { wait, flip: d < 0, ms });
+            k.smoke(side, x, y, w, { wait, ms }); break;
+          case 'ray':
+            k.line(main, x - w * .4, y + w * .5, x + w * .4, y - w * .5, 18, { wait, ms: ms + 90 }); break;
+          case 'pour':
+            k.drift(12, 11, main, { ...b, y: y - w * .4, w: w * .42, h: 10 }, { wait, vy: [140, 295], g: 750, ms: [250, 400], big: [9, 24] }); break;
+          case 'rope':
+            for (const d of [-1, 1]) k.arc(0, side, x, y, w, d * 15, { wait, flip: d < 0, ms }); break;
+          case 'point': k.flare(side, x, y, w, { wait, ms: ms + 60 }); break;
+          case 'gs_geyser':
+            k.drift(10, [4, 5], side, { x, y: y + w * .4, w: w * .72, h: 10 }, { wait, vy: [-420, -210], g: 620, ms: [290, 430], big: [25, 48] }); break;
+        }
+      });
+    };
+    hits[id] = b => k.spray(6, 0, palette()[1], b.x, b.y, { ms: [190, 310], big: [16, 28] });
+    helps[id] = targets => targets.forEach(b => k.wave(palette()[0], b.x, b.y, b.h * .86, { ms: 220 }));
   }
   return { casts, hits, helps };
 }

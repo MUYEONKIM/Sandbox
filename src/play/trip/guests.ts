@@ -5,13 +5,13 @@ import { TRIP_ART as Art } from './art';
  * gs_로 시작하는 것은 제 장면(guestScenes.ts)이고, 나머지는 하는 일이 닮은 것(scenes.ts)을 사람마다의 색으로 물들여 빌린다. 빗금 뒤는 다른 모습일 때의 장면이다.
  */
 const SCENES: Readonly<Record<string, string>> = {
-  visitor_07: 'g7_scoop g7_sack stand gale g7_mill g7_sack stand g7_axle g7_hill',
-  visitor_08: 'g7_pod g7_seed g7_leaf gs_geyser rope g7_seed stand g7_jar g7_spring',
-  visitor_09: 'g7_gull g7_gull stand ray rope gale aid g7_reef g7_beacon',
-  visitor_10: 'g7_thread g7_star stand pour point g7_star stand g7_ring g7_galaxy',
-  visitor_11: 'g7_key g7_cups g7_tray g7_key g7_cups g7_chair stand ray g7_organ',
-  visitor_12: 'g7_staff g7_grab g7_rib gs_geyser g7_print g7_grab stand g7_print g7_giant',
-  visitor_13: 'g7_push g7_hold stand g7_arrow g7_arrow g7_hold g7_mitten g7_roof g7_moonbow',
+  visitor_07: 'g7_scoop g7_sack g7_stand g7_gale g7_mill g7_sack g7_stand g7_axle g7_hill',
+  visitor_08: 'g7_pod g7_seed g7_leaf g7_gs_geyser g7_rope g7_seed g7_stand g7_jar g7_spring',
+  visitor_09: 'g7_gull g7_gull g7_stand g7_ray g7_rope g7_gale g7_aid g7_reef g7_beacon',
+  visitor_10: 'g7_thread g7_star g7_stand g7_pour g7_point g7_star g7_stand g7_ring g7_galaxy',
+  visitor_11: 'g7_key g7_cups g7_tray g7_key g7_cups g7_chair g7_stand g7_ray g7_organ',
+  visitor_12: 'g7_staff g7_grab g7_rib g7_gs_geyser g7_print g7_grab g7_stand g7_print g7_giant',
+  visitor_13: 'g7_push g7_hold g7_stand g7_arrow g7_arrow g7_hold g7_mitten g7_roof g7_moonbow',
   visitor_01: 'gs_blade gs_echo stand gs_shards gs_blade gs_echo stand gs_blade gs_faces',
   visitor_02: 'gs_broom gs_bell stand gs_broom ray aid stand rope gs_tower',
   visitor_03: 'gs_lantern gs_again stand gale gs_lantern gs_again aid gs_train gs_arrive',

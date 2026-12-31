@@ -349,7 +349,7 @@ export const TRIP_ART = {
     g7_galaxy: ['visitor_10', 0, 0, 1, 1, 510 / 840],
     g7_organ: ['visitor_11', 0, 0, 1, 1, 900 / 634],
     g7_giant: ['visitor_12', 0, 0, 1, 1, 900 / 652],
-    g7_moonbow: ['visitor_13', 0, 0, 1, 1, 900 / 676],
+    g7_moonbow: ['visitor_13', 0, 0, 385 / 900, 1, 385 / 676],
     shard: ['visitor_01', 0, 0, 1, 1, 420 / 832],
     tower: ['visitor_02', 0, 0, 560 / 968, 1, 560 / 841],
     toller: ['visitor_02', 568 / 968, 0, 400 / 968, 404 / 841, 400 / 404],

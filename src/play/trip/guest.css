@@ -26,7 +26,11 @@
 .gs-bud { left: 0; top: 54%; color: #caff86; }
 .gs-join { left: 50%; top: -14px; translate: -50% 0; color: #ff9a9f; }
 .gs-join::after { content: ''; position: absolute; left: 85%; width: max(0px, calc(var(--tie) - 18px)); height: 2px; background: #dc5361; }
-.gs-pin { left: 15%; top: 48%; flex-direction: column-reverse; translate: -50% -50%; color: #ffe3e6; }
+.gs-pin { z-index: 13; left: 15%; top: 48%; flex-direction: column-reverse; translate: -50% -50%; color: #ffe3e6; }
 .gs-pin .g { width: clamp(36px, 5vw, 80px); height: clamp(36px, 5vw, 80px); }
 .gs-pin.ready b { color: #fff4a8; }
 .gs-still { position: absolute; left: 50%; top: 32%; translate: -50% -50%; pointer-events: none; color: #ffe9b4; z-index: 12; --s: 46px; }
+
+.gs-transfer, .gs-pass { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #cbf6ff; font: 400 23px/1 var(--head); text-shadow: var(--shade-text); pointer-events: none; }
+.gs-pass { inset: 0 auto 0 98%; width: 26px; color: #ffbd84; }
+.gs-pass .g, .gs-transfer .g { width: 24px; height: 24px; }
