@@ -43,17 +43,21 @@ export function closeOnBack(close: () => void) {
   };
 }
 
-/** seen은 첫 장이 그려졌을 때, closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
-export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { acted?(): void; cover(on: boolean): void; seen(world: World, camera: PerspectiveCamera): void; closed(): void; flat(): void }) {
+/** 사건으로 연 장면에서 결과 글이 보일 때까지(ms) */
+const TALE_MS = 12000;
+
+/** seen은 첫 장이 그려졌을 때, tale은 다 볼 만큼 지났을 때(그 장면 위에 글을 편다), closed는 닫힌 뒤, flat은 3D를 열지 못했을 때 부른다 */
+export function lookAround(id: Place, { cover, seen, tale, closed, flat, acted }: { acted?(): void; tale?(layer: HTMLElement): void; cover(on: boolean): void; seen(world: World, camera: PerspectiveCamera): void; closed(): void; flat(): void }) {
   const root = document.getElementById('hud')!, modal = new Modal(root, 'lm-telescope', '', 'paper');
   modal.box.parentElement!.hidden = true;
-  let shown = false, view: { close(): void } | undefined;
+  let shown = false, timer = 0, view: { close(): void } | undefined;
   const fail = () => {
     if (!modal.isOpen) return;
     modal.close();
     if (!shown || acted) flat();
   };
   modal.whenClosed(() => {
+    clearTimeout(timer);
     view?.close();
     unhook();
     closed();
@@ -63,7 +67,16 @@ export function lookAround(id: Place, { cover, seen, closed, flat, acted }: { ac
     if (!modal.isOpen) return;
     view = openView3D({
       root, id, since: performance.now(), ms: Infinity, ...daylight(), cover, acted,
-      ready: (world, camera) => { shown = true; seen(world, camera); }, onLeave: () => modal.close(), failed: fail,
+      ready: (world, camera) => {
+        shown = true;
+        seen(world, camera);
+        const layer = root.querySelector<HTMLElement>('.view3d');
+        if (tale && layer) timer = window.setTimeout(() => {
+          const leave = layer.querySelector('button');
+          if (leave) leave.textContent = '돌아가기';
+          tale(layer);
+        }, TALE_MS);
+      }, onLeave: () => modal.close(), failed: fail,
     });
   }).catch(fail);
   return modal;

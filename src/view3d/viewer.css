@@ -52,6 +52,19 @@
   80% { opacity:1; }
   100% { opacity:0; }
 }
+/* 사건의 결과 글: 장면 아래쪽 가운데 */
+#hud .view3d .act-tale {
+  position: absolute;
+  top: auto;
+  bottom: max(env(safe-area-inset-bottom), 22px);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 8px 2px;
+  color: var(--word);
+  font: 400 17px/24px var(--font-body);
+  text-shadow: none;
+  pointer-events: none;
+}
 #hud .view3d button {
   position: relative;
   pointer-events: auto;
