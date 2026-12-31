@@ -1,7 +1,7 @@
 import { element } from '../../ui/dom';
 import type { Point } from '../../net/landmarkEvents';
 
-export type Reveal = 'up' | 'down' | 'left' | 'right' | 'out';
+export type Reveal = 'up' | 'down' | 'left' | 'right' | 'out' | 'fade';
 
 /** 마스크만 옮기고, 안쪽 그림에는 역변환을 걸어 앞 그림과 맞춘다. */
 export function reveal(parent: HTMLElement, url: string, direction?: Reveal) {
@@ -12,7 +12,7 @@ export function reveal(parent: HTMLElement, url: string, direction?: Reveal) {
   let frames: (t: number) => [string,string];
   /** changed는 두 그림이 크게 다른 자리들(화면 px). 그 자리가 다 바뀌는 때(1)에 막대도 다 찬다. 나머지는 finish가 걷는다(1~2). 모르면 화면 끝까지다 */
   const layout = (w: number, h: number, start: Point, end: Point, changed: readonly Point[] = []) => {
-    if (!direction || still) return;
+    if (!direction || still || direction === 'fade') return;
     if (direction === 'out') {
       // 원의 중심을 물건에 맞춘 뒤 가장 먼 귀퉁이까지 넓힌다.
       const [x,y] = start;
@@ -55,12 +55,21 @@ export function reveal(parent: HTMLElement, url: string, direction?: Reveal) {
       mask.style.opacity = String(still ? Number(t >= 1) : t);
       return;
     }
+    // 손잡이나 문처럼 통째로 움직이는 물건은 두 모습이 잘려 붙지 않게 한다.
+    if (direction === 'fade') {
+      mask.style.opacity = '0';
+      return;
+    }
     mask.style.opacity = t ? '1' : '0';
     [mask.style.transform, image.style.transform] = frames(t);
   };
   /** 다 찬 뒤 남은 가장자리를 짧게 걷어 내고 끝난 때를 알린다 */
   const finish = async (duration: number) => {
     if (!direction || still) return;
+    if (direction === 'fade') {
+      await mask.animate([{opacity:0},{opacity:1}], {duration:360, fill:'both', easing:'ease-in-out'}).finished.catch(() => {});
+      return;
+    }
     const steps = Array.from({length:25}, (_,i) => frames(1+i/24));
     await Promise.all([mask,image].map((layer,index) => layer.animate(steps.map(step => ({transform:step[index]})), { duration, fill:'both', easing:'ease-out' }).finished)).catch(() => {});
   };

@@ -45,11 +45,10 @@ interface Ending {
   keep?: boolean;
 }
 
-const box = (x0: number, y0: number, x1: number, y1: number): XY[] => [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
 const S = 160;
 
 /** 진주와 수정의 빛, 배기구의 김은 열린 뒤에도 움직인다. */
-export function ending(site: string, ctx: CanvasRenderingContext2D, lockUrl: string): Ending | undefined {
+export function ending(site: string, ctx: CanvasRenderingContext2D, lockUrl: string, sceneryUrl: string): Ending | undefined {
   const lock = picture(lockUrl);
   const trace = (path: XY[]) => {
     ctx.beginPath();
@@ -75,16 +74,27 @@ export function ending(site: string, ctx: CanvasRenderingContext2D, lockUrl: str
     }
     ctx.restore();
   };
-  /** 그림의 네모난 한 자리를 늘여 path를 덮는다: 물건이 없는 바탕을 만든다 */
-  const smear = (path: XY[], [x0,y0,x1,y1]: readonly [number,number,number,number], to: readonly [number,number,number,number]) => {
-    if (!lock.naturalWidth) return;
-    const f = lock.naturalWidth/(S*2);
-    ctx.save();
-    trace(path);
-    ctx.clip();
+  // 열린 뚜껑 뒤는 같은 곳 전경의 윗부분으로 잇는다. 부드러운 경계는 한 번만 만든다.
+  const scenery = site === 'volcano' ? undefined : picture(sceneryUrl);
+  let sky: HTMLCanvasElement | undefined;
+  const cover = () => {
+    if (!scenery?.naturalWidth) return;
+    if (!sky) {
+      sky = document.createElement('canvas');
+      sky.width = sky.height = lock.naturalWidth || 384;
+      const c = sky.getContext('2d')!;
+      const size = sky.width, bottom = site === 'coral' ? .56 : .46;
+      c.drawImage(scenery, 0, 0, scenery.naturalWidth, scenery.naturalHeight*(site === 'coral' ? .22 : .4), 0, 0, size, size*bottom);
+      const fade = c.createLinearGradient(0,size*(bottom-.07),0,size*bottom);
+      fade.addColorStop(0,'black');
+      fade.addColorStop(1,'transparent');
+      c.globalCompositeOperation = 'destination-in';
+      c.fillStyle = fade;
+      c.fillRect(0,0,size,size);
+    }
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(lock,(x0+S)*f,(y0+S)*f,(x1-x0)*f,(y1-y0)*f,to[0],to[1],to[2]-to[0],to[3]-to[1]);
-    ctx.restore();
+    ctx.drawImage(sky,-S,-S,S*2,S*2);
+    ctx.imageSmoothingEnabled = false;
   };
   const glow = ([x,y]: XY, r: number, color: string, alpha = 1, squash = 1) => {
     if (r <= 0) return;
@@ -133,7 +143,7 @@ export function ending(site: string, ctx: CanvasRenderingContext2D, lockUrl: str
       // 아직 다물고 있는 조개: 위 껍데기를 눕힌다
       const top: XY[] = [[-138,-46],[-128,-82],[-90,-112],[-50,-130],[0,-142],[50,-130],[94,-110],[128,-80],[136,-40],[118,2],[84,14],[-84,14],[-118,2]];
       return { shut() {
-        smear(top,[-96,-159,30,-143],[-140,-144,140,16]);
+        cover();
         cut(top,() => { ctx.translate(0,26); ctx.scale(1.02,.34); ctx.translate(0,-14); },.34);
       }, open(k,t) {
         if (k < 1) {
@@ -157,8 +167,7 @@ export function ending(site: string, ctx: CanvasRenderingContext2D, lockUrl: str
     case 'geode': {
       const lid: XY[] = [[-96,-118],[-60,-146],[60,-146],[100,-118],[86,-36],[-84,-36]];
       return { shut() {
-        smear([[-104,-120],[-66,-154],[-12,-160],[12,-160],[66,-154],[106,-120],[92,-24],[-92,-24]],[-104,-159,-62,-150],[-110,-160,110,-20]);
-        cut(box(-100,-32,104,24),() => {},.45);
+        cover();
         cut(lid,() => { ctx.translate(0,22); ctx.scale(1.1,.5); ctx.translate(0,36); },.3);
       }, open(k,t) {
         if (k < 1) {

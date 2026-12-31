@@ -1113,7 +1113,7 @@ export class EventRoom {
           if (this.tale === tale) this.tale = undefined;
         }, { once:true });
         finish();
-      }, () => this.tell(a));
+      }, () => this.tell(a), this.title(event) || v.events[event][0]);
       return;
     }
     if (event === 0 || event === 4 || event === 11) {
