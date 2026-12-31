@@ -154,11 +154,16 @@ export class EventRoom {
   }
 
   /** 하던 이야기의 다음 자리. 먼저 그 사람의 말을 듣고(talk), 그다음 물건을 만진다 */
-  next(): { talk: boolean; verb: string; press: Press } | undefined {
+  next(): { talk: boolean; verb: string; todo?: string; press: Press } | undefined {
     if (!this.inStory || this.host.journey()) return undefined;
     const { prop } = this;
-    if (this.ready && prop) return { talk: false, verb: prop.verb, press: { id: this.pressId(prop), x: prop.x, y: prop.y, lift: this.topOf(prop),
-      foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
+    if (this.ready && prop) {
+      const guest = this.visit?.guest;
+      const hand = guest?.state === 'act' && guest.hand;
+      const todo = hand && 'todo' in hand && typeof hand.todo === 'string' ? hand.todo : undefined;
+      return { talk: false, verb: prop.verb, todo, press: { id: this.pressId(prop), x: prop.x, y: prop.y, lift: this.topOf(prop),
+        foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
+    }
     const who = this.guests?.press();
     return who && { talk: true, verb: '말 걸기', press: { ...who, id: `${this.map}:guest`, press: () => void this.tap(who,NaN,NaN) } };
   }

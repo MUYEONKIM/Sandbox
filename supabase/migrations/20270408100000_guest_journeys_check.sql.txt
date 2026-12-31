@@ -14,6 +14,7 @@ select
   from pg_proc where oid='public.journey_lines(uuid,jsonb)'::regprocedure) as journey_lines,
  (select prosecdef=false and 'search_path=""'=any(proconfig)
   and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  and md5(prosrc)='2a8db38674e420829edb13c06bfb13f0'
   from pg_proc where oid='public.journey_act_view(uuid,public.player_landmark_guests,public.content_guest_acts)'::regprocedure) as journey_act_view,
  (select prosecdef=false and 'search_path=""'=any(proconfig)
   and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false

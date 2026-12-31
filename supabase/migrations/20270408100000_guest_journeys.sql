@@ -54,8 +54,11 @@ returns public.content_guest_acts language plpgsql stable set search_path='' as 
 begin
  if a.journey is null or public.run_setting('journeys',0)<>1 or
    (p.player is not null and p.journey_act is distinct from p.act and (p.act>0 or p.act_started)) then return a; end if;
- a.todo:=coalesce(a.journey->>'todo',a.todo);
  a.hand:=coalesce(a.journey->'hand',a.hand);
+ if a.seq=1 and a.journey->>'todo'<>a.todo then
+  a.hand:=a.hand||jsonb_build_object('todo',a.todo);
+ end if;
+ a.todo:=coalesce(a.journey->>'todo',a.todo);
  a.hint:=coalesce(a.hand->>'hint',a.hint);
  a.before:=public.journey_lines(uid,coalesce(a.journey->'before',a.before));
  a.after:=public.journey_lines(uid,coalesce(a.journey->'after',a.after));
