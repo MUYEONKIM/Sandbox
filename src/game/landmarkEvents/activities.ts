@@ -32,7 +32,7 @@ const pieces: Record<string,string[]> = {
   white: ['f-bloom','f-lotus','f-drop'],
   geode: ['cg-shard-a','cg-shard-b','cg-shard-c'],
   bone: ['bv-claw','bv-vert','bv-bone'],
-  wind: ['w-ear','w-reel','w-vane'],
+  wind: [],
   maple: ['y-petals','wt-leaves','y-cherry'],
   coral: ['coral-red','coral-fan','coral-fish'].map(name=>texture('hill/'+name)),
   snow: ['i-ski','i-cotton','i-tusk'],
@@ -117,7 +117,43 @@ export interface Device {
   misses(): number;
 }
 
-export function mechanism(site: string, b: Board): Device {
+/** 원화의 중심축과 테두리는 고정하고 양쪽 접시와 사슬만 위아래로 옮긴다.
+ * 저울에 손을 댔을 때만 바탕을 바꾼다. */
+function balancePainting(view: HTMLElement) {
+  const scale=element('',view,'canvas') as HTMLCanvasElement;
+  scale.width=scale.height=384;
+  scale.style.width=scale.style.height='100%';
+  const ctx=scale.getContext('2d')!;
+  const image=art(import.meta.env.BASE_URL+'landmark-events/wind-lock.webp');
+  let high=1;
+  const rise=(x:number)=>{
+    const d=x-192;
+    // 접시가 있는 폭은 그대로, 저울대가 걸린 곳에서만 기울인다.
+    const k=Math.max(0,Math.min(1,(Math.abs(d)-12)/64,(192-Math.abs(d))/32));
+    return Math.round(-high*Math.sign(d)*k*14);
+  };
+  const draw=()=>{
+    if(!image.naturalWidth || !scale.isConnected)return;
+    for(let x=0;x<384;){
+      const dy=rise(x);
+      let w=1;
+      while(x+w<384 && rise(x+w)===dy)w++;
+      // 가운데 기둥 아래쪽과 받침대, 탁자는 원래 자리에 남긴다.
+      const end=Math.min(249,128+Math.max(0,Math.abs(x-192)-25)*5);
+      ctx.drawImage(image,x,0,w,68,x,0,w,68+dy);
+      ctx.drawImage(image,x,68,w,end-68,x,68+dy,w,end-68);
+      ctx.drawImage(image,x,end,w,20,x,end+dy,w,20-dy);
+      x+=w;
+    }
+  };
+  image.onload=draw;
+  return (side:number)=>{
+    if(!side)scale.remove();
+    else { high=side;draw(); }
+  };
+}
+
+export function mechanism(site: string, b: Board, view: HTMLElement): Device {
   const {ctx,canvas,line} = b;
   const {draw,put: place,tap: listen,drag: follow} = mechanics(site,b);
   let step=0, t=0, last=-1, misses=0, fine=true, helping=false;
@@ -497,7 +533,18 @@ export function mechanism(site: string, b: Board): Device {
         b.icon(0,[leaf[0]+24,leaf[1]-26],34+5*Math.sin(5*t));
       }
     };
-  } else if (['wind','cliff','buried'].includes(site)) {
+  } else if (site==='wind') {
+    const tilt=balancePainting(view);
+    const pan=():XY=>[step===1?-87:87,14];
+    tap((x,y)=>{
+      const [u,v]=pan();
+      if(Math.hypot(x-u,y-v)>48)return;
+      advance();
+      tilt(step===3?0:step===1?-1:1);
+    });
+    next=()=>({kind:'tap',at:pan(),r:38});
+    render=()=>{};
+  } else if (['cliff','buried'].includes(site)) {
     let balance=-2;
     const wood=art(texture('trip/plank'));
     let grain: CanvasPattern | null = null;
@@ -538,7 +585,9 @@ export function mechanism(site: string, b: Board): Device {
       if (balance===0 && step===2 && t-last>.35) advance();
     };
   } else if (['hill','coral','mush'].includes(site)) {
-    const pos = (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
+    const pos = site==='hill'
+      ? (i:number):XY=>[slots[i]+3*Math.sin(i*4.1+t),i===1?-42:44]
+      : (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
     tap((x,y)=>{
       const [u,v]=pos(step);
       if(Math.hypot(x-u,y-v)<44)advance();

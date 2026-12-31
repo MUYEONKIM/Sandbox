@@ -2,6 +2,7 @@ import { AdditiveBlending, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V, ty
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'rock', 'arch', 'column', 'isle', 'rose', 'stream', 'stone'].map(n => 'white-' + n), 'grass', 'volcano-stone']);
@@ -128,11 +129,14 @@ export function build(kit: Kit) {
   });
   const roar = place.noise('lowpass', 900, .4), hush = place.noise('bandpass', 2600, .7), low = place.noise('lowpass', 170, .8);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { touch(x: number, y: number, s = .3) { on = true; hx = x; hy = y; size = s; }, let() { on = false; } } });
-  let chimed = false;
+  const front = new V(0, 1.7, curtain);
+  // 다 벌어진 틈은 손을 떼도 닫히지 않는다
+  let chimed = false, kept = false;
   return {
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
+      if (kept) on = true;
       // 가만히 대고 있으면 틈이 천천히 넓어진다
       size = on ? ease(size, 1.05, .55, dt) : ease(size, 0, 5, dt);
       idle = place.touched ? 0 : idle + dt;
@@ -146,7 +150,7 @@ export function build(kit: Kit) {
       wide = ease(wide, on ? smooth(.2, .9, size) : 0, 2.4, dt);
       calm = clamp(calm + (wide > .75 ? dt * .5 : -dt * .06));
       if (calm > .5 && !chimed) { chimed = true; [659, 784, 988, 1319].forEach((f, i) => place.note(f, { long: 2.8, gain: .035, wave: 'triangle', delay: i * .22, rise: .15 })); }
-      if (calm < .05) chimed = false;
+      if (chimed) kept = true;
       waterU.thin.value = calm * .8;
       bow.value = ease(bow.value, calm * (dark ? .45 : 1), 1.2, dt);
       wet.gap.value = wide;
@@ -168,6 +172,12 @@ export function build(kit: Kit) {
       hush(.02 + (on ? .03 : 0), 2400 + wide * 900);
       low(.09, 160);
     },
+    task: {
+      how: '폭포에 손을 대고 계세요', verb: '손 대기', kind: 'hold',
+      spot: () => on ? null : front,
+      act() { place.touch(); place.face(); hx = 0; hy = 1.7; on = true; size = Math.max(size, .16); },
+      far: () => kept ? 1 : Math.min(.95, wide * .5 + calm),
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

@@ -1,8 +1,10 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
+import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
+import { cutout } from '../kit/clear';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'sled', 'pine', 'bent', 'rock', 'lamp', 'ridge', 'trunk', 'bush', 'planks', 'ice', 'track', 'carved', 'rope', 'clean'].map(n => 'snow-' + n), 'cape-brass']);
@@ -104,7 +106,22 @@ export function build(kit: Kit) {
   place.crowd('snow-bent', bent, { sway: .03 });
   place.crowd('snow-rock', rocks);
   place.crowd('snow-bush', [...bushes, { at: point(484, 9.5), h: 2 }, { at: point(491, -10.5), h: 1.7 }]);
-  place.crowd('snow-trunk', trunks);
+  // 줄기 그림의 위쪽은 반듯하게 잘려 있다: 가지처럼 들쭉날쭉하게 오려 뒤의 소나무와 잇는다
+  const stem = place.crowd('snow-trunk', trunks), bark = art.image('snow-trunk'), sheet = document.createElement('canvas');
+  sheet.width = bark.width; sheet.height = bark.height;
+  const pen = sheet.getContext('2d')!;
+  pen.drawImage(bark as CanvasImageSource, 0, 0);
+  pen.globalCompositeOperation = 'destination-out';
+  pen.beginPath();
+  pen.moveTo(0, 0);
+  for (let i = 0; i <= 60; i++) {
+    const x = i / 60, bough = .07 + .055 * Math.sin(x * 21) + .035 * Math.sin(x * 47 + 1);
+    pen.lineTo(x * sheet.width, Math.max(.012, bough + (i % 2 ? .035 : 0)) * sheet.height);
+  }
+  pen.lineTo(sheet.width, 0);
+  pen.fill();
+  const torn = cutout(new CanvasTexture(sheet));
+  stem.material.uniforms.map.value = torn;
   place.crowd('snow-lamp', lamps, { ember: 1 });
   const lights = lamps.map(l => place.glow(0xffb355, 3.4, l.at.clone().add(new V(0, 2.1, 0))));
 
@@ -139,6 +156,30 @@ export function build(kit: Kit) {
   back.frustumCulled = false;
   scene.add(back);
 
+  // 뒷산에서는 꿈틀한 능선 너머로 긴 꼬리가 솟았다가 산 뒤로 사라진다. 능선과 같은 그림을 띠로 이었다
+  const tailU = { time: u.time, tone: u.tone, sat: u.sat, haze: u.haze, map: { value: place.texture('snow-ridge') }, go: { value: 0 } };
+  const strip = new PlaneGeometry(1, 1, 80, 1);
+  const tail = new Mesh(strip, new ShaderMaterial({
+    uniforms: tailU, side: DoubleSide, alphaToCoverage: true,
+    vertexShader: `uniform float go,time;varying vec2 v;varying float high;
+      vec2 path(float s){return vec2(-46.*s+30.*s*sin(s*5.2-time*1.5),124.*s-26.*s*s);}
+      void main(){float q=uv.x;vec2 p=path(q),d=normalize(path(q+.01)-path(q-.01));
+        v=vec2(q*3.2,uv.y);float w=(2.+33.*pow(1.-q,.75))*(uv.y-.5);
+        p+=vec2(-d.y,d.x)*w+vec2(-25.+70.*go,-32.-93.*(1.-pow(sin(go*3.1416),.7)));high=p.y;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.);}`,
+    fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;varying vec2 v;varying float high;
+      void main(){if(high<0.)discard;float x=abs(mod(v.x,2.)-1.);vec4 t=cut(map,vec2(.01+x*.98,.04+v.y*.94));
+        vec3 k=mix(vec3(.3,.34,.52),t.rgb,smoothstep(.12,.5,v.y)*t.a);
+        t.a=max(edgeOf(t.a,.5),step(v.y,.42));if(t.a<=0.)discard;
+        gl_FragColor=vec4(mix(grade(k*1.8),haze,.04),t.a);}`,
+  }));
+  tail.frustumCulled = false;
+  tail.visible = false;
+  tail.position.copy(new V(0, 0, -292).applyAxisAngle(new V(0, 1, 0), last).add(end));
+  tail.rotation.y = last;
+  tail.scale.set(2.2, 2.1, 1);
+  scene.add(tail);
+
   // 썰매
   const sled = new Group(), wood = new Solid();
   scene.add(sled);
@@ -168,6 +209,9 @@ export function build(kit: Kit) {
   ring.position.y = -.08;
   bell.add(ring);
 
+  // 뒷산에서는 방울을 쳐야 썰매가 떠난다
+  const knob = new V();
+  let away = !!kit.acted, down = away ? 0 : 1;
   const flakes = place.motes(240, new V(24, 13, 24), { color: 0xffffff, alpha: .85, size: .045, sway: .6, speed: new V(.5, -1.1, 0), follow: true });
   const spray = [-1, 1].map(() => place.motes(70, new V(1.5, 1.1, 2.2), { color: 0xf5f3ff, alpha: 0, size: .032, sway: .25, speed: new V(0, 1.4, 5) }));
 
@@ -194,11 +238,13 @@ export function build(kit: Kit) {
   return {
     guide: { verb: '썰매 출발', spot: () => started ? null : sled.localToWorld(bellAt.set(.56, -.47, -1.56)), act },
     update(_: number, dt: number) {
+      if (!away) { waited = 0; if (swingV > 3) away = true; }
+      else down = ease(down, 0, 1.2, dt);
       place.update(dt);
       const t = u.time.value;
       if (started) waited += dt;
       const goal = waited < 1.3 ? 0 : s < lakeFrom ? 6 + 11 * smooth(5, 60, s) : s < lakeTo ? 13.5 : 13;
-      speed = Math.min(ease(speed, goal, s < 60 ? .9 : .5, dt), .45 * Math.max(0, finish - s) + .15);
+      speed = Math.min(ease(speed, goal * (kit.acted ? 1 : 1.35), s < 60 ? .9 : .5, dt), .45 * Math.max(0, finish - s) + .15);
       if (finish - s < .5) speed = 0;
       if (kit.acted && started) {
         const progress = smooth(1.3, 3.8, waited);
@@ -222,7 +268,7 @@ export function build(kit: Kit) {
       const nod = Math.atan2(ahead.y + 1.42 - here.y, 9), steer = -slide * .035, roll = -lean * .15 - slide * .012;
       camera.position.copy(here);
       quake = wriggle > 0 && wriggle < 1.1 ? Math.sin(wriggle * 2.85) : 0;
-      place.look([-1.05, 1.05], [-.44, .44], 66, 50, heading + steer, nod * .62 - .02 + Math.sin(t * 31) * .0018 * quake * kit.motion, roll * .75);
+      place.look([-1.05, 1.05], [-.44, .44], 66, 50, heading + steer, nod * .62 - .02 - down * .2 + Math.sin(t * 31) * .0018 * quake * kit.motion, roll * .75);
       sled.position.copy(here);
       sled.rotation.set(nod * .72 + bump * .5, heading + steer * 1.6, roll * 1.25, 'YXZ');
 
@@ -256,10 +302,21 @@ export function build(kit: Kit) {
         wriggle += step;
       }
       spineU.stir.value = wriggle;
+      if (!kit.acted) {
+        if (speed === 0 && waited > 5) done += dt * 1.6;
+        if (wriggle > .42) tailU.go.value = Math.min(1, tailU.go.value + dt / 10.8);
+        tail.visible = tailU.go.value > 0 && tailU.go.value < 1;
+      }
       glide(dust * (.035 + Math.abs(lean) * .04), (s > lakeFrom && s < lakeTo ? 2600 : 1300) + Math.abs(lean) * 700);
       wind(.018 + dust * .035, 380 + speed * 26);
       deep(quake * .16);
     },
-    dispose: place.dispose,
+    task: {
+      how: '방울을 눌러 썰매를 출발시키세요', verb: '출발하기', kind: 'tap',
+      spot: () => away ? null : ring.getWorldPosition(knob),
+      act() { place.touch(); place.face(); strike(5); shine.power.value = 1.6; away = true; },
+      far: () => !away ? 0 : tailU.go.value > .21 ? 1 : .02 + .75 * s / finish + .1 * clamp(done / 3) + .05 * clamp(wriggle) + .05 * tailU.go.value,
+    } satisfies Task,
+    dispose() { torn.dispose(); place.dispose(); },
   };
 }

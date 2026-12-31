@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'wall', 'water', 'vine', 'palm', 'city', 'stone'].map(n => 'buried-' + n));
@@ -80,6 +81,8 @@ export function build(kit: Kit) {
   stones.forEach(s => { s.g.visible = false; });
   const drops = Array.from({ length: 3 }, () => { const m = place.motes(34, new V(.7, 1.4, .7), { at: new V(0, -50, 0), color: 0xdcecff, alpha: 0, size: .06, sway: .08, speed: new V(0, 2.2, 0) }); return { m, age: 9 }; });
 
+  // 뒷산에서는 돌 하나에도 도시가 마저 떠오른다
+  let risen = 0;
   let slot = 0, ring = 0, spray = 0, count = 0, rest = 0, sung = false;
   const hit = new V();
   const toss = (p: Vector2) => {
@@ -135,7 +138,8 @@ export function build(kit: Kit) {
       for (const o of rings) o.z += dt * kit.motion;
       for (const d of drops) { d.age += dt; d.m.uniforms.alpha.value = d.age < .55 ? .9 * (1 - d.age / .55) : 0; }
       // 돌을 던질수록 도시가 또렷해진다
-      const want = clamp(count / 6);
+      if (count && !kit.acted) risen = Math.min(1, risen + dt * .4);
+      const want = Math.max(clamp(count / 6), risen);
       pondU.seen.value = ease(pondU.seen.value, want, .8, dt);
       pondU.lights.value = ease(pondU.lights.value, count ? .12 + want : 0, .7, dt);
       if (want === 1 && !sung) { sung = true; [392, 494, 587, 784, 988].forEach((f, i) => place.note(f, { long: 3.6, gain: .04, wave: 'triangle', delay: .9 + i * .24, rise: .3 })); }
@@ -151,6 +155,12 @@ export function build(kit: Kit) {
       air(.045, 230 + 40 * Math.sin(t * .4));
       drip(.004, 1500);
     },
+    task: {
+      how: '물을 눌러 돌을 던지세요', verb: '돌 던지기', kind: 'tap',
+      spot: () => count || stones.some(s => s.t >= 0) ? null : mark,
+      act() { place.touch(); place.face(); toss({ x: 0, y: -.25 } as Vector2); },
+      far: () => pondU.seen.value > .85 ? 1 : count ? .1 + pondU.seen.value * .9 : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'sea', 'bow', 'ladder', 'whale', 'wave', 'gulls', 'barrel'].map(n => 'wreck-' + n), 'coral-bench', 'wind-loft', 'cliff-rope']);
@@ -123,6 +124,8 @@ export function build(kit: Kit) {
       else if (seen > .3) { blow = 1; place.note(900, { to: 400, long: .5, gain: .02 }); }
     },
   });
+  // 뒷산에서는 손을 잠깐만 대도 고래가 그리로 와서 솟는다
+  let leapt = false, again = .2;
   const surf = place.noise('lowpass', 520, .5), splash = place.noise('bandpass', 1500, .5), wind = place.noise('bandpass', 700, .6);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { near(x: number, z: number) { whale.set(x, z, 0); goal.set(x, 0, z); seen = 1; hand.set(x, 0, z); held = true; hold = 1; }, leap(k = 0) { held = false; last.set(whale.x, 0, whale.y); plunge(whale.x, whale.y, .1); jump = k; } } });
   return {
@@ -132,12 +135,20 @@ export function build(kit: Kit) {
       rest = place.touched ? 0 : rest + dt;
       for (const o of song) o.z += dt;
       for (const o of foam) o.z += dt * kit.motion;
+      if (!kit.acted && !leapt && self < 0 && jump < 0 && held && hold > .6) { from.copy(whale); self = 0; }
+      if (jump > .18) leapt = true;
+      // 그 뒤로도 가까이에서 이따금 솟는다
+      if (!kit.acted && leapt && jump < 0 && !held && (again -= dt) < 0) { again = 7; rise(); }
       if (held) {
         hold += dt; sing -= dt;
         if (sing < 0) { sing = 1.15; song[ring].set(hand.x, hand.z, 0); ring = (ring + 1) % song.length; call(); }
         goal.set(hand.x, 0, hand.z);
-      } else if (jump < 0) goal.set(Math.sin(t * .13) * 12, 0, -23 - Math.cos(t * .17) * 7);
-      seen = ease(seen, jump >= 0 ? 0 : held ? 1 : .55 + (rest > 1 ? .25 * Math.sin(t * 1.6) : 0), jump >= 0 ? 6 : 1.2, dt);
+      } else if (jump < 0) {
+        // 한 번 솟은 뒤에는 뱃머리 가까이를 떠나지 않는다
+        if (leapt) { goal.set(Math.sin(t * .2) * 6, 0, -14.5 - Math.cos(t * .23) * 2.5); if (t % 7 < dt) blow = 1; }
+        else goal.set(Math.sin(t * .13) * 12, 0, -23 - Math.cos(t * .17) * 7);
+      }
+      seen = ease(seen, jump >= 0 ? 0 : held ? 1 : leapt ? .95 : .55 + (rest > 1 ? .25 * Math.sin(t * 1.6) : 0), jump >= 0 ? 6 : 1.2, dt);
       if (self >= 0) {
         self += dt;
         const k = smooth(0, 2.2, self), a = Math.atan2(from.y - hand.z, hand.x - from.x);
@@ -155,7 +166,8 @@ export function build(kit: Kit) {
       leap.visible = jump >= 0;
       if (jump >= 0) {
         const before = jump;
-        jump += dt / 2.9;
+        // 전경에서는 글을 읽는 동안에도 수면 위의 고래가 보이도록 느리게 건넌다.
+        jump += dt / (kit.acted ? 2.9 : 10.5);
         const k = Math.min(1, jump), side = last.x > 2 ? -1 : 1, up = Math.sin(k * Math.PI) ** .8;
         leap.position.set(last.x + side * (k - .3) * 4.4, sea - 8 + up * 8.4, last.z);
         leap.rotation.z = side * (.34 - k * .95);
@@ -195,6 +207,12 @@ export function build(kit: Kit) {
       spot: () => held || jump >= 0 ? null : mark.setX(innerHeight < 500 ? -9 : -6),
       act() { place.touch(); hand.set(mark.x, 0, mark.z); from.copy(whale); held = true; hold = 0; sing = 0; self = 0; },
     },
+    task: {
+      how: '바다에 손을 대고 계세요', verb: '손 대기', kind: 'hold',
+      spot: () => held || self >= 0 || jump >= 0 || leapt ? null : mark.setX(innerHeight < 500 ? -9 : -6),
+      act() { place.touch(); place.face(); hand.set(mark.x, 0, mark.z); from.copy(whale); held = true; hold = 0; sing = 0; self = 0; },
+      far: () => leapt ? 1 : jump >= 0 ? .6 + jump : self >= 0 ? .1 + self * .2 : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

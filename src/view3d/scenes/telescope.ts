@@ -6,6 +6,7 @@ import {
 } from 'three';
 import type { Kit } from '../viewer';
 import { seed, tau } from '../kit/model';
+import type { Task } from '../scenes';
 
 const direction = (a:number,b:number,r=1) =>
   new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)).multiplyScalar(r);
@@ -212,6 +213,9 @@ export function build(kit:Kit) {
       }`,
   });
   scene.add(new Points(geometry,stars));
+  // 뒷산에서는 목성을 가운데에 맞추면 렌즈가 크게 당긴다
+  const goal=names.find(n=>n.name==='목성')!.pos, disc=goal.clone().multiplyScalar(12);
+  let seeking=false, found=false;
   const meteor=new Line(new BufferGeometry().setFromPoints([new V(),new V(.65,.28,0)]),new LineBasicMaterial({color:0xc6efff,transparent:true}));
   camera.add(meteor);
   const center=new V();
@@ -245,6 +249,13 @@ export function build(kit:Kit) {
         meteor.position.set(2-phase*7,1.2-phase*3,-5);
         meteor.material.opacity=Math.sin(phase*Math.PI/.58);
       }
+      if(seeking && !found && center.dot(goal)>.996) found=true;
+      if(found && kit.zoom<2.6){
+        const k=1-Math.exp(-dt*3);
+        kit.yaw+=Math.atan2(Math.sin(-.38-kit.yaw),Math.cos(-.38-kit.yaw))*k;
+        kit.pitch+=(-.17-kit.pitch)*k;
+        kit.zoom=Math.min(2.6,kit.zoom+dt*1.1);
+      }
       camera.rotation.set(kit.pitch,kit.yaw,0,'YXZ');
       camera.fov=2*Math.atan(.68*Math.max(1,1/camera.aspect)/kit.zoom)*180/Math.PI;
       camera.updateProjectionMatrix();
@@ -256,6 +267,13 @@ export function build(kit:Kit) {
       if(label.textContent!==name) label.textContent=name;
       if(trace>=0) (lines[0].material as LineBasicMaterial).opacity=.84;
     },
+    task:{
+      how:'끌어서 목성을 렌즈 가운데에 맞추세요', verb:'목성 보기', kind:'drag', to:'middle',
+      begin(){ seeking=true; },
+      spot:()=>found?null:disc,
+      act(){ found=true; },
+      far:()=>found?Math.min(1,.2+(kit.zoom-1)/2):0,
+    } satisfies Task,
     dispose(){ textures.forEach(t=>t.dispose()); },
   };
 }

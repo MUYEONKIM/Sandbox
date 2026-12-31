@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'frame', 'hawk', 'hawk-up', 'hawk-down', 'tower', 'rock', 'mesa', 'tree', 'coil',
@@ -107,8 +108,8 @@ export function build(kit: Kit) {
 
   // 가로지르는 굵은 줄
   const line = new Solid();
-  line.tube('cliff-rope', Array.from({ length: 40 }, (_, i) => new V(0, cable(8 - i * (end + 14.6) / 39), 8 - i * (end + 14.6) / 39)), .075, { sides: 6, scale: 1.1 });
-  scene.add(line.group(place, { 'cliff-rope': { outside: true } }));
+  line.tube('cliff-rope', Array.from({ length: 40 }, (_, i) => new V(0, cable(8 - i * (end + 14.6) / 39), 8 - i * (end + 14.6) / 39)), .028, { sides: 6, scale: 1.1, tint: 1.35 });
+  scene.add(line.group(place, { 'cliff-rope': { outside: true, flat: true, glow: .32 } }));
 
   // 바구니. 아래의 자리는 모두 도르래(줄 위의 한 점)에서 잰다
   const car = new Group(), b = new Solid(), lip = -2.12, bottom = -3.24;
@@ -203,7 +204,9 @@ export function build(kit: Kit) {
     up() { tug = 0; },
   });
   const wind = place.noise('bandpass', 480, .5), creak = place.noise('bandpass', 240, 7), water = place.noise('lowpass', 900, .3);
-  const eye = new V();
+  const eye = new V(), palm = new V();
+  // 한 번 제대로 당기면 바구니가 건너편까지 간다
+  let go = false, self = -1;
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number) { s = v; } } });
   return {
     update(_: number, dt: number) {
@@ -211,8 +214,14 @@ export function build(kit: Kit) {
       const t = u.time.value;
       // 한 번 당기면 열에 하나쯤 나아간다. 놓아두면 바람이 천천히 되돌린다
       rest += dt;
-      speed *= Math.exp(-dt * 1.25);
-      const back = !tug && s > 0 ? .011 * smooth(there ? 9 : 3.5, there ? 13 : 6, rest) : 0;
+      if (self >= 0) {
+        self += dt;
+        drawn += dt * .7; went += dt * .3; nodV += dt * .5;
+        if (self > 1) { self = -1; tug = 0; }
+      }
+      if (went > .22) go = true;
+      speed = go && s < 1 ? Math.max(ease(speed, .3, 1.4, dt), speed * Math.exp(-dt * 1.25)) : speed * Math.exp(-dt * 1.25);
+      const back = !go && !tug && s > 0 ? .011 * smooth(there ? 9 : 3.5, there ? 13 : 6, rest) : 0;
       s = clamp(s + (speed * .36 - back) * dt);
       if (s >= .995 && !there) { there = true; rest = 0; nodV -= .5; [392, 494, 587, 740].forEach((f, i) => place.note(f, { long: 1.9, gain: .045, wave: 'triangle', delay: i * .13 })); }
       if (s < .9) there = false;
@@ -225,7 +234,7 @@ export function build(kit: Kit) {
       car.position.set(0, cable(z), z);
       car.rotation.set(nod, 0, swing);
       wheel.rotation.x -= moving * dt * end / .3;
-      eye.set(-.06, -1.2, .34).applyEuler(car.rotation).add(car.position);
+      eye.set(.21, -1.2, .34).applyEuler(car.rotation).add(car.position);
       camera.position.copy(eye);
       floor.mesh.position.x = eye.x;
       floor.mesh.position.z = eye.z;
@@ -265,6 +274,12 @@ export function build(kit: Kit) {
       creak(clamp(Math.abs(moving) * .5 + Math.abs(nodV) * .04, 0, .07), 200 + 70 * Math.sin(t * 5));
       water(.03 * smooth(.3, 1, s));
     },
+    task: {
+      how: '밧줄을 아래로 당기세요', verb: '밧줄 당기기', kind: 'drag', to: [0, .24],
+      spot: () => go || tug ? null : hand.getWorldPosition(palm),
+      act() { place.touch(); place.face(); tug = 1; self = 0; place.note(120, { to: 84, long: .14, gain: .08, wave: 'triangle' }); },
+      far: () => go ? clamp(.25 + s * 2.2) : went,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

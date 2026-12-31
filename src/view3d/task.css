@@ -1,0 +1,73 @@
+/* 뒷산의 전경에서 손으로 할 일의 안내(task.ts). 한 줄과 단추의 모양은 coach.css, 고리는 마지막 막(finale.css)과 같다 */
+.view3d .task {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.view3d .task[hidden],
+.view3d .task-ring[hidden],
+.task-once .act-bar {
+  display: none;
+}
+
+/* 나가는 단추의 아래 */
+.view3d .task .act-how {
+  top: calc(max(env(safe-area-inset-top), 10px) + 64px);
+  max-width: min(620px, calc(100% - 24px));
+}
+
+.task-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.task-ring::before {
+  content: '';
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  width: 66px;
+  height: 66px;
+  border: 3px solid #fff0b8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #6b3f14a6, 0 0 16px 6px #ffd76ac0, inset 0 0 0 2px #6b3f14a6, inset 0 0 16px 5px #ffd76a90;
+  animation: task-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes task-breathe {
+  50% {
+    transform: scale(1.18);
+    opacity: 0.55;
+  }
+}
+
+#hud .view3d .task .act-do {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(max(env(safe-area-inset-bottom), 0px) + 16px);
+  left: 50%;
+  min-width: 168px;
+  height: 58px;
+  padding: 0 28px 4px;
+  color: var(--paper-light);
+  font: var(--t-title);
+  text-shadow: var(--thick);
+  background: none;
+  border: 0;
+  border-image: url('../ui/skin/act.png') 3 3 5 3 fill / 6px 6px 10px / 0 stretch;
+  transform: translateX(-50%);
+}
+
+/* 가로로 든 휴대폰에서는 손댈 자리를 가리지 않게 구석에 둔다 */
+@media (max-height: 480px) {
+  #hud .view3d .task .act-do {
+    right: calc(max(env(safe-area-inset-right), 0px) + 16px);
+    left: auto;
+    transform: none;
+  }
+}
