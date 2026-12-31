@@ -15,6 +15,8 @@ create table if not exists public.content_episodes (
   after text[] not null default '{}',          -- 군주: 그 지역의 사람을 처음 만날 때
   known text[],                                -- 군주: 이미 함께하는 사람일 때(after 대신)
   bg text not null, enabled boolean not null default true, primary key (chapter, no));
+alter table public.content_episodes add column if not exists gift jsonb not null default '{}';  -- 처음 이기면 받는 요리와 수
+alter table public.content_episodes add column if not exists hints text[] not null default '{}';  -- 강적과 군주에게 졌을 때 번갈아 보이는 한 줄
 
 create table if not exists public.content_chapter_growth (  -- 레벨 1의 값과 한 레벨마다 느는 폭(만분율)
   hero text primary key references public.content_hero_roster (hero),
@@ -43,11 +45,11 @@ create table if not exists public.player_chapter_runs (
   id uuid primary key default gen_random_uuid(), player uuid not null references public.profiles (id) on delete cascade,
   chapter integer not null, no integer not null, land text not null,
   status text not null default 'on' check (status in ('on','won','lost','quit')),
-  stage text not null check (stage in ('fight','break','again','end')),
+  stage text not null check (stage in ('fight','break','end')),
   step integer not null default 0, again integer not null default 0, at integer not null default 0,
   team text[] not null, front text[] not null, hp jsonb not null,
   pow0 jsonb not null,                         -- 출발할 때 굳힌 레벨, 능력치, 기술, 장비, 짝
-  rules jsonb not null, firsts jsonb,
+  rules jsonb not null,                        -- 되풀이는 싸우지 않아 비어 있다
   fight uuid not null, fight_status text not null default 'on' check (fight_status in ('on','won','lost')),
   fight_first jsonb, fight_state jsonb, fight_moves text[] not null default '{}',
   before text[] not null default '{}', wins integer not null default 0, turns integer not null default 0, fell boolean not null default false,
@@ -139,7 +141,9 @@ $$;
 create or replace function public.chapter_heroes(uid uuid, roster jsonb, boost jsonb)
 returns jsonb language sql stable set search_path='' as $$
  select jsonb_object_agg(r.k,public.chapter_level(r.k,coalesce(l.level,1),coalesce(l.xp,0),c.cap,boost->r.k)||jsonb_build_object(
-  'id',r.k,'name',coalesce(r.v->>'name',h.name),'grade',r.v->'grade','cap',c.cap,
+  'id',r.k,'name',coalesce(r.v->>'name',h.name),
+  -- chapter_rules가 hero_scale에 넣는 두 백분율. 화면이 기술의 수를 싸움과 같게 적는다
+  'mul',jsonb_build_object('atk',6*(z.st->>'atk')::int,'hp',((z.st->>'hp')::int*100+h.hp/2)/h.hp),'grade',r.v->'grade','cap',c.cap,
   'up',case when r.k<>'me' and (r.v->>'level')::int<5 then (select jsonb_build_object('grade',g.label,'cap',public.chapter_cap(g.grade))
     from public.content_hero_ranks g where g.grade=(r.v->>'level')::int+1) end,
   'next',public.chapter_stats(r.k,least(140,coalesce(l.level,1)+1),boost->r.k),
@@ -148,7 +152,8 @@ returns jsonb language sql stable set search_path='' as $$
   'forks',coalesce(l.forks,'{}'),'forkMax',least(3,coalesce(l.level,1)/10)))
  from jsonb_each(roster) r(k,v) join public.content_trip_heroes h on h.id=r.k
  cross join lateral (select public.chapter_cap_of(r.k,roster) cap) c
- left join public.player_hero_levels l on l.player=uid and l.hero=r.k;
+ left join public.player_hero_levels l on l.player=uid and l.hero=r.k
+ cross join lateral (select public.chapter_stats(r.k,coalesce(l.level,1),boost->r.k) st) z;
 $$;
 
 -- 출발할 때의 모든 값. 마을의 힘과 짝은 시험판의 셈을 그대로 쓴다
@@ -256,20 +261,20 @@ returns jsonb language sql stable set search_path='' as $$
   'team',(select jsonb_agg(jsonb_build_object('id',k)||(p.hp->k) order by i) from unnest(p.team) with ordinality x(k,i)),
   'front',p.front,'turns',p.turns,'limit',e.turns,'rise',public.chapter_setting('rise',25),
   'before',case when p.stage='fight' and p.at=0 and p.fight_moves='{}' then p.before else '{}' end,
-  'fight',case when p.stage in ('fight','again') then jsonb_build_object('run',public.chapter_row(p),'absent',public.chapter_seat(p)) end,
+  'fight',case when p.stage='fight' then jsonb_build_object('run',public.chapter_row(p),'absent',public.chapter_seat(p)) end,
   'fought',case when p.again=0 and p.stage in ('break','end') and p.fight_status<>'on' then jsonb_build_object('first',p.fight_first,'moves',p.fight_moves) end,
-  'firsts',case when p.stage='again' then p.firsts end,'end',p.got)
+  'end',p.got)
  from public.content_episodes e where e.chapter=p.chapter and e.no=p.no;
 $$;
 create or replace function public.chapter_answer(p public.player_chapter_runs)
-returns jsonb language sql stable set search_path='' as $$ select jsonb_build_object('run',public.chapter_view(p),'rules',p.rules); $$;
+returns jsonb language sql stable set search_path='' as $$ select jsonb_build_object('run',public.chapter_view(p),'rules',nullif(p.rules,'{}')); $$;
 
 create or replace function public.chapter_save(p public.player_chapter_runs, call jsonb)
 returns public.player_chapter_runs language plpgsql set search_path='' as $$
 begin
  p.step:=p.step+1; p.last:=call;
  update public.player_chapter_runs set status=p.status,stage=p.stage,step=p.step,at=p.at,front=p.front,hp=p.hp,rules=p.rules,
-  firsts=case when p.stage='again' then p.firsts end,fight=p.fight,fight_status=p.fight_status,fight_first=p.fight_first,fight_state=p.fight_state,fight_moves=p.fight_moves,
+  fight=p.fight,fight_status=p.fight_status,fight_first=p.fight_first,fight_state=p.fight_state,fight_moves=p.fight_moves,
   wins=p.wins,turns=p.turns,fell=p.fell,hunted=p.hunted,got=p.got,last=p.last,updated_at=clock_timestamp(),
   ended_at=case when p.status<>'on' then clock_timestamp() end where id=p.id;
  return p;
@@ -314,7 +319,7 @@ create or replace function public.chapter_settle(p public.player_chapter_runs, w
 returns public.player_chapter_runs language plpgsql set search_path='' as $$
 declare
  uid uuid:=p.player; e public.content_episodes; old public.player_chapters; fresh boolean; more int; k text; h jsonb; g record; was jsonb; now_ jsonb;
- people jsonb:='[]'; shards jsonb:='{}'; gear jsonb:='[]'; one jsonb; joined text[]:='{}'; tale text[]:='{}'; mate text; next_ jsonb; opened int; n int; i int; levels int:=0; low int; lowest text; cap int; kind text:=public.chapter_kind(p.no);
+ people jsonb:='[]'; shards jsonb:='{}'; gear jsonb:='[]'; one jsonb; joined text[]:='{}'; tale text[]:='{}'; mate text; dishes jsonb:='[]'; hint text; next_ jsonb; opened int; n int; i int; levels int:=0; low int; lowest text; cap int; kind text:=public.chapter_kind(p.no);
 begin
  if p.got is not null then raise exception 'not now'; end if;
  select * into strict e from public.content_episodes x where x.chapter=p.chapter and x.no=p.no;
@@ -334,7 +339,8 @@ begin
   people:=people||jsonb_build_object('id',k,'name',coalesce(p.pow0#>>array['loadout',k,'name'],(select name from public.content_trip_heroes where id=k)),
    'was',was,'now',now_,'xp',g.used,'capped',g.level>=cap);
   levels:=levels+(h->>'level')::int;
-  if low is null or g.level<low then low:=g.level; lowest:=k; end if;
+  -- [동료 키우기]가 여는 사람: 싸운 셋(나 포함) 가운데 가장 낮은 사람
+  if (k='me' or k=any(p.front)) and (low is null or g.level<low) then low:=g.level; lowest:=k; end if;
  end loop;
  if won>0 then
   update public.player_chapters x set wins=x.wins+won,stars=x.stars|bits|1,best_turns=least(x.best_turns,best),first_at=coalesce(x.first_at,now())
@@ -369,7 +375,21 @@ begin
       shards:=shards||jsonb_build_object(mate,jsonb_build_object('was',coalesce(shards->mate->'was',one->'was'),'got',coalesce((shards->mate->>'got')::int,0)+n));
      end if;
     else joined:=public.trek_join(uid,p.land); end if;
+    -- 그 지역의 사람은 함께하던 이들과 나란히 갈 수 있게 레벨이 적어도 챕터 × 10이 된다(처음 끝낼 때 한 번)
+    select public.chapter_cap(x.grade) into cap from public.player_heroes x where x.player=uid and x.hero=mate;
+    if found then
+     insert into public.player_hero_levels as l(player,hero,level) values(uid,mate,least(cap,p.chapter*10))
+      on conflict(player,hero) do update set level=excluded.level,xp=0 where l.level<excluded.level;
+     if found and mate=any(p.team) then
+      h:=p.pow0->'heroes'->mate;
+      select jsonb_agg(case when v->>'id'=mate then v||jsonb_build_object('now',public.chapter_level(mate,least(cap,p.chapter*10),0,cap,h->'boost'),'capped',p.chapter*10>=cap) else v end order by i)
+       into people from jsonb_array_elements(people) with ordinality x(v,i);
+     end if;
+    end if;
    end if;
+   with got as (insert into public.food_stock as s(player,food,count) select uid,f.id,v::int from jsonb_each_text(e.gift) x(k,v) join public.foods f on f.id=x.k
+     on conflict(player,food) do update set count=s.count+excluded.count returning s.food)
+    select coalesce(jsonb_agg(jsonb_build_object('id',f.id,'name',f.name,'count',(e.gift->>f.id)::int) order by f.id),'[]') into dishes from got join public.foods f on f.id=got.food;
    update public.player_chapters x set told=tale where x.player=uid and x.chapter=p.chapter and x.no=p.no;
    if not public.story_on() then tale:='{}'; end if;
   end if;
@@ -377,10 +397,13 @@ begin
  if p.again>0 and tried>0 then
   update public.player_chapter_book b set again_n=case when b.again_day=public.chapter_day() then b.again_n else 0 end+tried,again_day=public.chapter_day() where b.player=uid;
  end if;
+ if won=0 and tried>0 and cardinality(e.hints)>0 then
+  select e.hints[1+count(*)%cardinality(e.hints)] into hint from public.player_chapter_runs x where x.player=uid and x.chapter=p.chapter and x.no=p.no and x.status='lost' and x.id<>p.id;
+ end if;
  p.stage:='end';
  p.got:=jsonb_build_object('won',won>0 and won=tried,'stars',public.chapter_stars(case when won>0 then bits else 0 end),'had',public.chapter_stars(old.stars),'turns',p.turns,'limit',e.turns,
-  'heroes',people,'shards',shards,'gear',gear,'opened',jsonb_build_object('episode',next_,'chapter',opened),'joined',joined,'after',tale,
-  'level',(p.chapter-1)*10+p.no,'mean',levels/cardinality(p.team),'lowest',lowest,'wins',won,'tried',tried);
+  'heroes',people,'shards',shards,'gear',gear,'foods',dishes,'opened',jsonb_build_object('episode',next_,'chapter',opened),'joined',joined,'after',tale,
+  'level',(p.chapter-1)*10+p.no,'mean',levels/cardinality(p.team),'lowest',lowest,'hint',hint,'wins',won,'tried',tried);
  return p;
 end $$;
 
@@ -416,6 +439,10 @@ begin
  insert into public.player_chapters(player,chapter,no) values(uid,e.chapter,e.no) on conflict do nothing;
  select * into old from public.player_chapters x where x.player=uid and x.chapter=e.chapter and x.no=e.no for update;
  if chapter_start.again then
+  -- 답을 못 받아 다시 보낸 것이면 아직 닫지 않은 그 결과를 준다
+  select * into p from public.player_chapter_runs x where x.player=uid and not x.seen order by x.created_at desc limit 1;
+  if found and p.again>0 and p.last=call then return public.chapter_answer(p); end if;
+  p:=null;
   if old.wins=0 then raise exception 'not won'; end if;
   if (times in (1,5)) is not true then raise exception 'bad times'; end if;
   n:=least(times,public.chapter_setting('again_day',30)-case when b.again_day=public.chapter_day() then b.again_n else 0 end);
@@ -430,23 +457,25 @@ begin
  if cardinality(p.team)=2 then select min(k) into seat from jsonb_object_keys(roster) k where k<>all(p.team); end if;
  p.pow0:=public.chapter_snapshot(uid,roster,p.team||case when seat is not null then array[seat] else '{}' end);
  p.hp:=(select jsonb_object_agg(k,jsonb_build_object('hp',v#>'{stats,hp}','max',v#>'{stats,hp}')) from jsonb_each(p.pow0->'heroes') x(k,v) where k=any(p.team));
- p.rules:=public.chapter_rules(p); p.fight:=gen_random_uuid(); p.fight_status:='on'; p.fight_moves:='{}'; p.wins:=0; p.turns:=0; p.fell:=false; p.seen:=false;
+ p.rules:=case when n>0 then '{}' else public.chapter_rules(p) end; p.fight:=gen_random_uuid(); p.fight_status:='on'; p.fight_moves:='{}'; p.wins:=0; p.turns:=0; p.fell:=false; p.seen:=false;
  p.before:=case when old.tries=0 and public.story_on() then e.before else '{}' end; p.last:=call;
- if n>0 then
-  -- 싸움마다 첫 모습 하나를 만들고 판마다 씨앗만 바꾼다
-  p.stage:='again';
-  p.firsts:=(with f as materialized (select i,public.chapter_first(p,i,1+floor(random()*2147483645)::bigint) s from generate_series(0,jsonb_array_length(e.fights)-1) i)
-   select jsonb_agg(l order by t) from (select t,jsonb_agg(f.s||jsonb_build_object('seed',1+floor(random()*2147483645)::bigint) order by f.i) l
-    from generate_series(1,n) t cross join f group by t) q);
- else
-  p.stage:='fight'; dice:=1+floor(random()*2147483645)::bigint;
+ p.stage:='fight';
+ if n=0 then
+  dice:=1+floor(random()*2147483645)::bigint;
   p.fight_first:=public.chapter_first(p,0,dice); p.fight_state:=p.fight_first;
  end if;
  update public.player_chapter_runs x set seen=true where x.player=uid and not x.seen;
  update public.player_chapters x set tries=x.tries+1 where x.player=uid and x.chapter=e.chapter and x.no=e.no;
  update public.player_chapter_book x set team=p.team where x.player=uid;
- insert into public.player_chapter_runs(id,player,chapter,no,land,stage,again,team,front,hp,pow0,rules,firsts,fight,fight_first,fight_state,before,last)
-  values(p.id,uid,p.chapter,p.no,p.land,p.stage,p.again,p.team,p.front,p.hp,p.pow0,p.rules,p.firsts,p.fight,p.fight_first,p.fight_state,p.before,p.last);
+ insert into public.player_chapter_runs(id,player,chapter,no,land,stage,again,team,front,hp,pow0,rules,fight,fight_first,fight_state,before,last)
+  values(p.id,uid,p.chapter,p.no,p.land,p.stage,p.again,p.team,p.front,p.hp,p.pow0,p.rules,p.fight,p.fight_first,p.fight_state,p.before,p.last);
+ if n>0 then
+  -- 되풀이는 싸우지 않고 그 수만큼 이긴 것으로 친다. 별과 차례는 전에 이긴 가장 좋은 것
+  p.status:='won'; p.fight_status:='won'; p.wins:=n*jsonb_array_length(e.fights); p.turns:=old.best_turns;
+  p.hunted:=jsonb_build_object('kind',public.chapter_kind(e.no),'foes',(select jsonb_agg(k) from generate_series(1,n) t cross join jsonb_array_elements(e.fights) f cross join jsonb_array_elements(f->'foes') k));
+  p:=public.chapter_settle(p,n,n,old.stars,old.best_turns);
+  p:=public.chapter_save(p,call);
+ end if;
  return public.chapter_answer(p);
 end $$;
 
@@ -464,12 +493,11 @@ returns integer language sql immutable set search_path='' as $$ select 1+case wh
 create or replace function public.chapter_moves(fight uuid, after integer, picks text[])
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
- uid uuid:=public.chapter_me(); p public.player_chapter_runs; e public.content_episodes; had int; known text[]; more text[]; state jsonb; hp0 jsonb;
- cuts int[]; i int; t int; k int; turns int; fell boolean; bits int:=0; best int; won int:=0; ko boolean; foes jsonb:='[]'; part text[];
+ uid uuid:=public.chapter_me(); p public.player_chapter_runs; e public.content_episodes; had int; known text[]; more text[]; state jsonb;
 begin
  select * into p from public.player_chapter_runs x where x.player=uid and x.fight=chapter_moves.fight for update;
  if not found then raise exception 'no run'; end if;
- if after is null or after<0 or picks is null or array_ndims(picks)>1 or cardinality(picks)>(case when p.again>0 then 9000 else 80 end)
+ if after is null or after<0 or picks is null or array_ndims(picks)>1 or cardinality(picks)>80
   or exists(select from unnest(picks) x where x is null or length(x)>48) then raise exception 'bad move'; end if;
  picks:=array(select x from unnest(picks) x);
  had:=cardinality(p.fight_moves);
@@ -478,44 +506,10 @@ begin
  if picks[1:cardinality(known)] is distinct from known then raise exception 'out of step'; end if;
  more:=picks[cardinality(known)+1:];
  if cardinality(more)=0 then
-  return jsonb_build_object('row',case when p.again=0 then public.chapter_row(p) end,'run',case when p.fight_status<>'on' then public.chapter_view(p) end);
+  return jsonb_build_object('row',public.chapter_row(p),'run',case when p.fight_status<>'on' then public.chapter_view(p) end);
  end if;
- if p.status<>'on' or p.stage not in ('fight','again') then raise exception 'run over'; end if;
+ if p.status<>'on' or p.stage<>'fight' then raise exception 'run over'; end if;
  select * into strict e from public.content_episodes x where x.chapter=p.chapter and x.no=p.no;
-
- if p.stage='again' then
-  if had>0 or more[cardinality(more)]<>'/' then raise exception 'bad move'; end if;
-  cuts:=array(select x.n from unnest(more) with ordinality x(m,n) where m='/' order by n);
-  hp0:=p.hp; i:=1; had:=0;
-  for t in 0..p.again-1 loop
-   p.hp:=hp0; turns:=0; fell:=false;
-   for k in 0..jsonb_array_length(e.fights)-1 loop
-    if i>cardinality(cuts) then raise exception 'bad move'; end if;
-    part:=more[had+1:cuts[i]-1]; had:=cuts[i]; i:=i+1;
-    if cardinality(part) not between 1 and 600 then raise exception 'bad move'; end if;
-    state:=p.firsts->t->k;
-    if k>0 then
-     state:=jsonb_set(state,'{party}',(select jsonb_agg(v||coalesce(p.hp->(v->>'id'),'{}') order by n) from jsonb_array_elements(state->'party') with ordinality x(v,n)));
-    end if;
-    state:=public.trip_play(p.rules,state,part);
-    if state->>'phase'<>'end' then raise exception 'bad move'; end if;
-    turns:=turns+(state->>'turns')::int; ko:=not (state->>'won')::boolean;
-    exit when ko;
-    foes:=foes||(e.fights->k->'foes'); p.wins:=p.wins+1;
-    fell:=fell or exists(select from jsonb_array_elements(state->'party') v where v->>'hp'='0' and p.hp ? (v->>'id'));
-    p.hp:=public.chapter_carry(p.hp,state);
-   end loop;
-   p.turns:=turns;
-   if ko then exit; end if;
-   won:=won+1; best:=least(best,turns); bits:=public.chapter_bits(fell,turns,e.turns);
-  end loop;
-  if i<=cardinality(cuts) then raise exception 'bad move'; end if;
-  p.fight_moves:=more; p.fight_status:=case when ko then 'lost' else 'won' end; p.status:=p.fight_status; p.hunted:=jsonb_build_object('kind',case when won>0 then public.chapter_kind(p.no) else 'fight' end,'foes',foes);
-  -- 되풀이에서 받은 별도 남는다. 별은 판마다 모은 것이라 마지막 판의 것만 화면에 보인다
-  p:=public.chapter_settle(p,won,won+ko::int,bits,best);
-  p:=public.chapter_save(p,'["moves"]');
-  return jsonb_build_object('row',null,'run',public.chapter_view(p));
- end if;
 
  if had+cardinality(more)>2000 then raise exception 'too long'; end if;
  state:=public.trip_play(p.rules,p.fight_state,more);
@@ -655,6 +649,19 @@ begin
  return public.chapter_heroes(uid,roster,public.chapter_boost(roster,public.trek_snapshot(uid,roster)#>'{bare,me}'))->chapter_fork.hero;
 end $$;
 
+-- 한 사람의 갈래 화면. 배운 기술 가운데 갈래가 있는 것. patch는 바탕 값이고 화면이 heroes[].mul로 셈한다
+create or replace function public.chapter_forks(hero text)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare uid uuid:=public.chapter_me(); who text:=chapter_forks.hero; info jsonb:=public.trek_roster(uid)->who; lvl int; picked jsonb;
+begin
+ if info is null then raise exception 'bad hero'; end if;
+ select l.level,l.forks into lvl,picked from public.player_hero_levels l where l.player=uid and l.hero=who;
+ return jsonb_build_object('hero',who,'max',least(3,coalesce(lvl,1)/10),'picked',coalesce(picked,'{}'),
+  'skills',coalesce((select jsonb_agg(jsonb_build_object('pos',m.pos,'id',m.id,'name',m.name,'act',m.act,
+     'forks',(select jsonb_agg(jsonb_build_object('id',z->'id','name',z->'name','text',z->'text','sign',z->'sign','patch',z->'patch') order by i) from jsonb_array_elements(m.forks) with ordinality x(z,i))) order by m.pos)
+    from public.content_hero_moves m where m.hero=who and m.forks is not null and info->'learned' ? m.id),'[]'));
+end $$;
+
 -- 볼 수 있는 이야기: 도전한 에피소드의 앞, 이긴 에피소드의 뒤
 create or replace function public.chapter_story(scene text)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -731,7 +738,7 @@ begin
   'foods',(select coalesce(jsonb_agg(jsonb_build_object('id',f.food,'name',d.name,'count',s.count,'xp',f.xp) order by f.xp,d.sort,f.food),'[]')
     from public.food_stock s join public.content_chapter_foods f on f.food=s.food join public.foods d on d.id=f.food and d.enabled where s.player=uid and s.count>0),
   'foes',(select jsonb_object_agg(f.id,f.name) from public.content_trip_foes f join public.content_chapters c on c.region=f.region and c.enabled),
-  'run',case when p.id is not null then public.chapter_view(p) end,'rules',p.rules,
+  'run',case when p.id is not null then public.chapter_view(p) end,'rules',nullif(p.rules,'{}'),
   'words',jsonb_build_object('tones',(select jsonb_object_agg(id,tone) from public.content_trip_heroes where roster ? id),'events','{}'::jsonb,'tales','{}'::jsonb,
     'lines',public.run_lines(uid,coalesce(p.land,'plain'))));
 end $$;
@@ -774,7 +781,7 @@ drop trigger if exists journey_hunt on public.player_chapter_runs;
 create trigger journey_hunt after update of wins on public.player_chapter_runs for each row when (new.wins>old.wins) execute function public.journey_hunt();
 
 do $$ declare f record; begin
- for f in select p.oid::regprocedure id,p.proname in ('chapter_open','chapter_start','chapter_moves','chapter_next','chapter_quit','chapter_done','chapter_feed','chapter_box','chapter_fork','chapter_story','chapter_told') as call
+ for f in select p.oid::regprocedure id,p.proname in ('chapter_open','chapter_start','chapter_moves','chapter_next','chapter_quit','chapter_done','chapter_feed','chapter_box','chapter_fork','chapter_forks','chapter_story','chapter_told') as call
   from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chapter\_%' loop
   execute format('revoke all on function %s from public, anon, authenticated',f.id);
   if f.call then execute format('grant execute on function %s to authenticated',f.id); end if;
@@ -882,36 +889,36 @@ on conflict(level) do update set need=excluded.need;
 insert into public.content_chapter_foods(food,xp)
  select id,greatest(5,(round(4*power((case when stat='all' then 2 else 1 end*pct)::float8,1.5)/5)*5)::int) from public.foods where enabled and station<>'stall'
 on conflict(food) do update set xp=excluded.xp;
-insert into public.content_episodes(chapter,no,title,line,fights,turns,xp,before,after,known,bg) values
- (1,1,'받는 사람','["받는 사람 이름이 빈 편지.", "그 주인을 찾아 나선다."]','[{"foes":["rat","rat"],"atk":230,"hp":41},{"foes":["slime","rat"],"atk":250,"hp":28}]',7,50,'{ch1.1}','{e1.1.b}',null,'land-plain'),
- (1,2,'글자 없는 이정표','["들판의 갈림길.", "이정표에 글자가 없다."]','[{"foes":["dog"],"atk":255,"hp":64},{"foes":["slime","dog"],"atk":277,"hp":25}]',7,60,'{e1.2.a}','{e1.2.b}',null,'land-plain'),
- (1,3,'바퀴 빠진 수레','["길가에 버려진 수레.", "부치지 못한 짐이 실려 있다."]','[{"foes":["bandit"],"atk":307,"hp":34},{"foes":["bandit","rat"],"atk":333,"hp":21}]',7,70,'{e1.3.a}','{e1.3.b}',null,'land-plain'),
- (1,4,'허수아비의 이름표','["버려진 밀밭의 허수아비.", "이름표가 비어 있다."]','[{"foes":["scarecrow","rat"],"atk":238,"hp":35},{"foes":["scarecrow","slime"],"atk":259,"hp":26}]',7,80,'{e1.4.a}','{e1.4.b}',null,'land-plain'),
- (1,5,'이정표 도둑','["고블린들이 사는 곳.", "뽑힌 이정표가 쌓여 있다."]','[{"foes":["spear","rat"],"atk":127,"hp":66},{"foes":["chief","archer"],"atk":170,"hp":60}]',9,90,'{e1.5.a}','{e1.5.b}',null,'land-plain'),
- (1,6,'먼저 피워진 불','["해가 진 우물가 쉼터.", "아무도 없는데 불이 있다."]','[{"foes":["archer","rat"],"atk":307,"hp":30},{"foes":["dog","dog"],"atk":333,"hp":27}]',7,105,'{e1.6.a}','{e1.6.b}',null,'camp-plain'),
- (1,7,'방울 소리','["숲으로 넘어가는 언덕.", "양의 방울 소리가 들린다."]','[{"foes":["boar","rat"],"atk":240,"hp":32},{"foes":["bandit","archer"],"atk":240,"hp":27},{"foes":["boar","slime"],"atk":261,"hp":23}]',9,120,'{e1.7.a}','{e1.7.b}',null,'land-plain'),
- (1,8,'구름이','["덤불에 걸린 새끼 양.", "방울 안에 이름이 있다."]','[{"foes":["dog","dog"],"atk":188,"hp":44},{"foes":["spear","rat"],"atk":188,"hp":41},{"foes":["scarecrow","spear"],"atk":205,"hp":41}]',9,135,'{e1.8.a}','{e1.8.b}',null,'land-plain'),
- (1,9,'검은 기사','["언덕길을 막은 기사.", "누구를 지키는지 잊었다."]','[{"foes":["bandit","spear"],"atk":243,"hp":23},{"foes":["archer","dog","rat"],"atk":243,"hp":22},{"foes":["knight"],"atk":265,"hp":20}]',10,150,'{e1.9.a}','{e1.9.b}',null,'land-plain'),
- (1,10,'언덕의 짐승','["숲으로 가는 마지막 언덕.", "큰 짐승이 발을 구른다."]','[{"foes":["boar","rat"],"atk":60,"hp":139},{"foes":["scarecrow","spear"],"atk":60,"hp":136},{"foes":["minotaur"],"atk":80,"hp":111}]',14,170,'{e1.10.a}','{shepherd.1}','{e1.10.b}','land-plain'),
- (2,1,'숲 어귀','["들판 끝의 숲.", "이름을 새긴 나무를 찾는다."]','[{"foes":["spider","sprout"],"atk":197,"hp":49},{"foes":["moth"],"atk":214,"hp":70}]',7,115,'{e2.1.a}','{e2.1.b}',null,'land-forest'),
- (2,2,'아문 껍질','["이름을 새긴 나무들.", "글자가 모두 사라졌다."]','[{"foes":["owl"],"atk":174,"hp":97},{"foes":["moth","spider"],"atk":190,"hp":43}]',7,125,'{e2.2.a}','{e2.2.b}',null,'land-forest'),
- (2,3,'거미줄에 걸린 짐','["큰 거미줄에 걸린 가방.", "안에 편지가 가득하다."]','[{"foes":["spider","spider","sprout"],"atk":261,"hp":22},{"foes":["wolf"],"atk":284,"hp":52}]',7,135,'{e2.3.a}','{e2.3.b}',null,'land-forest'),
- (2,4,'이름을 새긴 나무','["개울가의 굵은 나무.", "찾던 이름이 여기 있을까."]','[{"foes":["wolf","sprout"],"atk":229,"hp":38},{"foes":["puppet","stag"],"atk":249,"hp":28}]',7,150,'{e2.4.a}','{e2.4.b}',null,'land-forest'),
- (2,5,'거미 여왕','["짐이 매달린 거미줄.", "새 한 마리가 갇혀 있다."]','[{"foes":["spider","snapper"],"atk":129,"hp":56},{"foes":["broodmother","spider"],"atk":172,"hp":37}]',9,165,'{e2.5.a}','{e2.5.b}',null,'land-forest'),
- (2,6,'발밑 조심','["녹슨 덫이 놓인 숲길.", "누가 덫에 표시해 두었다."]','[{"foes":["bear","sprout"],"atk":300,"hp":22},{"foes":["spider","snapper"],"atk":326,"hp":23}]',7,180,'{e2.6.a}','{e2.6.b}',null,'land-forest'),
- (2,7,'뿌리 사이의 샘','["나무뿌리 사이의 샘.", "물에서 말소리가 난다."]','[{"foes":["owl","puppet"],"atk":184,"hp":40},{"foes":["stag","moth"],"atk":184,"hp":35},{"foes":["wolf","owl"],"atk":200,"hp":43}]',9,190,'{e2.7.a}','{e2.7.b}',null,'land-forest'),
- (2,8,'덩굴 사당','["이름을 적은 리본이 가득.", "글씨가 남은 것은 셋뿐."]','[{"foes":["spider","shaman"],"atk":150,"hp":51},{"foes":["bear","snapper"],"atk":150,"hp":34},{"foes":["wolf","puppet"],"atk":163,"hp":48}]',9,210,'{e2.8.a}','{e2.8.b}',null,'land-forest'),
- (2,9,'가시 숲지기','["나무를 긁는 숲지기.", "이름을 다시 새기려 한다."]','[{"foes":["stag","shaman"],"atk":263,"hp":26},{"foes":["bear","snapper"],"atk":263,"hp":20},{"foes":["warden"],"atk":286,"hp":20}]',11,225,'{e2.9.a}','{e2.9.b}',null,'land-forest'),
- (2,10,'붙잡는 뿌리','["숲 한가운데의 고목.", "뿌리가 새들을 붙잡았다."]','[{"foes":["wolf","owl"],"atk":74,"hp":107},{"foes":["stag","shaman"],"atk":74,"hp":97},{"foes":["treant","sprout","sprout"],"atk":99,"hp":68}]',15,240,'{e2.10.a}','{trapper.1}','{e2.10.b}','land-forest'),
- (3,1,'물속의 말소리','["안개 낀 늪.", "물속에서 말소리가 난다."]','[{"foes":["leech","swarm"],"atk":294,"hp":30},{"foes":["snake"],"atk":320,"hp":41}]',7,195,'{e3.1.a}','{e3.1.b}',null,'land-marsh'),
- (3,2,'뜨거운 등','["길가 석상이 든 등.", "방금 켠 것처럼 뜨겁다."]','[{"foes":["leech","leech"],"atk":184,"hp":42},{"foes":["drowned","swarm"],"atk":200,"hp":39}]',7,205,'{e3.2.a}','{e3.2.b}',null,'land-marsh'),
- (3,3,'가라앉은 나룻배','["물에 반쯤 잠긴 나룻배.", "신발 한 켤레가 남아 있다."]','[{"foes":["snake","lizard"],"atk":186,"hp":37},{"foes":["drowned","fungus"],"atk":203,"hp":39}]',7,220,'{e3.3.a}','{e3.3.b}',null,'land-marsh'),
- (3,4,'물에 잠긴 종','["물에 잠긴 큰 종.", "종을 울려 사람을 찾는다."]','[{"foes":["snake","swarm"],"atk":313,"hp":21},{"foes":["drowned","snake"],"atk":340,"hp":20}]',7,235,'{e3.4.a}','{e3.4.b}',null,'land-marsh'),
- (3,5,'다리를 지키는 트롤','["늪을 건너는 하나뿐인 다리.", "트롤이 이름을 묻는다."]','[{"foes":["leech","toad"],"atk":199,"hp":31},{"foes":["troll"],"atk":265,"hp":31}]',9,250,'{e3.5.a}','{e3.5.b}',null,'land-marsh'),
- (3,6,'앉을 자리','["등과 의자가 놓인 물가.", "혼들이 앉아서 쉰다."]','[{"foes":["drowned","fungus"],"atk":240,"hp":29},{"foes":["snake","mossman"],"atk":261,"hp":20}]',7,265,'{e3.6.a}','{e3.6.b}',null,'camp-marsh'),
- (3,7,'끝나지 않는 노래','["밴시가 노래하는 물가.", "부르는 이름이 끝나지 않는다."]','[{"foes":["leech","hag","swarm"],"atk":153,"hp":37},{"foes":["drowned","lizard"],"atk":153,"hp":45},{"foes":["banshee","drowned"],"atk":167,"hp":25}]',10,280,'{e3.7.a}','{e3.7.b}',null,'land-marsh'),
- (3,8,'나를 부르는 소리','["물속에서 부르는 소리.", "동료가 물로 걸어간다."]','[{"foes":["snake","leech"],"atk":179,"hp":39},{"foes":["drowned","snake"],"atk":179,"hp":34},{"foes":["snake","fungus","swarm"],"atk":195,"hp":26}]',9,295,'{e3.8.a}','{e3.8.b}',null,'land-marsh'),
- (3,9,'늪 할멈','["국을 끓이는 오두막.", "할멈은 이름을 묻지 않는다."]','[{"foes":["drowned","hag"],"atk":159,"hp":49},{"foes":["snake","mossman"],"atk":159,"hp":31},{"foes":["leech","hag","swarm"],"atk":173,"hp":37}]',10,310,'{e3.9.a}','{e3.9.b}',null,'camp-marsh'),
- (3,10,'서로를 잊은 머리','["늪 끝의 머리 셋 달린 짐승.", "제 머리끼리 싸우고 있다."]','[{"foes":["drowned","lizard"],"atk":55,"hp":149},{"foes":["snake","fungus","swarm"],"atk":55,"hp":99},{"foes":["hydra"],"atk":73,"hp":108}]',14,330,'{e3.10.a}','{lamplighter.1,ch1.2,fog.1,fog.2}','{e3.10.b,ch1.2,fog.1,fog.2}','land-marsh')
+insert into public.content_episodes(chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints) values
+ (1,1,'받는 사람','["받는 사람 이름이 빈 편지.", "그 주인을 찾아 나선다."]','[{"foes":["rat","rat"],"atk":60,"hp":140},{"foes":["slime","rat"],"atk":36,"hp":120}]',5,50,'{ch1.1}','{e1.1.b}',null,'land-plain','{}','{}'::text[]),
+ (1,2,'글자 없는 이정표','["들판의 갈림길.", "이정표에 글자가 없다."]','[{"foes":["dog"],"atk":130,"hp":115},{"foes":["slime","dog"],"atk":140,"hp":60}]',7,60,'{e1.2.a}','{e1.2.b}',null,'land-plain','{}','{}'::text[]),
+ (1,3,'바퀴 빠진 수레','["길가에 버려진 수레.", "부치지 못한 짐이 실려 있다."]','[{"foes":["bandit"],"atk":155,"hp":70},{"foes":["bandit","rat"],"atk":168,"hp":44}]',6,70,'{e1.3.a}','{e1.3.b}',null,'land-plain','{"potato_soup": 3}','{}'::text[]),
+ (1,4,'허수아비의 이름표','["버려진 밀밭의 허수아비.", "이름표가 비어 있다."]','[{"foes":["scarecrow","rat"],"atk":145,"hp":56},{"foes":["scarecrow","slime"],"atk":157,"hp":44}]',6,80,'{e1.4.a}','{e1.4.b}',null,'land-plain','{}','{}'::text[]),
+ (1,5,'이정표 도둑','["고블린들이 사는 곳.", "뽑힌 이정표가 쌓여 있다."]','[{"foes":["spear","rat"],"atk":113,"hp":66},{"foes":["chief","archer"],"atk":151,"hp":60}]',9,90,'{e1.5.a}','{e1.5.b}',null,'land-plain','{}',array['고블린 저격수를 먼저 쓰러뜨리면 싸움이 훨씬 쉬워집니다.','붉은 예고는 큰 공격입니다. 때려서 주황 눈금을 모두 없애면 끊을 수 있습니다.']::text[]),
+ (1,6,'먼저 피워진 불','["해가 진 우물가 쉼터.", "아무도 없는데 불이 있다."]','[{"foes":["archer","rat"],"atk":185,"hp":48},{"foes":["dog","dog"],"atk":200,"hp":44}]',6,105,'{e1.6.a}','{e1.6.b}',null,'camp-plain','{}','{}'::text[]),
+ (1,7,'방울 소리','["숲으로 넘어가는 언덕.", "양의 방울 소리가 들린다."]','[{"foes":["boar","rat"],"atk":165,"hp":43},{"foes":["bandit","archer"],"atk":165,"hp":37},{"foes":["boar","slime"],"atk":180,"hp":33}]',9,120,'{e1.7.a}','{e1.7.b}',null,'land-plain','{}','{}'::text[]),
+ (1,8,'구름이','["덤불에 걸린 새끼 양.", "방울 안에 이름이 있다."]','[{"foes":["dog","dog"],"atk":140,"hp":54},{"foes":["spear","rat"],"atk":140,"hp":52},{"foes":["scarecrow","spear"],"atk":152,"hp":50}]',9,135,'{e1.8.a}','{e1.8.b}',null,'land-plain','{}','{}'::text[]),
+ (1,9,'검은 기사','["언덕길을 막은 기사.", "누구를 지키는지 잊었다."]','[{"foes":["bandit","spear"],"atk":160,"hp":34},{"foes":["archer","dog","rat"],"atk":160,"hp":33},{"foes":["knight"],"atk":175,"hp":29}]',9,150,'{e1.9.a}','{e1.9.b}',null,'land-plain','{}','{}'::text[]),
+ (1,10,'언덕의 짐승','["숲으로 가는 마지막 언덕.", "큰 짐승이 발을 구른다."]','[{"foes":["boar","rat"],"atk":60,"hp":72},{"foes":["scarecrow","spear"],"atk":60,"hp":70},{"foes":["minotaur"],"atk":71,"hp":128}]',14,170,'{e1.10.a}','{shepherd.1}','{e1.10.b}','land-plain','{}',array['군주의 큰 공격을 끊으면 군주는 그 차례를 쉽니다. 때려서 주황 눈금을 모두 없애면 끊깁니다.','앞의 두 싸움에서 잃은 체력은 군주와 싸울 때까지 이어집니다.']::text[]),
+ (2,1,'숲 어귀','["들판 끝의 숲.", "이름을 새긴 나무를 찾는다."]','[{"foes":["spider","sprout"],"atk":159,"hp":78},{"foes":["moth"],"atk":172,"hp":112}]',8,115,'{e2.1.a}','{e2.1.b}',null,'land-forest','{}','{}'::text[]),
+ (2,2,'아문 껍질','["이름을 새긴 나무들.", "글자가 모두 사라졌다."]','[{"foes":["owl"],"atk":128,"hp":150},{"foes":["moth","spider"],"atk":140,"hp":67}]',8,125,'{e2.2.a}','{e2.2.b}',null,'land-forest','{}','{}'::text[]),
+ (2,3,'거미줄에 걸린 짐','["큰 거미줄에 걸린 가방.", "안에 편지가 가득하다."]','[{"foes":["spider","spider","sprout"],"atk":185,"hp":35},{"foes":["wolf"],"atk":202,"hp":83}]',8,135,'{e2.3.a}','{e2.3.b}',null,'land-forest','{}','{}'::text[]),
+ (2,4,'이름을 새긴 나무','["개울가의 굵은 나무.", "찾던 이름이 여기 있을까."]','[{"foes":["wolf","sprout"],"atk":181,"hp":49},{"foes":["puppet","stag"],"atk":197,"hp":36}]',7,150,'{e2.4.a}','{e2.4.b}',null,'land-forest','{}','{}'::text[]),
+ (2,5,'거미 여왕','["짐이 매달린 거미줄.", "새 한 마리가 갇혀 있다."]','[{"foes":["spider","snapper"],"atk":105,"hp":60},{"foes":["broodmother","spider"],"atk":140,"hp":46}]',10,165,'{e2.5.a}','{e2.5.b}',null,'land-forest','{}',array['숲 거미를 먼저 쓰러뜨리면 싸움이 훨씬 쉬워집니다.','거미줄에 묶인 사람은 기술을 쓸 때 기력이 하나 더 듭니다. 방패로 다 막으면 묶이지 않습니다.']::text[]),
+ (2,6,'발밑 조심','["녹슨 덫이 놓인 숲길.", "누가 덫에 표시해 두었다."]','[{"foes":["bear","sprout"],"atk":225,"hp":29},{"foes":["spider","snapper"],"atk":244,"hp":30}]',7,180,'{e2.6.a}','{e2.6.b}',null,'land-forest','{}','{}'::text[]),
+ (2,7,'뿌리 사이의 샘','["나무뿌리 사이의 샘.", "물에서 말소리가 난다."]','[{"foes":["owl","puppet"],"atk":128,"hp":52},{"foes":["stag","moth"],"atk":128,"hp":46},{"foes":["wolf","owl"],"atk":140,"hp":56}]',9,190,'{e2.7.a}','{e2.7.b}',null,'land-forest','{}','{}'::text[]),
+ (2,8,'덩굴 사당','["이름을 적은 리본이 가득.", "글씨가 남은 것은 셋뿐."]','[{"foes":["spider","shaman"],"atk":114,"hp":74},{"foes":["bear","snapper"],"atk":114,"hp":49},{"foes":["wolf","puppet"],"atk":124,"hp":70}]',10,210,'{e2.8.a}','{e2.8.b}',null,'land-forest','{}','{}'::text[]),
+ (2,9,'가시 숲지기','["나무를 긁는 숲지기.", "이름을 다시 새기려 한다."]','[{"foes":["stag","shaman"],"atk":188,"hp":34},{"foes":["bear","snapper"],"atk":188,"hp":26},{"foes":["warden"],"atk":204,"hp":26}]',10,225,'{e2.9.a}','{e2.9.b}',null,'land-forest','{}','{}'::text[]),
+ (2,10,'붙잡는 뿌리','["숲 한가운데의 고목.", "뿌리가 새들을 붙잡았다."]','[{"foes":["wolf","owl"],"atk":60,"hp":62},{"foes":["stag","shaman"],"atk":60,"hp":56},{"foes":["treant","sprout","sprout"],"atk":102,"hp":54}]',13,240,'{e2.10.a}','{trapper.1}','{e2.10.b}','land-forest','{}',array['뿌리 새싹은 쓰러뜨려도 고목 군주가 다시 깨웁니다. 군주가 쓰러지면 새싹도 함께 쓰러집니다.','매니저님의 뜨거운 물로 불을 붙인 적에게 대장장이의 달군 쇠를 쓰면 훨씬 아픕니다.']::text[]),
+ (3,1,'물속의 말소리','["안개 낀 늪.", "물속에서 말소리가 난다."]','[{"foes":["leech","swarm"],"atk":195,"hp":48},{"foes":["snake"],"atk":213,"hp":66}]',7,195,'{e3.1.a}','{e3.1.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,2,'뜨거운 등','["길가 석상이 든 등.", "방금 켠 것처럼 뜨겁다."]','[{"foes":["leech","leech"],"atk":145,"hp":55},{"foes":["drowned","swarm"],"atk":158,"hp":51}]',7,205,'{e3.2.a}','{e3.2.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,3,'가라앉은 나룻배','["물에 반쯤 잠긴 나룻배.", "신발 한 켤레가 남아 있다."]','[{"foes":["snake","lizard"],"atk":141,"hp":48},{"foes":["drowned","fungus"],"atk":154,"hp":51}]',7,220,'{e3.3.a}','{e3.3.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,4,'물에 잠긴 종','["물에 잠긴 큰 종.", "종을 울려 사람을 찾는다."]','[{"foes":["snake","swarm"],"atk":209,"hp":30},{"foes":["drowned","snake"],"atk":228,"hp":29}]',7,235,'{e3.4.a}','{e3.4.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,5,'다리를 지키는 트롤','["늪을 건너는 하나뿐인 다리.", "트롤이 이름을 묻는다."]','[{"foes":["leech","toad"],"atk":195,"hp":46},{"foes":["troll"],"atk":203,"hp":37}]',11,250,'{e3.5.a}','{e3.5.b}',null,'land-marsh','{}',array['늪 트롤은 싸우는 동안 체력을 되찾습니다. 오래 끌수록 불리합니다.','트롤의 큰 공격을 끊으면 트롤은 그 차례를 쉬고 더 아프게 맞습니다.']::text[]),
+ (3,6,'앉을 자리','["등과 의자가 놓인 물가.", "혼들이 앉아서 쉰다."]','[{"foes":["drowned","fungus"],"atk":173,"hp":46},{"foes":["snake","mossman"],"atk":188,"hp":32}]',8,265,'{e3.6.a}','{e3.6.b}',null,'camp-marsh','{}','{}'::text[]),
+ (3,7,'끝나지 않는 노래','["밴시가 노래하는 물가.", "부르는 이름이 끝나지 않는다."]','[{"foes":["leech","hag","swarm"],"atk":117,"hp":48},{"foes":["drowned","lizard"],"atk":117,"hp":59},{"foes":["banshee","drowned"],"atk":127,"hp":33}]',10,280,'{e3.7.a}','{e3.7.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,8,'나를 부르는 소리','["물속에서 부르는 소리.", "동료가 물로 걸어간다."]','[{"foes":["snake","leech"],"atk":135,"hp":51},{"foes":["drowned","snake"],"atk":135,"hp":44},{"foes":["snake","fungus","swarm"],"atk":147,"hp":34}]',10,295,'{e3.8.a}','{e3.8.b}',null,'land-marsh','{}','{}'::text[]),
+ (3,9,'늪 할멈','["국을 끓이는 오두막.", "할멈은 이름을 묻지 않는다."]','[{"foes":["drowned","hag"],"atk":114,"hp":64},{"foes":["snake","mossman"],"atk":114,"hp":40},{"foes":["leech","hag","swarm"],"atk":124,"hp":48}]',9,310,'{e3.9.a}','{e3.9.b}',null,'camp-marsh','{}','{}'::text[]),
+ (3,10,'서로를 잊은 머리','["늪 끝의 머리 셋 달린 짐승.", "제 머리끼리 싸우고 있다."]','[{"foes":["drowned","lizard"],"atk":50,"hp":85},{"foes":["snake","fungus","swarm"],"atk":50,"hp":58},{"foes":["hydra"],"atk":70,"hp":98}]',13,330,'{e3.10.a}','{lamplighter.1,ch1.2,fog.1,fog.2}','{e3.10.b,ch1.2,fog.1,fog.2}','land-marsh','{}',array['히드라의 큰 공격을 끊으면 두 차례 동안 히드라의 공격이 약해집니다.','회복 기술을 받으면 쌓인 독이 반으로 줄어듭니다.']::text[])
 on conflict(chapter,no) do update set title=excluded.title,line=excluded.line,fights=excluded.fights,turns=excluded.turns,xp=excluded.xp,
- before=excluded.before,after=excluded.after,known=excluded.known,bg=excluded.bg;
+ before=excluded.before,after=excluded.after,known=excluded.known,bg=excluded.bg,gift=excluded.gift,hints=excluded.hints;

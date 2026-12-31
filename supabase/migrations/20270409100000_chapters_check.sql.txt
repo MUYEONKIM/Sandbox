@@ -2,17 +2,19 @@
 begin read only;
 with t(n) as (values ('content_chapters'),('content_episodes'),('content_chapter_growth'),('content_chapter_levels'),('content_chapter_foods'),
   ('player_hero_levels'),('player_chapters'),('player_chapter_boxes'),('player_chapter_book'),('player_chapter_runs')),
-f as (select p.*,p.proname in ('chapter_open','chapter_start','chapter_moves','chapter_next','chapter_quit','chapter_done','chapter_feed','chapter_box','chapter_fork','chapter_story','chapter_told') call
+f as (select p.*,p.proname in ('chapter_open','chapter_start','chapter_moves','chapter_next','chapter_quit','chapter_done','chapter_feed','chapter_box','chapter_fork','chapter_forks','chapter_story','chapter_told') call
   from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chapter\_%')
 select
  (select count(*)=10 and bool_and(c.relrowsecurity) from t join pg_class c on c.oid=to_regclass('public.'||t.n)) as tables,
  (select bool_and(not has_table_privilege(r,'public.'||t.n,'select,insert,update,delete')) from t cross join unnest(array['anon','authenticated']) r where to_regclass('public.'||t.n) is not null) as tables_closed,
- (select count(*) filter(where call)=11 and count(*) filter(where proname='chapter_turn_on')=1 from f) as functions,
+ (select count(*) filter(where call)=12 and count(*) filter(where proname='chapter_turn_on')=1 from f) as functions,
  (select bool_and(prosecdef) from f where call) as calls_definer,
  (select bool_and(has_function_privilege('authenticated',oid,'execute')=call and not has_function_privilege('anon',oid,'execute')) from f) as grants,
  (select count(*)=14 and count(*) filter(where enabled)=3 from public.content_chapters) as chapters,
  (select count(*)=30 and bool_and(jsonb_array_length(fights)=case when no>6 then 3 else 2 end) from public.content_episodes where enabled) as episodes,
  (select bool_and(d.id is not null) from public.content_episodes e cross join lateral jsonb_array_elements(e.fights) w cross join lateral jsonb_array_elements_text(w->'foes') k left join public.content_trip_foes d on d.id=k) as foes,
+ (select count(*)=1 and bool_and(e.chapter=1 and e.no=3 and k.key='potato_soup' and k.value='3' and f.enabled) from public.content_episodes e cross join lateral jsonb_each_text(e.gift) k left join public.foods f on f.id=k.key) as gifts,
+ (select count(*)=30 and bool_and(cardinality(hints)=case when chapter<4 and no in (5,10) then 2 else 0 end and array_position(hints,'') is null) from public.content_episodes where enabled) as hints,
  (select bool_and(g.hero is not null) from public.content_hero_roster r left join public.content_chapter_growth g on g.hero=r.hero) as growth,
  (select count(*)>=139 and bool_and(need>0) from public.content_chapter_levels) as levels,
  (select count(*)>0 from public.content_chapter_foods) as foods,

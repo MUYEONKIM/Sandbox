@@ -1,9 +1,9 @@
 // 챕터 원정의 균형을 봇으로 잰다. 로컬 DB를 읽기만 한다(사본은 PGDB=이름). 값은 content_episodes에서 읽고, TUNE=<tune.json>이면 그 파일의 것으로 덮는다.
-//   node scripts/chapter-sim.mjs table [판 수=60] [챕터,...] [봇,...] [계정,...]    에피소드 × 레벨 차이(-5, 0, +5)의 승률과 차례
+//   node scripts/chapter-sim.mjs table [판 수=60] [챕터,...] [봇,...] [계정,...]    에피소드 × 레벨 차이(-5, 0, +5, 강적과 군주는 +2도)의 승률과 차례
 //   node scripts/chapter-sim.mjs tune [판 수=120] [챕터,...] [번 수=9]               권장 레벨의 승률과 차례가 목표에 맞게 적의 공격과 체력을 찾는다(한 줄에 하나씩 JSON)
 //   node scripts/chapter-sim.mjs mates [판 수=12] [챕터,...] [번호,...]               동료마다 한 번씩 늘 앞에 세웠을 때의 승률
 //   node scripts/chapter-sim.mjs road [사람 수=6] [씨앗=1] [계정=1]                    하루 30분, 되풀이 서른 번으로 3-10까지
-// 봇: 0 서투름(공격만), 1 보통(8번), 2 잘함(40번). 계정: 0 처음, 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다)
+// 봇: 0 서투름(공격만), 1 보통(8번), 2 잘함(40번). 계정: 0 처음(장비 없음, 하트 0), 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다)
 import { readFileSync } from 'node:fs';
 import { botActs, botNext, botTurn, carry, psql, tripNew, tripPlay, tripSkill } from './chapter-db.mjs';
 const [, , mode, ...rest] = process.argv;
@@ -31,7 +31,7 @@ export const episodes = base.episodes.map((e) => {
 const SIX = ['smith', 'doctor', 'explorer', 'chef', 'barista', 'stargazer'];
 const town = [[100, 100], [123, 121], [140, 140]];
 /** 그 레벨에 있을 법한 등급, 하트, 장비(R 0, SR 1…의 무기와 옷) */
-const life = (account, level) => (account === 2 ? { grade: 2, hearts: 3, gear: 1, ...JSON.parse(process.env.LIFE ?? '{}') } : { grade: level > 20 ? 1 : 0, hearts: account, gear: level > 20 ? 1 : level > 10 || (account && level > 5) ? 0 : -1 });
+const life = (account, level) => (account === 2 ? { grade: 2, hearts: 3, gear: 1, ...JSON.parse(process.env.LIFE ?? '{}') } : { grade: level > 20 ? 1 : 0, hearts: account, gear: !account ? -1 : level > 20 ? 1 : level > 5 ? 0 : -1 });
 const made = new Map();
 export function load(keys) {
   const want = [...new Set(keys)].filter((k) => !made.has(k));
@@ -136,10 +136,10 @@ if (mode === 'table') {
   seed += chapters[0] * 1000 + bots[0] * 100 + accounts[0];
   const list = episodes.filter((e) => chapters.includes(e.chapter));
   const at = (e, d) => Math.max(1, e.level + d);
-  load(accounts.flatMap((a) => list.flatMap((e) => [-5, 0, 5].map((d) => `${a}:${at(e, d)}`))));
+  load(accounts.flatMap((a) => list.flatMap((e) => [-5, 0, 2, 5].map((d) => `${a}:${at(e, d)}`))));
   for (const a of accounts) for (const e of list) for (const b of bots) {
-    const [lo, eq, hi] = [-5, 0, 5].map((d) => many(a, e, at(e, d), b, n));
-    console.log(JSON.stringify({ e: `${e.chapter}-${e.no}`, kind: e.kind, a, b, lo: lo.rate, eq: eq.rate, hi: hi.rate, turns: +eq.turns.toFixed(1), each: eq.each.map((x) => +x.toFixed(1)), safe: eq.safe, swift: eq.swift }));
+    const [lo, eq, up, hi] = [-5, 0, 2, 5].map((d) => (d === 2 && e.kind === 'fight' ? null : many(a, e, at(e, d), b, n)));
+    console.log(JSON.stringify({ e: `${e.chapter}-${e.no}`, kind: e.kind, a, b, lo: lo.rate, eq: eq.rate, ...(up && { up: up.rate }), hi: hi.rate, turns: +eq.turns.toFixed(1), each: eq.each.map((x) => +x.toFixed(1)), safe: eq.safe, swift: eq.swift }));
   }
 } else if (mode === 'tune') {
   const n = +(rest[0] ?? 120), chapters = nums(rest[1], [1, 2, 3]), rounds = +(rest[2] ?? 9), only = nums(rest[3], null);
@@ -182,7 +182,7 @@ if (mode === 'mates') {
   console.log(JSON.stringify({ chapters, only, row }));
 }
 
-// ── 처음부터 3-10까지. 하루 30분: 한 차례 20초, 싸움마다 15초, 결과 25초, 처음 이긴 판의 이야기 60초, 되풀이 다섯 번 묶음 10초 ──
+// ── 처음부터 3-10까지. 하루 30분: 한 차례 20초, 싸움마다 15초, 결과 25초, 처음 이긴 판의 이야기 60초, 되풀이(늘 이긴다) 다섯 번 묶음 10초 ──
 if (mode === 'road') {
   const n = +(rest[0] ?? 6), account = +(rest[2] ?? 1), meal = +(rest[3] ?? 2), set = { ...base.set, ...JSON.parse(process.env.SET ?? '{}') };
   seed += (rest[1] ?? 1) * 7919;
@@ -211,7 +211,7 @@ if (mode === 'road') {
         const e = episodes[next], old = episodes[next - 1];
         if (old && mean() < need.until) {
           // 졌으면 한 레벨 오를 때까지 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
-          if (again >= 5) { let won = 0, t = 0; while (t < 5) { t++; if (!play(account, w.lv, old, 1).won) break; won++; } again -= t; left -= 10; settle(old, won, t, false, true); continue; }
+          if (again >= 5) { again -= 5; left -= 10; settle(old, 5, 5, false, true); continue; }
           const o = play(account, w.lv, old, 1); left -= o.turns * 20 + o.each.length * 15 + 25; settle(old, +o.won, 1, false, false); continue;
         }
         const o = play(account, w.lv, e, 1); left -= o.turns * 20 + o.each.length * 15 + 25 + (o.won ? 60 : 0);
@@ -221,7 +221,7 @@ if (mode === 'road') {
       }
       // 남은 되풀이는 하루를 마칠 때 다 쓴다
       const old = episodes[next - 1];
-      while (old && again >= 5) { let won = 0, t = 0; while (t < 5) { t++; if (!play(account, w.lv, old, 1).won) break; won++; } again -= Math.max(t, 1); settle(old, won, t, false, true); }
+      while (old && again >= 5) { again -= 5; settle(old, 5, 5, false, true); }
       minutes += 30;
     }
     console.log(JSON.stringify({ day, marks, stuck, lv: Object.values(w.lv).sort((a, b) => b - a), sr: four.filter((x) => w.grade[x]).length, shardsH: +(shards / (minutes / 60)).toFixed(1), gearsH: +(gears / (minutes / 60)).toFixed(1), winsD: Math.round(wins / day) }));
