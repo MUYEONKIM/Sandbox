@@ -1243,6 +1243,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       }
       flag(b, 'aim', many && target === i);
       const base = bodyOf(i);
+      if (lordly(i)) flag(base, 'aim', many && target === i);
       hpBar(base, e.hp, e.max, String(e.hp));
       set($('.tags', base), tags([['guard', e.shield], ['mark', e.mark ? '' : 0], ['burn', e.burn], ['weak', e.weak], ['up', e.up], ['thorn', e.thorn ?? 0], ['harden', e.crust ?? 0], ['wet', e.wet ?? 0]]));
     });

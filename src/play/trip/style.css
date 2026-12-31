@@ -524,3 +524,5 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 
 #cut.lord.vc-cut .big { top: 3%; height: 90%; right: auto; max-width: none; left: 59%; translate: -50% 0; }
 @media (max-width: 699px) { #cut.lord.vc-cut .big { top: 8%; height: 49%; left: 50%; } }
+/* '불붙은 적 +n'이 든 줄은 길다: 좁은 화면에서 칸을 넘지 않게 글을 줄인다 */
+@media (max-width: 699px) { .cmd .c > .v:has(.vs) { gap: 3px; letter-spacing: -.04em; } .cmd .c > .v:has(.vs) .r { gap: 3px; } .cmd .c > .v:has(.vs) .w { gap: 0; font-size: 13px; } .cmd .c > .v:has(.vs) .w b { font-size: 1em; } .cmd .c > .v:has(.vs) .w .g { font-size: 12px; } }

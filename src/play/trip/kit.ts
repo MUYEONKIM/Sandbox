@@ -144,7 +144,7 @@ export function numbersOf(k: Partial<TripSkill>, dmg = k.dmg, hit = 'hit') {
   if (k.shield) add('guard', k.shield);
   if (k.counter) add('counter', k.counter);
   if (k.boost) add('boost', `+${k.boost}`);
-  if (k.vs_burn) add('burn', `+${k.vs_burn}`);
+  if (k.vs_burn) add('burn vs', `불붙은 적 +${k.vs_burn}`);
   if (k.brk) add('brk', `+${k.brk}`);
   if (k.burn) add('burn', k.burn);
   if (k.mark) add('mark', '');

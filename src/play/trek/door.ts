@@ -30,10 +30,10 @@ export function openDoor(host: { parent: HTMLElement; cover(on: boolean): void }
   };
   const style = document.createElement('style');
   style.textContent = skin;
-  const half = (cls: string, art: string, who: string, name: string, n: number) => `<button type="button" class="tk-half ${cls}"><img class="tk-back" src="${src(art)}" alt="">${who}<span class="tk-word">${ink('claw', 1)}${ink('claw', 1, '', 'turn')}<b class="tk-go red">${ink('stroke', n)}<span>${name}</span></b></span></button>`;
+  const half = (cls: string, art: string, who: string, name: string, n: number, over = '') => `<button type="button" class="tk-half ${cls}"><img class="tk-back" src="${src(art)}" alt="">${who}<span class="tk-word">${ink('claw', 1)}${ink('claw', 1, '', 'turn')}${over}<b class="tk-go red">${ink('stroke', n)}<span>${name}</span></b></span></button>`;
   const el = pageOf(
     'tk-door',
-    `${half('usual', ART.usual[0], `<span class="tk-pic a">${figure('smith')}</span><span class="tk-pic b">${figure('stargazer')}</span>`, '동료 원정', 1)}${half('deep', ART.deep[0], `<img class="tk-lord" src="${src(ART.deep[1])}" alt=""><span class="tk-pic b">${figure('chef', 3)}</span><span class="tk-pic a">${figure('barista')}</span><span class="tk-pic c">${figure('me')}</span>${stars(3)}`, '깊은 원정<small>시험판</small>', 4)}`,
+    `${half('usual', ART.usual[0], `<span class="tk-pic a">${figure('smith')}</span><span class="tk-pic b">${figure('stargazer')}</span>`, '동료 원정', 1)}${half('deep', ART.deep[0], `<img class="tk-lord" src="${src(ART.deep[1])}" alt=""><span class="tk-pic b">${figure('chef', 3)}</span><span class="tk-pic a">${figure('barista')}</span><span class="tk-pic c">${figure('me')}</span>`, '깊은 원정<small>시험판</small>', 4, stars(3))}`,
   );
   root.append(style, el);
   const halves = [...el.querySelectorAll<HTMLButtonElement>('.tk-half')];

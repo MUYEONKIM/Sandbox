@@ -6,6 +6,7 @@ import { GLYPH, sealOf } from '../trip/kit';
 import { signOf } from '../trip/forks';
 import { ATK, figure, HP, rising, stars, stat, tight, TO } from './parts';
 import type { Trek } from './client';
+import { lined } from './team';
 import { bagOf, type Stage } from './stage';
 
 /** 카드 한 장에 적는 것(2026-12-31). 숫자는 모두 전투가 쓰는 tripSkill로 잰다 */
@@ -41,6 +42,12 @@ const rulesWith = (rules: TripRules, who: string, { hero, skills, gifts, gear }:
   ...((rules.gear || gear) && { gear: { ...rules.gear, ...gear } }),
 });
 
+/** 기술의 숫자 하나. mark가 없으면 글만 */
+interface Worth {
+  mark: string;
+  text: string;
+  up: boolean;
+}
 /** 별이 오르면 바뀌는 것 */
 export interface Growing {
   who: string;
@@ -53,6 +60,11 @@ export interface Growing {
   changes: Change[];
   /** 바뀐 기술의 새 숫자. 별 둘은 다른 기술이 되므로 옛 숫자와 견주지 않고 이것만 적는다 */
   fresh: Change[];
+  /** 다른 기술이 되는지(대상이 바뀌거나 한쪽 숫자가 줄어든다) */
+  other: boolean;
+  /** 옛 기술과 새 기술의 숫자. 나란히 보인다. up은 새로 생겼거나 커진 것 */
+  old: Worth[];
+  now: Worth[];
   /** 때리거나 돕는 대상이 바뀌었으면 새 대상 */
   aims: string;
   /** 첫 공격과 최대 체력 [지금, 고른 뒤] */
@@ -79,12 +91,26 @@ export function growing(rules: TripRules, run: TrekView, card: Extract<TrekCard,
   const changes: Change[] = other
     ? pairs.flatMap(({ key, mark, now, unit }) => (now > 0 && key !== 'hits' ? [{ mark, was: 0, now, unit: key === 'dmg' ? hits : unit }] : []))
     : pairs.flatMap(({ mark, was, now, unit }) => (was === now ? [] : [{ mark, was, now, unit }]));
+  const worths = (side: 'was' | 'now', k: TripSkill): Worth[] => {
+    const times = (n: number, x: TripSkill) => n * (x.hits ?? 1);
+    return [
+      ...(aims ? [{ mark: '', text: AIMS[k.to] ?? '', up: side === 'now' }] : []),
+      ...pairs.flatMap((p) => {
+        const n = p[side];
+        // 그대로인 곁다리 숫자는 양쪽에서 뺀다: 달라진 것이 보이게
+        if (!(n > 0) || p.key === 'hits' || (p.was === p.now && !MAIN.has(p.key))) return [];
+        const up = side === 'now' && (p.key === 'dmg' ? times(p.now, b) > times(p.was, a) : p.now > p.was);
+        const many = p.key === 'dmg' && (k.hits ?? 1) > 1 ? `×${k.hits}` : '';
+        return [{ mark: p.mark, text: p.key === 'vs_burn' ? `불붙은 적 +${n}` : `${n}${many}`, up }];
+      }),
+    ];
+  };
   const hit = strikeOf(rules, card.who);
   const dmg = hit ? tripSkill(rules, before, hit).dmg : 0;
   const next = !hit ? 0 : real ? tripSkill(then, stateOf(run, bagWith(bag, gift.id), mates), hit).dmg : scale(dmg, card.atk);
   const known = mate.fork && rules.gifts.find((g) => g.id === `u_${mate.fork}`);
   return {
-    who: card.who, tier: card.tier, gift, skill, changes, fresh, aims,
+    who: card.who, tier: card.tier, gift, skill, changes, fresh, aims, other, old: worths('was', a), now: worths('now', b),
     from: known ? known.name : rules.skills[skill].name,
     to: gift.name,
     atk: [dmg, next],
@@ -129,6 +155,7 @@ export const changed = (list: readonly Change[], most = 3) => list.slice(0, most
 export const skillMark = ({ kit }: Stage, { gift, skill }: Growing, tier: number) => `<span class="plus">${kit.icon(skill)}${tier > 1 && gift.sign ? signOf(gift.sign, tier > 2) : ''}</span>`;
 
 const plate = (hot: boolean) => `${ink('claw', 1, hot ? '--c:var(--clot)' : '')}${ink('claw', 1, hot ? '--c:var(--clot)' : '', 'turn')}`;
+const worthHtml = (list: readonly Worth[], cls = '') => `<span class="tk-worth ${cls}">${list.slice(0, 4).map(({ mark, text, up }) => `<span class="tk-n ${mark && `w-${mark}`}">${mark ? GLYPH[mark] : ''}<b class="${up ? 'up' : ''}">${text}</b></span>`).join('')}</span>`;
 /** 카드 한 장(단추) */
 export function cardHtml(stage: Stage, run: TrekView, card: TrekCard, n: number): string {
   const { R, kit, trek } = stage;
@@ -145,13 +172,13 @@ export function cardHtml(stage: Stage, run: TrekView, card: TrekCard, n: number)
     const g = growing(R.rules, run, card);
     const great = card.tier === 3;
     const row = great || g.atk[0] !== g.atk[1] || g.life[0] !== g.life[1] ? `<span class="tk-row">${stat(ATK, g.atk[0], g.atk[1])}${stat(HP, g.life[0], g.life[1])}</span>` : '';
-    return wrap(`tier ${great ? 'three' : 'two'}`, figure(card.who, card.tier - 1), `${stars(card.tier - 1, 1)}<b class="nm">${kit.name(card.who)}</b>${row}<span class="tk-skill">${skillMark(stage, g, card.tier)}<span>${great ? `<b>${g.to}</b>` : `<span class="tk-new"><b><s>${g.from}</s>${g.to}</b>${changed(g.fresh, 2)}</span>`}${great ? `<span class="tk-ch">${g.aims ? `<em>${g.aims}</em>` : ''}${changed(g.changes, 2)}</span>` : `<small>${g.gift.text}</small>`}</span></span>`, true);
+    return wrap(`tier ${great ? 'three' : 'two'}`, figure(card.who, card.tier - 1), `${stars(card.tier - 1, 1)}<b class="nm">${kit.name(card.who)}</b>${row}<span class="tk-skill">${skillMark(stage, g, card.tier)}<span>${great && !g.other ? `<b>${g.to}</b>` : `<span class="tk-two"><b class="old">${g.from}</b>${worthHtml(g.old, 'old')}<b>${g.to}</b>${worthHtml(g.now)}</span>`}${great && g.other ? '' : great ? `<span class="tk-ch">${g.aims ? `<em>${g.aims}</em>` : ''}${changed(g.changes, 2)}</span>` : `<small>${g.gift.text}</small>`}</span></span>`, true);
   }
   if (card.kind === 'item') {
     const g = R.gift(card.gift);
     return wrap(`thing ${g.fine ? 'fine' : ''}`, `<span class="tk-pot">${ink('splat', 2, '--c:var(--clot)', 'far')}${ink('splat', n)}${kit.giftIcon(card.gift)}</span>`, `<b class="nm">${g.name}</b><span class="tk-does">${tight(g.text)}</span>`);
   }
-  return wrap('heal', `<span class="tk-pot">${ink('splat', 2, '--c:#5c6b35', 'far')}${ink('splat', 0)}<i class="tk-fire"></i></span>`, `<b class="nm">모두 회복</b><span class="tk-row">${run.team.map((m) => `<span class="tk-mend">${kit.face(m.id)}<b>${m.hp}</b>${TO}<b class="up">${Math.min(m.max, m.hp + Math.floor((m.max * card.n + 50) / 100))}</b></span>`).join('')}</span>`);
+  return wrap('heal', `<span class="tk-pot">${ink('splat', 2, '--c:#5c6b35', 'far')}${ink('splat', 0)}<i class="tk-fire"></i></span>`, `<b class="nm">모두 회복</b><span class="tk-row">${lined(trek).map((m) => `<span class="tk-mend">${kit.face(m.id)}<b>${m.hp}</b>${TO}<b class="up">${Math.min(m.max, m.hp + Math.floor((m.max * card.n + 50) / 100))}</b></span>`).join('')}</span>`);
 }
 
 /** 조각 막대: 바탕, 전에 있던 만큼, 이번에 찬 만큼. 값은 --a와 --b(0~1) */

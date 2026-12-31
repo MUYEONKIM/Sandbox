@@ -177,7 +177,7 @@ class Lamp {
     const band = this.id === 'gift';
     const holes = all.map(([l, t, r, b]) => {
       const [w, h] = [r - l, b - t];
-      const [px, py] = band ? [0, 8] : [Math.max(10, w * 0.07), Math.max(10, h * (w > h * 1.7 ? 0.13 : 0.2))];
+      const [px, py] = band ? [0, 8] : [Math.max(10, w * (this.id === 'swap' ? 0.22 : 0.07)), Math.max(10, h * (w > h * 1.7 ? 0.13 : 0.2))];
       return { x: l - px, y: t - py, w: w + px * 2, h: h * (1 + (this.step?.low ?? 0)) + py * 2 };
     });
     const top = Math.min(...holes.map((q) => q.y));
