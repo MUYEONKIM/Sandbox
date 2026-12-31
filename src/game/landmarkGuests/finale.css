@@ -1,0 +1,51 @@
+/* 마지막 막의 3D 장면: 손을 댈 자리의 빛 고리와 큰 단추(finale.ts) */
+.finale-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.finale-ring::before {
+  content: '';
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  width: 66px;
+  height: 66px;
+  border: 3px solid #fff0b8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #6b3f14a6, 0 0 16px 6px #ffd76ac0, inset 0 0 0 2px #6b3f14a6, inset 0 0 16px 5px #ffd76a90;
+  animation: finale-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes finale-breathe {
+  50% {
+    transform: scale(1.18);
+    opacity: 0.55;
+  }
+}
+
+/* 게임의 큰 행동 단추(.pickup-hint)와 같은 모양 */
+#hud .view3d button.finale-act {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  min-width: 170px;
+  min-height: 56px;
+  padding: 0 14px;
+  white-space: nowrap;
+  color: var(--paper-light);
+  text-shadow: none;
+  font: 400 20px/26px var(--font-head);
+  border: solid transparent;
+  border-width: 9px 9px 15px;
+  border-image: url('../../ui/skin/act.png') 3 3 5 3 fill / 9px 9px 15px / 0 stretch;
+  image-rendering: pixelated;
+}
+
+#hud .view3d button.finale-act[hidden] {
+  display: none;
+}

@@ -151,7 +151,7 @@ export function mount(options: Options, close: () => void, module: SceneModule) 
         fresh = false;
         canvas.style.visibility = '';
         options.cover?.(true);
-        options.ready?.();
+        options.ready?.(world!, camera);
       }
       raf = world!.idle?.() ? 0 : requestAnimationFrame(frame);
     } catch { fail(); }

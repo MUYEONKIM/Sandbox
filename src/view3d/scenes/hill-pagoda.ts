@@ -172,10 +172,23 @@ export function build(kit: Kit) {
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } });
   const wind = place.noise('bandpass', 420, .5), creak = place.noise('bandpass', 260, 7), rustle = place.noise('highpass', 3200, .6);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { strike(v = 1) { strike(v); }, pull(v: number) { off = v; held = true; }, let() { held = false; } } });
+  // 스스로 당목을 끌어당겼다 놓는다
+  let self = -1;
+  const mark = new V();
   return {
+    guide: {
+      verb: '종 치기',
+      spot: () => held || Math.abs(off) > .05 || Math.abs(vel) > .3 ? null : grip.getWorldPosition(mark),
+      act() { place.touch(); held = true; vel = 0; self = 0; place.note(170, { to: 140, long: .09, gain: .04, wave: 'triangle' }); },
+    },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85, before = off;
+      if (self >= 0) {
+        self += dt;
+        off = smooth(0, .9, self) * .85;
+        if (self > 1.05) { self = -1; held = false; }
+      }
       // 매달린 것이라 놓으면 제 무게로 돌아가 종을 친다
       if (!held) {
         for (let i = 0; i < 4; i++) {

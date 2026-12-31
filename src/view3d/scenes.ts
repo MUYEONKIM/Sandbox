@@ -1,4 +1,15 @@
+import type { Vector3 } from 'three';
 import type { Kit } from './viewer';
+
+/** 손짓을 모르는 사람을 위한 안내. 랜드마크의 마지막 막에서만 쓴다 */
+export interface Guide {
+  /** 큰 단추의 글 */
+  verb: string;
+  /** 지금 손을 댈 자리. 손짓하는 중이면 null */
+  spot(): Vector3 | null;
+  /** 장면이 스스로 손짓한다. 끝에는 kit.acted가 불린다 */
+  act(): void;
+}
 
 export interface World {
   update(t: number, dt: number): void;
@@ -7,6 +18,7 @@ export interface World {
   pause?(): void;
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
+  guide?: Guide;
   dispose(): void;
 }
 

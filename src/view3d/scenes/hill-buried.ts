@@ -110,7 +110,15 @@ export function build(kit: Kit) {
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.8; kit.pitch += dy * 1.6; }, up(tapped, p) { if (tapped) toss(p); } });
   const air = place.noise('lowpass', 260, .6), drip = place.noise('bandpass', 1500, 1.2);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { toss(x: number, y: number) { toss({ x, y } as Vector2); }, seen(v: number) { count = v * 6; pondU.seen.value = v; pondU.lights.value = v; } } });
+  // 가리키는 자리는 물 한가운데보다 안쪽이다: 낮은 화면에서 아래 가운데의 단추에 걸리지 않게
+  const mark = new V(0, level, cz - 1.2);
   return {
+    guide: {
+      verb: '물에 돌 던지기',
+      spot: () => stones.some(s => s.t >= 0) ? null : mark,
+      // 보는 쪽이 어디든 화면 가운데 아래는 물이다
+      act() { place.touch(); toss({ x: 0, y: -.25 } as Vector2); },
+    },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
