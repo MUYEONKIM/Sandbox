@@ -14,6 +14,7 @@ import { ATK, figure, HP, named, rising, shard } from '../trek/parts';
 import { deedOf, skillOf } from './deeds';
 import { ASK, DEF, edges, figureArt, rankTag, gauge, level, num, push, ratio, short, standing, TO } from './parts';
 import { strength } from './loot';
+import { wearing } from './wear';
 import { calm, pageOf, type Page, type Stage } from './stage';
 
 /** 싸움에 들고 가는 자리(전투의 명령 차례). 다섯째는 필살기라 바꿀 수 없다 */
@@ -116,7 +117,7 @@ export function matePage(stage: Stage, first?: string): Page {
   function drawDoes() {
     const h = saga.hero(who)!;
     const ripe = saga.todo(who).rank;
-    $('.ch-does').innerHTML = `${open !== null ? push('shut', '닫기', 2) : push(`feed ${ripe ? '' : 'red'}`, `<i class="ch-bowl"></i>요리 먹이기<em>${h.meals} / ${h.mealMax}</em>`, 5)}${h.grade && h.cost > 0 ? push(`rank ${ripe ? 'red ripe' : ''}`, `등급${shard}<em><b>${h.shards}</b> / ${h.cost}</em>`, 2).replace('</button>', `${ripe ? ASK : ''}</button>`) : ''}`;
+    $('.ch-does').innerHTML = `${open !== null ? push('shut', '닫기', 2) : push(`feed ${ripe ? '' : 'red'}`, `<i class="ch-bowl"></i>요리 먹이기<em class="day">오늘 ${h.meals}/${h.mealMax}</em>`, 5)}${h.grade && h.cost > 0 ? push(`rank ${ripe ? 'red ripe' : ''}`, `등급${shard}<em><b>${h.shards}</b> / ${h.cost}</em>`, 2).replace('</button>', `${ripe ? ASK : ''}</button>`) : ''}`;
   }
   const foods = () => {
     const list = saga.book.foods.filter((f) => f.count > 0).sort((a, b) => b.xp - a.xp);

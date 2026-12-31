@@ -120,10 +120,13 @@ create or replace function public.chapter_boost(roster jsonb, town jsonb)
 returns jsonb language sql stable set search_path='' as $$
  with s as (select public.chapter_setting('grade_pct',4) g,public.chapter_setting('heart_pct',2) h,public.chapter_setting('bonus_most',14) m),
  b as (select k,m,(v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,atk}')::int,0)+case when k='me' then (town->>'atk')::int-100 else 0 end a,
+  coalesce((v#>>'{gear,power,atk}')::int,0) ga,coalesce((v#>>'{gear,power,hp}')::int,0) gp,
   (v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,hp}')::int,0)+case when k='me' then (town->>'hp')::int-100 else 0 end p from jsonb_each(roster) x(k,v),s)
  select jsonb_object_agg(k,jsonb_build_object(
   'atk',1000+(10*m*a+(m+a)/2)/(m+a),
-  'hp',1000+(10*m*p+(m+p)/2)/(m+p))) from b;
+  'hp',1000+(10*m*p+(m+p)/2)/(m+p),
+  -- 장비를 뺀 덤. 화면(play/chapter/wear.ts)이 장비를 끼우면 느는 수를 같은 식으로 센다
+  'plus',jsonb_build_object('atk',a-ga,'hp',p-gp))) from b;
 $$;
 create or replace function public.chapter_stats(who text, lvl integer, boost jsonb)
 returns jsonb language sql stable set search_path='' as $$
@@ -143,7 +146,10 @@ returns jsonb language sql stable set search_path='' as $$
  select jsonb_object_agg(r.k,public.chapter_level(r.k,coalesce(l.level,1),coalesce(l.xp,0),c.cap,boost->r.k)||jsonb_build_object(
   'id',r.k,'name',coalesce(r.v->>'name',h.name),
   -- chapter_rules가 hero_scale에 넣는 두 백분율. 화면이 기술의 수를 싸움과 같게 적는다
-  'mul',jsonb_build_object('atk',6*(z.st->>'atk')::int,'hp',((z.st->>'hp')::int*100+h.hp/2)/h.hp),'grade',r.v->'grade','cap',c.cap,
+  'mul',jsonb_build_object('atk',6*(z.st->>'atk')::int,'hp',((z.st->>'hp')::int*100+h.hp/2)/h.hp),
+  'bare',(select jsonb_build_object('base',jsonb_build_object('atk',g.atk*power(1+g.atk_up/10000.0::float8,coalesce(l.level,1)-1),'hp',g.hp*power(1+g.hp_up/10000.0::float8,coalesce(l.level,1)-1)),
+    'plus',boost->r.k->'plus','most',public.chapter_setting('bonus_most',14)) from public.content_chapter_growth g where g.hero=r.k),
+  'grade',r.v->'grade','cap',c.cap,
   'up',case when r.k<>'me' and (r.v->>'level')::int<5 then (select jsonb_build_object('grade',g.label,'cap',public.chapter_cap(g.grade))
     from public.content_hero_ranks g where g.grade=(r.v->>'level')::int+1) end,
   'next',public.chapter_stats(r.k,least(140,coalesce(l.level,1)+1),boost->r.k),
@@ -400,17 +406,17 @@ begin
  if won=0 and tried>0 and cardinality(e.hints)>0 then
   select e.hints[1+count(*)%cardinality(e.hints)] into hint from public.player_chapter_runs x where x.player=uid and x.chapter=p.chapter and x.no=p.no and x.status='lost' and x.id<>p.id;
  end if;
+ -- 보통 싸움에서 졌고 그 싸움에 큰 공격을 하는 적이 있으면 끊는 법을 알려 준다
+ if won=0 and tried>0 and cardinality(e.hints)=0 and exists(select from public.content_trip_foes t
+   where e.fights->p.at->'foes' ? t.id and t.moves @> '[{"t":"big"}]') then
+  hint:='붉은 예고는 큰 공격입니다. 때려서 주황 눈금을 모두 없애면 끊을 수 있습니다.';
+ end if;
  p.stage:='end';
  p.got:=jsonb_build_object('won',won>0 and won=tried,'stars',public.chapter_stars(case when won>0 then bits else 0 end),'had',public.chapter_stars(old.stars),'turns',p.turns,'limit',e.turns,
   'heroes',people,'shards',shards,'gear',gear,'foods',dishes,'opened',jsonb_build_object('episode',next_,'chapter',opened),'joined',joined,'after',tale,
   'level',(p.chapter-1)*10+p.no,'mean',levels/cardinality(p.team),'lowest',lowest,'hint',hint,'wins',won,'tried',tried);
  return p;
 end $$;
- -- 보통 싸움에서 졌고 그 싸움에 큰 공격을 하는 적이 있으면 끊는 법을 알려 준다
- if won=0 and tried>0 and cardinality(e.hints)=0 and exists(select from public.content_trip_foes t
-   where e.fights->p.at->'foes' ? t.id and t.moves @> '[{"t":"big"}]') then
-  hint:='붉은 예고는 큰 공격입니다. 때려서 주황 눈금을 모두 없애면 끊을 수 있습니다.';
- end if;
 
 -- 에피소드가 열렸는지: 앞의 것을 이겼다
 create or replace function public.chapter_opened(uid uuid, chapter integer, no integer)

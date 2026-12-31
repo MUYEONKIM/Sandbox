@@ -33,6 +33,8 @@ export interface ChapterHero extends ChapterLevel {
   name: string;
   /** 싸움이 기술의 바탕 값에 곱하는 두 백분율(공격 쪽, 체력 쪽). 장비의 효과는 들지 않는다 */
   mul: { atk: number; hp: number };
+  /** 장비를 견줄 때의 셈거리(play/chapter/wear.ts): 레벨만의 값(반올림 전), 장비를 뺀 덤의 합(천분율이 되기 전의 백분율), 덤의 끝 */
+  bare: { base: { atk: number; hp: number }; plus: { atk: number; hp: number }; most: number };
   /** 나에게는 없다 */
   grade: HeroGrade | null;
   /** 지금 오를 수 있는 가장 높은 레벨 */
