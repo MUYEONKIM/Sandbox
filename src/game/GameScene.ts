@@ -1889,6 +1889,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 그 자리에 닿는 길이 없었으면 비춰 보인다 */
   private glanceUnless(goal: Tile, place: Tile & { lift: number }) {
     const end = this.routeGoal ?? this.me.tile;
+    if (this.npcGoal && inTalkRange(this.npcGoal.spec, end)) return;
     if (this.road || Math.max(Math.abs(end.x - goal.x), Math.abs(end.y - goal.y)) < 2) return;
     this.clearRoute();
     this.lookAt(place);

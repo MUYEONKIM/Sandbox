@@ -1,6 +1,7 @@
 import './finale.css';
 import { journeyActs, journeyReplay, journeyStep, type JourneyStep } from '../../net/guestJourney';
 import { heartBook, type HeartLine, type HeartScene } from '../../net/heartScene';
+import { loadNpcContent } from '../../net/npcContent';
 import { guestTodos } from '../../net/landmarkEvents';
 import { openHeartReplay } from '../../ui/heartScene';
 import { Modal } from '../../ui/modal';
@@ -24,14 +25,16 @@ interface Host {
 type Picks = Record<string, string>;
 type Speaker = { id: string; speaker?: string; clear?: number; join?: HeartScene['join'] };
 
-function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: string) {
+async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: string) {
   if (!host.alive()) return null;
   if (!script.length) return {};
   const npc = person.speaker ?? person.id;
+  const name = npc !== person.id && (await loadNpcContent([npc]))?.get(npc);
+  if (!host.alive()) return null;
   return new Promise<Picks | null>(resolve => {
     const modal = openHeartReplay(host.parent, {
       npc, seq: 0, title: '', slot: 'any', backdrop: null, script, flags: {}, memory: {},
-      cast: { [npc]: '???' }, again: false, ending: false, join: person.join,
+      cast: { [npc]: name || '???' }, again: false, ending: false, join: person.join,
     }, {
       still: backdrop ? undefined : host.still, backdrop, me: host.me, slot: heartBook.slotNow(),
       portraitOf: id => backdrop ? undefined : storyPortrait(id), fond: () => true,

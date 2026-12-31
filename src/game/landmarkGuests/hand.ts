@@ -1,3 +1,4 @@
+import '../landmarkEvents/stage.css';
 import './hand.css';
 import { reveal, type Reveal } from '../landmarkEvents/reveal';
 import { assetUrl } from '../../assetUrl';
