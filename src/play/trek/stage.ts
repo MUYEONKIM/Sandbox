@@ -45,9 +45,12 @@ export const failText = (e: unknown) => (e instanceof TripError && e.message !==
 
 /** 별로 얻은 갈래까지 더한 가방(rules.gifts의 id). 전투의 셈이 보는 것과 같다 */
 export const bagOf = (run: TrekView) => [...run.bag, ...run.team.flatMap((m) => (m.fork ? [`${m.tier >= 3 ? 'r_' : 'u_'}${m.fork}`] : []))];
+/** 판과 땅마다 다른 수(0이 아니다). 지도의 칸이 판마다 다르게 어긋난다 */
+const mixOf = (key: string) => [...key].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 1 || 1;
 /** 지도와 셈이 보는 꼴. 지도의 얼굴 셋은 이번에 싸울 사람들이다 */
 export function roadRun(run: TrekView, front: readonly string[]): RoadRun & GrowthRun {
   return {
+    mix: mixOf(`${run.id}:${run.land}`),
     land: run.land, road: run.road, at: run.at, path: run.path, next: run.next, party: [...front], bag: bagOf(run), pal: undefined,
     hp: Object.fromEntries(run.team.map((m) => [m.id, { hp: m.hp, max: m.max }])),
     pow: Object.fromEntries(run.team.map((m) => [m.id, m.pow])),

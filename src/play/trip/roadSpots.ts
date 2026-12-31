@@ -20,6 +20,8 @@ export const CLEAR = 0.52;
 /** 길이 적어도 이만큼은 보인다(px) */
 const SEEN = 24;
 const SHIFTS = [0, -0.12, 0.12, -0.2, 0.2, -0.28, 0.28];
+/** 판마다 다른 지도(mix)에서 더 멀리 밀어 볼 자리 */
+const WIDER = [...SHIFTS, -0.36, 0.36];
 const SQUEEZE = [1, 0.8];
 const SIZES = [1, 0.9, 0.8, 0.7, 0.6];
 
@@ -77,9 +79,12 @@ export function scrollOf(W: number): Scroll {
   return { size, step, top, boss, court: top + step * 6 + boss + step * 0.62 };
 }
 
-export function roadSpots(road: readonly RunNode[], W: number, { size: most, step, top, boss, court }: Scroll): Map<number, Spot> {
+export function roadSpots(road: readonly RunNode[], W: number, { size: most, step, top, boss, court }: Scroll, mix = 0): Map<number, Spot> {
+  // mix가 있으면 판마다 좌우가 뒤집히고, 층마다 가려는 쪽이 있고, 칸마다 더 어긋난다. 겹치지 않게 하는 셈은 같다
+  const flip = mix > 0 && odd(1, mix) < 0.5 ? -1 : 1;
+  const [wide, high] = mix ? [0.24, 0.4] : [0.08, 0.16];
   const spread = W * (W < 600 ? 0.94 : W < 900 ? 0.86 : 0.78);
-  const floors = Array.from({ length: 7 }, (_, f) => road.filter((n) => n.floor === f + 1).sort((a, b) => a.col - b.col));
+  const floors = Array.from({ length: 7 }, (_, f) => road.filter((n) => n.floor === f + 1).sort((a, b) => (a.col - b.col) * flip));
   let best: Row[] = [];
   let least = Infinity;
   for (const k of SIZES) {
@@ -88,15 +93,16 @@ export function roadSpots(road: readonly RunNode[], W: number, { size: most, ste
       const y = top + step * f;
       const gap = spread / row.length;
       const out: Row[] = [];
+      const want = mix ? (odd(f + 50, mix) - 0.5) * 0.7 : 0;
       for (const q of row.length === 2 ? SQUEEZE : [1])
-        for (const s of SHIFTS) {
+        for (const s of mix ? WIDER : SHIFTS) {
           const spots = row.map((n, i): Spot => {
             const own = Math.min(size, gap / WIDE) * (n.kind === 'elite' ? 1.1 : 1);
-            const x = W / 2 + gap * q * (i + 0.5 - row.length / 2) + gap * (s + (odd(n.id) - 0.5) * 0.08);
+            const x = W / 2 + gap * q * (i + 0.5 - row.length / 2) + gap * (s + (odd(n.id, mix) - 0.5) * wide);
             const edge = own * 0.66;
-            return { at: [Math.min(W - edge, Math.max(edge, x)), y + (odd(n.id, 3) - 0.5) * step * 0.16], size: own };
+            return { at: [Math.min(W - edge, Math.max(edge, x)), y + (odd(n.id, 3 + mix) - 0.5) * step * high], size: own };
           });
-          let cost = Math.abs(s) * 6 + (1 - q) * 10;
+          let cost = Math.abs(s - want) * (mix ? 60 : 6) + (1 - q) * 10;
           for (let i = 1; i < spots.length; i++) if (!apart(spots[i - 1], spots[i])) cost += 1000;
           out.push({ spots, cost });
         }

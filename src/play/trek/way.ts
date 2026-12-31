@@ -82,10 +82,12 @@ export function wayPage(stage: Stage): Page {
         e.preventDefault();
         return map.push(up);
       }
-      const at = map.open.indexOf(root.activeElement as HTMLButtonElement);
-      if (!map.open.length || (!side && (e.key !== 'Enter' || e.repeat || root.activeElement))) return;
+      // 판마다 좌우가 뒤집히므로 보이는 차례로 옮긴다
+      const open = [...map.open].sort((a, b) => a.offsetLeft - b.offsetLeft);
+      const at = open.indexOf(root.activeElement as HTMLButtonElement);
+      if (!open.length || (!side && (e.key !== 'Enter' || e.repeat || root.activeElement))) return;
       e.preventDefault();
-      const to = map.open[at < 0 ? (side < 0 ? map.open.length - 1 : 0) : (at + side + map.open.length) % map.open.length];
+      const to = open[at < 0 ? (side < 0 ? open.length - 1 : 0) : (at + side + open.length) % open.length];
       to.focus({ preventScroll: true });
       map.show(+to.dataset.id!);
     },
