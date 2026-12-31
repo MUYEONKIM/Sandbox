@@ -143,9 +143,9 @@ export interface NpcTalkOptions {
   ai?: NpcTalkAi;
   /**
    * 평소 대화보다 먼저 보일 것(하트 이벤트 장면, 2026-12-24 ui/heartScene.ts). 그동안 하트와 단추 줄을 감추고 점수 오름은 끝난 뒤에 보인다.
-   * 끝나면(보일 것이 없었어도) 인물과 배경을 되돌리고 평소 대화가 이어진다. place: 선택지를 붙인 뒤 자리를 다시 잼
+   * 장면을 끝까지 보였으면 true를 주고 창이 닫힌다. 보일 것이 없었으면 인물과 배경을 되돌리고 평소 대화가 이어진다. place: 선택지를 붙인 뒤 자리를 다시 잼
    */
-  intro?: (screen: VnScreen, box: HTMLElement, alive: () => boolean, place: () => void) => Promise<void>;
+  intro?: (screen: VnScreen, box: HTMLElement, alive: () => boolean, place: () => void) => Promise<boolean>;
   /** 오늘 이 NPC의 부탁(없으면 평소 인사말) */
   favor?: NpcTalkFavor;
   /** 첫마디가 나에게 묻는 말이면 고를 답(부탁이 있으면 쓰지 않음) */
@@ -390,7 +390,7 @@ export function openNpcTalk(root: HTMLElement, options: NpcTalkOptions): NpcTalk
     const play = options.intro;
     void Promise.resolve()
       .then(() => play(screen, box, () => modal.isOpen, () => place()))
-      .then(done, done);
+      .then((ended) => (ended ? modal.close() : done()), done);
   } else {
     showLines();
     showFavor();

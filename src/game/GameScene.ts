@@ -11788,14 +11788,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.myMate.note || !quests.book?.marks[id]) return undefined;
       return async (screen, box, alive, place) => {
         // 처음 말을 건 사람만 친밀도 줄이 생기기를 기다린다
+    if (result) void this.afterQuest(scene.quest);
         if (this.affinity.pointsOf(id) === null) await this.affinity.settled(id);
         const scene = await quests.open(id, 'talk');
-        if (!scene || !alive()) return;
+        if (!scene || !alive()) return false;
         for (const other of Object.keys(scene.cast)) storyPortrait(other);
         const options = { brisk: true, me: this.session.profile.nickname, slot: heartBook.slotNow(), portraitOf: storyPortrait,
           fond: (npc: string) => fondOf(npc)(), alive, place };
         const picks = await playHeartScene(screen, box, scene, options);
-        if (!picks) return;
+        if (!picks) return false;
         const result = await quests.next(scene, picks);
         if (!result && alive()) await heartNote(screen, '저장하지 못했습니다', alive);
         if (result?.script && alive()) await playHeartScene(screen, box, { ...scene, script: result.script }, options);
@@ -11803,11 +11804,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     return async (screen, box, alive, place) => {
       const scene = await heartBook.ready(id);
-      if (!scene || !alive()) return;
+      if (!scene || !alive()) return false;
       const me = this.session.profile.nickname;
       const slot = scene.slot === 'any' ? heartBook.slotNow() : scene.slot;
       const picks = await playHeartScene(screen, box, scene, { me, slot, portraitOf: npcPortrait, fond: (npc) => fondOf(npc)(), alive, place });
-      if (!picks) return;
+        if (result) void this.afterQuest(scene.quest);
+        return true;
+      if (!picks) return false;
       const decor = await heartBook.done(scene, picks);
       const name = decor && Object.hasOwn(BLOCKS, decor) ? BLOCKS[decor as BlockId].name : '';
       // 받침이 있으면 '을', 없으면 '를'
@@ -11822,6 +11825,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
     const scene = await heartBook.again(npc, seq);
+      return true;
     if (!scene || this.npcTalk || anyModalOpen()) return;
     this.keys.releaseDirections();
     openHeartReplay(root, scene, {
@@ -11880,7 +11884,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.hud.toast(`+${goldText(earned)}`);
       void this.economy.refreshDiscountsAgain();
     });
-    const { lines, asked } = this.opening(id, !!intro || !!favor, () => [this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow())]);
+    const { lines, asked } = this.opening(id, !!intro || !!favor, () => [this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow(), !start.first && this.sharedQuest(id))]);
     this.keys.releaseDirections();
     handle = openNpcTalk(root, {
       title: npc.spec.name,
@@ -11925,6 +11929,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
+  /** 그 사람이 나온 부탁을 하는 중이거나 끝냈다 */
+  private sharedQuest(id: string) {
+    const { active = [], done = [] } = quests.book ?? {};
+    return [...active, ...done].some((q) => Object.hasOwn(q.cast, id));
+  }
+
+  /** 부탁의 장면이 끝났다: 남은 일이 있으면 지금 가는 일로 두고(걷지는 않는다), 다 했으면 한 줄로 알린다 */
+  private async afterQuest(id: string) {
+    await quests.fresh;
+    const next = quests.book?.active.find((q) => q.id === id);
+    if (next) return this.aimQuest(next, false);
+    const ended = quests.book?.done.find((q) => q.id === id);
+    if (ended) this.hud.toast(ended.title, '부탁을 마쳤습니다');
+  }
+
   private snowing() {
     return SNOW_MAPS.has(this.mapId);
   }
