@@ -12,7 +12,6 @@
 #hud .modal.lm-lock {
   position:relative; width:min(86vw,620px,calc(100dvh - 190px)); height:auto; aspect-ratio:1; inset:auto; margin-top:14px;
 }
-.lm-solved .lm-view { animation:lm-open .8s ease-out reverse forwards }
 /* 읽을거리: 찢어진 종이 한 장을 글의 크기에 맞춘다(종이 그림은 stage.ts가 단다) */
 #hud .modal.lm-paper {
   width:auto; max-width:min(94vw,680px); height:auto; max-height:94vh; border:0; box-shadow:none;
@@ -33,7 +32,6 @@
 #hud .modal-backdrop.lm-dialogue { background:rgb(10 13 28 / 12%) }
 #hud .lm-dialogue .vn-stage { background:none }
 #hud .lm-dialogue .vn-choices { justify-content:flex-start; padding-top:10vh }
-@keyframes lm-open { from { clip-path:inset(49% 30%) } to { clip-path:inset(0) } }
 .lm-stage button,.lm-bench > .lm-close { font:inherit; padding:12px 16px; background:#121b2dea; color:#fff6db; border:1px solid #b89c66; cursor:pointer }
 .lm-stage .lm-close,.lm-bench > .lm-close { position:absolute; right:12px; top:12px; z-index:2; font:var(--t-title); min-width:44px; min-height:44px }
 .lm-line { position:relative; max-width:min(450px,80vw); padding:22px; white-space:pre-line; line-height:2; text-align:center; word-break:keep-all; background:#111c2eea; border-block:2px solid #ba9961 }
@@ -54,4 +52,125 @@
 /* 장치 위아래의 한 줄과 단추(coach.ts)가 들 자리 */
 @media (max-height:480px) {
   #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 134px)); box-shadow:0 0 0 2px #26140a,0 0 0 5px #b57f38,0 0 0 7px #26140a }
+}
+
+/* 손으로 하는 놀이. 좁은 화면에서도 두 접시와 손도장 색을 모두 고를 수 있다. */
+.lm-play .lm-view { image-rendering:auto }
+.lm-play .play-fill { filter:blur(12px) brightness(.6); transform:scale(1.1) }
+.lm-play .play-table {
+  inset:50% auto auto 50%;
+  width:max(100%,min(160dvh,var(--fit,130vw))); height:auto; aspect-ratio:1.6;
+  transform:translate(-50%,-50%);
+}
+@media (max-aspect-ratio: 4/5) {
+  .lm-play .play-table { mask-image:linear-gradient(transparent,#000 12% 87%,transparent) }
+}
+#hud .lm-play .play-dish {
+  position:absolute; min-width:44px; min-height:44px; transform:translate(-50%,-50%);
+  background:none; padding:0; border-radius:50%; border:2px solid #ffe097;
+  box-shadow:0 0 0 2px #462407cc,0 0 14px #ffa516a8;
+}
+#hud .lm-play .play-dish:active { filter:brightness(1.2); background:#ffde6625 }
+.play-wall {
+  --size:min(14vw,17dvh,124px);
+  position:absolute; top:13%; width:min(88vw,720px); bottom:calc(90px + min(30vw,142px));
+  display:grid; place-items:center;
+}
+.lm-play.play-pair .act-bar { gap:0; justify-content:flex-start }
+.lm-play.play-pair .act-bar i { width:50% }
+.lm-play.play-last .act-bar::before { content:""; width:50%; background:#ffc545 }
+.play-others {
+  position:absolute; inset:0; display:grid; grid-template-columns:repeat(6,1fr);
+  grid-template-rows:1fr 1fr var(--size) 1fr 1fr; place-items:center;
+}
+.play-others::before { content:""; grid-area:3/1/4/7 }
+.play-print {
+  width:100%; aspect-ratio:1; pointer-events:none;
+  mask-image:url('/landmark-events/hands.webp'); mask-size:200% 200%;
+}
+.play-others .play-print { width:auto; height:95%; max-width:min(10vw,72px); max-height:min(10vw,72px) }
+#hud .lm-play .play-slot {
+  position:relative; width:var(--size); aspect-ratio:1; padding:6px;
+  border:3px dashed #ffecbd; border-radius:50%; background:#260d0766;
+}
+.play-slot .play-print { opacity:.62 }
+#hud .lm-play.lm-ended .play-slot { background:none; border:0; padding:0 }
+.lm-ended .play-slot .play-print { opacity:1; animation:play-stamp .42s ease-out }
+@keyframes play-stamp { from { transform:scale(1.5); opacity:.4 } }
+.play-palette {
+  position:absolute; bottom:90px; display:grid; justify-items:center; gap:8px;
+  --swatch:clamp(44px,min(14vw,10dvh),64px);
+}
+.play-shapes,.play-colors { display:flex; gap:6px }
+#hud .play-palette button {
+  width:var(--swatch); height:var(--swatch); padding:3px;
+  border:2px solid #976c41; background:#2d160eee; border-radius:50%;
+}
+#hud .play-palette .play-color { background:var(--pigment); box-shadow:inset 0 0 0 4px #301d12 }
+#hud .play-palette button[aria-pressed=true] {
+  border-color:#ffeeba; box-shadow:0 0 0 2px #542d0e,0 0 12px #ffb838,inset 0 0 0 3px #361d10;
+}
+@media (max-height:520px) {
+  .play-palette { grid-template-columns:auto auto; gap:20px; bottom:62px }
+  .play-wall { top:56px; bottom:112px; --size:min(14vw,15dvh) }
+}
+@media (max-width:480px) {
+  .play-wall { --size:28vw; width:96vw }
+  .play-others { grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(6,1fr) }
+  .play-others::before { grid-area:3/2/5/5 }
+  .play-others .play-print { max-width:18vw; max-height:18vw }
+  .lm-play .act-how { padding-inline:11px; max-width:calc(100% - 120px) }
+  .lm-play .act-how-text { font-size:min(4.25vw,17px) }
+}
+
+#hud .lm-play .play-key, #hud .lm-play .play-star {
+  position:absolute; transform:translate(-50%,-50%); padding:0;
+  border:0; border-radius:42%; background:none; touch-action:none;
+}
+#hud .lm-play .play-key.played {
+  background:radial-gradient(ellipse closest-side,#fff4af88,transparent);
+  box-shadow:0 0 20px #ffe985a1,inset 0 0 16px #ffde768c;
+}
+.lm-ended .play-key.played::after {
+  content:""; position:absolute; inset:-62% 6% 40%; pointer-events:none;
+  background:radial-gradient(ellipse closest-side,#ffe49acf,transparent);
+  animation:play-chime 2.2s ease-in-out infinite alternate;
+}
+@keyframes play-chime { to { transform:translateY(-24%); opacity:.32 } }
+.play-sky {
+  position:absolute; width:min(73vw,74dvh); height:calc(100% - 230px);
+  touch-action:none;
+}
+.play-sky svg { position:absolute; width:100%; height:100%; overflow:visible; stroke:#ffd98d; stroke-width:3px; filter:drop-shadow(0 0 3px #ffa94e) }
+#hud .lm-play .play-star {
+  width:44px; height:44px;
+  background:radial-gradient(closest-side,white 15%,#fff9b8 23%,#ffde7373 36%,transparent);
+}
+.play-star::before {
+  content:""; position:absolute; inset:12%; background:#fffae0;
+  clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
+}
+.lm-ended .play-sky svg { stroke:#fffcd4; filter:drop-shadow(0 0 8px #ffcc75) }
+
+/* 안개가 걷힌 산과 불이 켜진 등대를 두 번째 손짓 동안에도 유지한다. */
+.play-distance:not(.play-last) .lm-reveal > .lm-reveal,
+.play-distance.play-last .lm-view::after {
+  mask-image:linear-gradient(black calc(var(--horizon) - 3%),transparent var(--horizon));
+}
+.play-distance.play-last .lm-view::after {
+  content:""; position:absolute; inset:0;
+  background-image:var(--far); background-position:inherit; background-size:inherit; background-repeat:no-repeat;
+}
+
+/* 세로 화면에서는 손을 놓은 자리에서 물러나 완성된 물건을 보여 준다. */
+@media (max-aspect-ratio:4/5) {
+  .lm-ended.play-pair .lm-view::before, .lm-ended.play-pair .lm-view::after {
+    content:""; position:absolute; inset:0;
+    background: center/cover no-repeat; background-image:inherit;
+  }
+  .lm-ended.play-pair .lm-view::before { filter:blur(12px) brightness(.62); transform:scale(1.1) }
+  .lm-ended.play-pair .lm-view::after {
+    margin:auto; height:96.875vw; background-size:155vw auto;
+    mask-image:linear-gradient(transparent,#000 8% 92%,transparent);
+  }
 }

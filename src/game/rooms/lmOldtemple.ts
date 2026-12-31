@@ -45,6 +45,9 @@ export const OLDTEMPLE_ROOMS = {
       ['land/o-dig', 3, 17, 3, 2], ['ruin/o-tools', 6, 18, 1, 1], ['ruin/o-tools', 7, 17, 1, 1],
       ['ruin/o-relic', 4, 15, 1, 1], ['ruin/o-relic', 6, 7, 1, 1], ['ruin/o-relic', 17, 4, 1, 1],
       ['land/o-fount', 7, 13, 2, 2],
+      ['land/cv-handslab', 15, 12, 1, 1],
+      ['ruin/cv-paint', 4, 20, 1, 1],
+      ['land/cv-handslab', 17, 16, 1, 1],
     ],
     spots: [
       { id: 'idol', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -62,6 +65,10 @@ export const OLDTEMPLE_ROOMS = {
       { id: 'find-1', x: 22, y: 8, stand: [23, 8], face: 'NW' },
       { id: 'find-2', x: 10, y: 15, stand: [10, 16], face: 'NE' },
       { id: 'find-3', x: 11, y: 6, stand: [11, 7], face: 'NE' },
+      { id: 'event-idol', x: 15, y: 12, stand: [15, 13], face: 'NE' }, // 문턱의 손자국
+      { id: 'event-dig', x: 4, y: 20, stand: [4, 21], face: 'NE' }, // 손도장
+      { id: 'event-seat', x: 17, y: 16, stand: [18, 16], face: 'NW' }, // 나란한 손도장
+      { id: 'event-fount', x: 6, y: 16, stand: [7, 16], face: 'NW' }, // 문턱의 제비꽃
     ],
   },
   lm_cloister: {
@@ -97,12 +104,16 @@ export const OLDTEMPLE_ROOMS = {
       ['ruin/f-lotus', 5, 6, 1, 1], ['ruin/f-lotus', 12, 10, 1, 1], ['ruin/f-lotus', 10, 4, 1, 1],
       ['ruin/o-slab', 2, 9, 1, 1], ['ruin/o-slab', 13, 3, 1, 1], ['ruin/o-slab', 10, 13, 1, 1],
       ['ruin/o-brazier', 4, 10, 1, 1], ['ruin/o-brazier', 13, 6, 1, 1],
+      ['land/o-relief', 9, 10, 3, 1],
+      ['land/cv-handslab', 8, 5, 1, 1],
     ],
     spots: [
       { id: 'spring', x: 8, y: 8, stand: [8, 9], face: 'NE' },
       { id: 'vessel', x: 6, y: 8, stand: [6, 9], face: 'NE' },
       { id: 'stonebench', x: 12, y: 4, stand: [12, 5], face: 'NE' },
       { id: 'lotus', x: 12, y: 10, stand: [12, 11], face: 'NE' },
+      { id: 'event-lotus', x: 11, y: 10, stand: [11, 11], face: 'NE' }, // 움직이는 벽화
+      { id: 'event-spring', x: 8, y: 5, stand: [8, 6], face: 'NE' }, // 햇빛 받은 손
     ],
   },
   lm_relics: {
@@ -147,6 +158,9 @@ export const OLDTEMPLE_ROOMS = {
       { id: 'brush', x: 10, y: 6, stand: [11, 6], face: 'NW' },
       { id: 'relic', x: 8, y: 9, stand: [8, 10], face: 'NE' },
       { id: 'notes', x: 8, y: 2, stand: [9, 2], face: 'NW' },
+      { id: 'event-relic', x: 11, y: 9, stand: [11, 10], face: 'NE' }, // 돌판
+      { id: 'event-notes', x: 5, y: 6, stand: [6, 6], face: 'NW' }, // 깨진 돌판
+      { id: 'event-pit', x: 13, y: 9, stand: [13, 10], face: 'NE' }, // 떨어진 돌판
     ],
   },
 } satisfies Record<string, RoomDef>;

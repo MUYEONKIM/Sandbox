@@ -23,12 +23,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/u-signal', 'tilt'],
-  2: ['ruin/f-cloudlet', 'rise'],
-  3: ['ruin/u-basket', 'grow'],
-  5: ['ruin/u-wheel', 'light'],
-  6: ['ruin/u-lamp', 'light'],
-  10: ['ruin/n-ring', 'tilt', '잡기'],
-  13: ['ruin/i-cotton', 'fall'],
-  14: ['ruin/u-basket', 'rise', '올리기'],
+  1: ['ruin/u-signal', 'tilt', undefined, { do:'hold', direction:'out', how:'검표기 손잡이를 꾹 누르세요', at:[[.61,.25]] }],
+  2: ['ruin/f-cloudlet', 'rise', undefined, { do:'turn', direction:'up', how:'기적의 밸브를 돌리세요', at:[[.38,.49]] }],
+  3: ['ruin/u-basket', 'grow', undefined, { do:'page', direction:'down', how:'짐칸 덮개를 아래로 여세요', at:[[.51,.45],[.51,.74]] }],
+  5: ['ruin/u-wheel', 'light', undefined, { watch:[['light',.5,.49],['glint',.57,.65]] }],
+  6: ['ruin/u-lamp', 'light', undefined, { watch:[['sweep',.5,.52]] }],
+  10: ['ruin/n-ring', 'tilt', '잡기', { do:'pull', direction:'left', how:'손잡이를 왼쪽으로 당기세요', at:[[.51,.49],[.31,.71]] }],
+  13: ['ruin/i-cotton', 'fall', undefined, { watch:[['shimmer',.28,.48]], grow:[[.27,.44]], focus:[.28,.5] }],
+  14: ['ruin/u-basket', 'rise', '올리기', { do:'place', direction:'up', how:'가방을 짐칸에 올리세요', at:[[.41,.63],[.4,.22]] }],
 };

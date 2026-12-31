@@ -48,6 +48,9 @@ export const WORLDTREE_ROOMS = {
       ['ruin/wt-daisy', 17, 4, 1, 1], ['ruin/wt-daisy', 21, 9, 1, 1], ['ruin/wt-daisy', 20, 14, 1, 1],
       ['ruin/wt-daisy', 5, 18, 1, 1], ['ruin/wt-daisy', 7, 14, 1, 1], ['ruin/wt-daisy', 2, 4, 1, 1],
       ['ruin/wt-daisy', 9, 18, 1, 1],
+      ['land/wt-leaf', 12, 12, 3, 2],
+      ['land/wt-leaf', 16, 8, 3, 2],
+      ['land/cl-oldnest', 5, 0, 2, 2],
     ],
     spots: [
       { id: 'seed', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -65,6 +68,10 @@ export const WORLDTREE_ROOMS = {
       { id: 'find-1', x: 20, y: 9, stand: [20, 10], face: 'NE' },
       { id: 'find-2', x: 9, y: 15, stand: [9, 16], face: 'NE' },
       { id: 'find-3', x: 12, y: 6, stand: [12, 7], face: 'NE' },
+      { id: 'event-nuts', x: 13, y: 2, stand: [13, 3], face: 'NE' }, // 안쪽 벽
+      { id: 'event-seed', x: 14, y: 12, stand: [15, 12], face: 'NW' }, // 잎맥
+      { id: 'event-lamp', x: 18, y: 9, stand: [19, 9], face: 'NW' }, // 빛나는 잎맥
+      { id: 'event-basket', x: 6, y: 1, stand: [6, 2], face: 'NE' }, // 기운 둥지
     ],
   },
   lm_rings: {
@@ -101,12 +108,17 @@ export const WORLDTREE_ROOMS = {
       ['ruin/wt-jar', 2, 7, 1, 1], ['ruin/wt-jar', 9, 3, 1, 1], ['ruin/wt-basket', 3, 9, 1, 1],
       ['ruin/wt-basket', 11, 12, 1, 1], ['ruin/wt-daisy', 5, 6, 1, 1], ['ruin/wt-daisy', 9, 12, 1, 1],
       ['ruin/wt-daisy', 14, 6, 1, 1], ['ruin/wt-daisy', 8, 3, 1, 1],
+      ['ruin/wt-knob', 3, 0, 1, 1],
+      ['ruin/wt-knob', 11, 10, 1, 1],
     ],
     spots: [
       { id: 'rings', x: 8, y: 7, stand: [8, 8], face: 'NE' },
       { id: 'sprout', x: 6, y: 2, stand: [6, 3], face: 'NE' },
       { id: 'light', x: 12, y: 10, stand: [12, 9], face: 'SW' },
       { id: 'jar', x: 2, y: 7, stand: [2, 8], face: 'NE' },
+      { id: 'event-rings', x: 6, y: 11, stand: [7, 11], face: 'NW' }, // 나이테
+      { id: 'event-sprout', x: 3, y: 0, stand: [4, 0], face: 'NW' }, // 뿌리
+      { id: 'event-light', x: 11, y: 10, stand: [11, 11], face: 'NE' }, // 뿌리의 물줄기
     ],
   },
   lm_nest: {
@@ -143,12 +155,16 @@ export const WORLDTREE_ROOMS = {
       ['ruin/wt-lamp', 15, 9, 1, 1], ['ruin/wt-stool', 8, 11, 1, 1], ['ruin/wt-stool', 10, 11, 1, 1],
       ['ruin/wt-daisy', 6, 6, 1, 1], ['ruin/wt-daisy', 9, 12, 1, 1], ['ruin/wt-daisy', 12, 9, 1, 1],
       ['ruin/wt-daisy', 3, 7, 1, 1], ['ruin/wt-daisy', 13, 12, 1, 1], ['ruin/wt-daisy', 11, 2, 1, 1],
+      ['land/cl-oldnest', 9, 2, 2, 2],
     ],
     spots: [
       { id: 'nest', x: 8, y: 6, stand: [8, 5], face: 'SW' },
       { id: 'egg', x: 13, y: 3, stand: [13, 2], face: 'SW' },
       { id: 'kernel', x: 12, y: 10, stand: [12, 11], face: 'NE' },
       { id: 'hamper', x: 7, y: 10, stand: [7, 11], face: 'NE' },
+      { id: 'event-nest', x: 9, y: 3, stand: [9, 4], face: 'NE' }, // 둥지
+      { id: 'event-kernel', x: 14, y: 11, stand: [13, 11], face: 'SE' }, // 나무 키우기
+      { id: 'event-egg', x: 5, y: 2, stand: [6, 2], face: 'NW' }, // 연둣빛 새눈
     ],
   },
 } satisfies Record<string, RoomDef>;

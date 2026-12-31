@@ -95,6 +95,119 @@
   72% { opacity:1; transform:translateY(45%) scale(1.13,1.55) }
   92%,100% { opacity:0; transform:translateY(485%) scale(.86,1.17) }
 }
+.lm-flicker, .lm-blink {
+  width:29%;
+  aspect-ratio:1;
+  background:radial-gradient(closest-side,#fff5aeeb,#ff9a37ac 24%,#ff5a0c59 53%,transparent);
+  animation:lm-fire 1.27s ease-in-out infinite;
+}
+@keyframes lm-fire {
+  0%,100% { opacity:.45; transform:translate(-50%,-50%) scale(.68,.83) }
+  24%,73% { opacity:1; transform:translate(-50%,-57%) scale(.97,1.13) }
+  49% { opacity:.6; transform:translate(-48%,-47%) scale(.82,.68) }
+  88% { opacity:.85; transform:translate(-51%,-53%) }
+}
+.lm-blink { width:19%; animation:lm-beacon 2.7s ease-in-out infinite }
+@keyframes lm-beacon {
+  0%,34%,62%,100% { opacity:0; transform:translate(-50%,-50%) scale(.22) }
+  15%,47% { opacity:1; transform:translate(-50%,-50%) }
+}
+.lm-sweep, .lm-haze, .lm-aurora {
+  width:51%;
+  height:73%;
+  background:linear-gradient(90deg,transparent,#ffcc6577 25%,#fff9b6a8 31%,#ffcc6533 50%,#ffdb8b99 73%,transparent);
+  mask-image:radial-gradient(closest-side,black 60%,transparent);
+  animation:lm-pass 4.3s ease-in-out infinite;
+}
+@keyframes lm-pass {
+  from { transform:translate(100%,-50%) skew(-19deg) }
+  to { transform:translate(-200%,-50%) skew(-19deg) }
+}
+.lm-haze, .lm-aurora {
+  height:26%;
+  background:linear-gradient(#fff0,#ffe4bd99,#fff0);
+  animation:lm-drift 3s ease-in-out infinite alternate;
+}
+.lm-aurora {
+  width:73%;
+  height:52%;
+  background:repeating-linear-gradient(92deg,#39ffa35c,#32f99a33 1.7%,#8ff4bc85 4%,#2eebe443 12%);
+}
+@keyframes lm-drift {
+  from { transform:translate(-64%,-59%) skew(22deg,-7deg); opacity:.25 }
+  to { transform:translate(-35%,-45%) skew(-16deg,5deg); opacity:.9 }
+}
+.lm-blades {
+  width:67%;
+  aspect-ratio:1;
+  background:repeating-conic-gradient(#180f1f99 0deg 19deg,transparent 21deg 89deg,#180f1f99 90deg);
+  mask-image:radial-gradient(closest-side,black 45%,transparent);
+  filter:blur(4px);
+  animation:lm-windmill 9s linear infinite;
+}
+@keyframes lm-windmill {
+  from { transform:translate(-50%,-50%) scaleY(.63) rotate(0) }
+  to { transform:translate(-50%,-50%) scaleY(.63) rotate(1turn) }
+}
+.lm-snow, .lm-dust, .lm-breeze, .lm-current, .lm-rain {
+  width:42%;
+  height:57%;
+  background:
+    radial-gradient(closest-side,#fff 4%,transparent 19%) 0 0 / 12% 14%,
+    radial-gradient(closest-side,#fff 2%,transparent 10%) 67% 20% / 21% 19%,
+    radial-gradient(closest-side,#fff 1%,transparent 8%) 10% 0 / 9% 12%;
+  mask-image:radial-gradient(closest-side,black 36%,transparent);
+  animation:lm-fall 2.9s ease-in infinite;
+}
+@keyframes lm-fall {
+  0% { transform:translate(-45%,-94%); opacity:0 }
+  25%,68% { opacity:1 }
+  100% { transform:translate(-62%,4%); opacity:0 }
+}
+.lm-dust { animation:lm-fall 4.7s linear infinite reverse }
+.lm-breeze, .lm-current { animation:lm-stream 4.5s ease-in-out infinite }
+.lm-breeze {
+  background:
+    radial-gradient(ellipse 16% 4%,#ffd975 40%,transparent) 0 0 / 18% 22%,
+    radial-gradient(ellipse 18% 6%,#ffbc42 40%,transparent) 20% 6% / 29% 27%;
+}
+@keyframes lm-stream {
+  0% { opacity:0; transform:translate(-139%,-33%) rotate(-18deg) }
+  35%,62% { opacity:1 }
+  100% { opacity:0; transform:translate(37%,-68%) rotate(9deg) }
+}
+.lm-rain {
+  width:28%;
+  height:38%;
+  background:repeating-linear-gradient(107deg,#d6e9fa88,transparent 1%,#c0deff66 2%,transparent 2.4%);
+  animation:lm-shower 4.8s linear infinite;
+}
+@keyframes lm-shower {
+  from { transform:translate(-120%,-73%) }
+  to { transform:translate(20%,-27%) }
+}
+.lm-swim, .lm-leap, .lm-tumble { width:25%; transform:translate(-50%,-50%) }
+.lm-swim { animation:lm-swimming 5.1s ease-in-out infinite }
+@keyframes lm-swimming {
+  0% { transform:translate(-172%,-18%) rotate(-9deg) }
+  50% { transform:translate(-50%,-49%) rotate(4deg) }
+  100% { transform:translate(48%,-119%) rotate(-12deg) scale(.12); opacity:0 }
+}
+.lm-leap { animation:lm-flying 4.9s ease-in-out infinite }
+@keyframes lm-flying {
+  0% { transform:translate(-206%,77%) rotate(-39deg); opacity:0 }
+  22%,78% { opacity:1 }
+  50% { transform:translate(-50%,-93%) }
+  100% { transform:translate(95%,83%) rotate(43deg); opacity:0 }
+}
+.lm-tumble { width:19%; animation:lm-rolling 5.5s linear infinite }
+@keyframes lm-rolling {
+  0% { transform:translate(-314%,-58%) rotate(0) }
+  27% { transform:translate(-172%,-30%) rotate(130deg) }
+  50% { transform:translate(-50%,-78%) rotate(240deg) }
+  75% { transform:translate(82%,-33%) rotate(360deg) }
+  100% { transform:translate(214%,-52%) rotate(480deg) }
+}
 #hud .lm-painting .act-tale {
   top:auto;
   bottom:5%;
@@ -108,7 +221,7 @@
 }
 @keyframes lm-reveal-text { from { opacity:0 } }
 @media (prefers-reduced-motion:reduce) {
-  .lm-painting, .lm-painting *, .lm-painting *::before { animation:none !important; transition:none !important }
-  .lm-pan > div { display:none }
+  .lm-painting, .lm-painting *, .lm-painting *::before, .lm-painting *::after { animation:none !important; transition:none !important }
+  .lm-pan > div:not(.lm-swim,.lm-leap,.lm-tumble) { display:none }
   .lm-painting .act-gleam::before { opacity:.55 }
 }

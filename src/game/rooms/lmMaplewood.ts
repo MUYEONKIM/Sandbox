@@ -35,6 +35,9 @@ export const MAPLEWOOD_ROOMS = {
       ['city/sc-r-plant', 11, 3, 1, 1], ['city/sc-r-plant', 17, 13, 1, 1], ['ruin/b-basket', 2, 7, 1, 1],
       ['ruin/b-basket', 8, 11, 1, 1], ['ruin/b-basket', 16, 5, 1, 1], ['city/sc-r-arttable', 13, 2, 2, 1],
       ['city/sc-r-notes', 9, 13, 2, 1],
+      ['city/dr-pane', 12, 0, 2, 1],
+      ['city/lm-stove', 14, 12, 3, 3],
+      ['ruin/wt-leaves', 1, 6, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 12, 6], ['rd_chair_wood_1', 14, 6], ['rd_chair_wood_1', 13, 10],
@@ -57,6 +60,10 @@ export const MAPLEWOOD_ROOMS = {
       { id: 'find-1', x: 18, y: 5, stand: [19, 5], face: 'NW' },
       { id: 'find-2', x: 8, y: 13, stand: [8, 14], face: 'NE' },
       { id: 'find-3', x: 9, y: 4, stand: [9, 3], face: 'SW' },
+      { id: 'event-palette', x: 13, y: 0, stand: [13, 1], face: 'NE' }, // 녹는 서리
+      { id: 'event-npc-3', x: 16, y: 12, stand: [17, 12], face: 'NW' }, // 막힌 굴뚝
+      { id: 'event-mat', x: 6, y: 3, stand: [6, 4], face: 'NE' }, // 두 잎갈피
+      { id: 'event-shelf', x: 1, y: 6, stand: [1, 7], face: 'NE' }, // 붉은 잎비
     ],
   },
   lm_studio: {
@@ -87,6 +94,9 @@ export const MAPLEWOOD_ROOMS = {
       ['city/ar-r-plinth-c', 11, 4, 1, 1], ['city/ar-r-plinth-a', 13, 7, 1, 1], ['city/sc-r-bust', 6, 9, 1, 1],
       ['city/sc-r-plant', 1, 1, 1, 1], ['city/sc-r-plant', 12, 11, 1, 1], ['city/ln-r-bookpile', 5, 6, 1, 1],
       ['city/ln-r-bookpile', 10, 8, 1, 1], ['city/ln-r-desk', 10, 2, 2, 1], ['city/sc-r-notes', 8, 10, 2, 1],
+      ['city/dr-windowseat', 7, 0, 2, 1],
+      ['city/mk-r-pull', 12, 4, 2, 1],
+      ['city/fr-fence', 10, 1, 2, 1],
     ],
     furniture: [
       ['rd_chair_wood_3', 7, 7], ['rd_chair_wood_3', 11, 3],
@@ -97,6 +107,9 @@ export const MAPLEWOOD_ROOMS = {
       { id: 'study', x: 11, y: 4, stand: [11, 5], face: 'NE' },
       { id: 'sketch', x: 11, y: 2, stand: [12, 2], face: 'NW' },
       { id: 'letter', x: 9, y: 10, stand: [10, 10], face: 'NW' },
+      { id: 'event-paint', x: 8, y: 0, stand: [8, 1], face: 'NE' }, // 숲길
+      { id: 'event-study', x: 12, y: 4, stand: [12, 5], face: 'NE' }, // 압화틀
+      { id: 'event-sketch', x: 11, y: 1, stand: [12, 1], face: 'NW' }, // 담장 위 달
     ],
   },
 } satisfies Record<string, RoomDef>;

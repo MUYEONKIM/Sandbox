@@ -36,6 +36,12 @@ export const MISTPEAK_ROOMS = {
       ['kroom/shelf', 0, 10, 2, 1], ['ruin/b-jar', 13, 1, 1, 1], ['ruin/b-jar', 14, 1, 1, 1],
       ['ruin/b-jar', 0, 13, 1, 1], ['ruin/b-basket', 1, 14, 1, 1], ['land/mp-oldpine', 1, 6, 2, 2],
       ['city/lm-shelf-1', 3, 14, 2, 1],
+      ['city/dr-windowseat', 5, 0, 2, 1],
+      ['city/sc-r-notes', 0, 9, 2, 1],
+      ['city/lm-chart', 4, 12, 3, 2],
+      ['ruin/w-vane', 13, 10, 1, 1],
+      ['ruin/hl-tea', 7, 11, 1, 1],
+      ['city/sc-r-umbrella', 12, 14, 1, 1],
     ],
     furniture: [
       ['rd_table_low', 6, 9], ['rd_table_low', 7, 9], ['rd_cushion_rose', 6, 8],
@@ -58,6 +64,12 @@ export const MISTPEAK_ROOMS = {
       { id: 'find-1', x: 15, y: 6, stand: [15, 7], face: 'NE' },
       { id: 'find-2', x: 8, y: 12, stand: [8, 13], face: 'NE' },
       { id: 'find-3', x: 9, y: 2, stand: [10, 2], face: 'NW' },
+      { id: 'event-drum', x: 6, y: 0, stand: [7, 0], face: 'NW' }, // 달무리
+      { id: 'event-books', x: 1, y: 9, stand: [2, 9], face: 'NW' }, // 벽의 달력
+      { id: 'event-stones', x: 4, y: 12, stand: [4, 11], face: 'SW' }, // 구름 지도
+      { id: 'event-board', x: 13, y: 10, stand: [14, 10], face: 'NW' }, // 풍향계
+      { id: 'event-cup', x: 7, y: 11, stand: [7, 12], face: 'NE' }, // 찻잔 둘
+      { id: 'event-bench', x: 12, y: 14, stand: [12, 15], face: 'NE' }, // 우산 속의 두 사람
     ],
   },
   lm_retreat: {
@@ -89,6 +101,10 @@ export const MISTPEAK_ROOMS = {
       ['ruin/b-basket', 13, 2, 1, 1], ['kroom/shelf', 6, 0, 2, 1], ['kroom/shelf', 8, 0, 2, 1],
       ['kroom/shelf', 10, 0, 2, 1], ['ruin/b-jar', 1, 8, 1, 1], ['ruin/b-jar', 4, 12, 1, 1],
       ['ruin/b-jar', 5, 12, 1, 1],
+      ['city/dr-glass', 0, 11, 2, 1],
+      ['city/dr-glass', 12, 0, 2, 1],
+      ['city/bf-gate-arch', 0, 5, 2, 2],
+      ['city/sc-r-broom', 5, 0, 1, 1],
     ],
     furniture: [
       ['rd_table_low', 8, 6], ['rd_table_low', 8, 7], ['rd_cushion_check', 7, 6],
@@ -100,6 +116,11 @@ export const MISTPEAK_ROOMS = {
       { id: 'meditate', x: 12, y: 2, stand: [12, 3], face: 'NE' },
       { id: 'beat', x: 4, y: 0, stand: [4, 1], face: 'NE' },
       { id: 'tea', x: 9, y: 6, stand: [10, 6], face: 'NW' },
+      { id: 'event-cairn', x: 1, y: 11, stand: [1, 12], face: 'NE' }, // 창의 물무늬
+      { id: 'event-meditate', x: 12, y: 0, stand: [12, 1], face: 'NE' }, // 구름 바다
+      { id: 'event-gong', x: 0, y: 5, stand: [0, 4], face: 'SW' }, // 바람문
+      { id: 'event-tea', x: 1, y: 8, stand: [2, 8], face: 'NW' }, // 차통
+      { id: 'event-beat', x: 5, y: 0, stand: [5, 1], face: 'NE' }, // 빗자루
     ],
   },
 } satisfies Record<string, RoomDef>;
