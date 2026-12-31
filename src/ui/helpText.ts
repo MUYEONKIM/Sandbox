@@ -169,7 +169,7 @@ const chapter = (...rules: string[]): HelpText => ({
     '갈림길: 지도에서 길을 골라 가는 원정입니다. 규칙과 보상은 전과 같고, 레벨은 들지 않습니다.',
     '마을 부탁의 사냥은 여기서 이긴 것도 셉니다. 그 몬스터가 나오는 에피소드에 느낌표가 붙습니다.',
     '창을 닫거나 접속이 끊겨도 하던 싸움은 남습니다. 돌문에서 이어 합니다.',
-    '저절로: 싸움 화면의 단추입니다. 스스로 싸우지만 서투릅니다. 켜거나 끈 그대로 다음 싸움까지 이어집니다.',
+    '싸움: 스스로 이어집니다. 세 사람이 한 번씩 움직이면 적이 움직이고, 다시 우리 차례입니다. 다음에 움직일 사람의 얼굴에 주황 테가 찹니다. 설명이나 물음이 떠 있으면 멈춥니다.',
     '표시: 싸움에서 적이나 동료 곁의 표시를 누르면 이름과 하는 일이 보입니다.',
     // 챕터에는 물건이 없다
     ...tripFight('').filter((line) => !line.startsWith('아이템:')),
@@ -829,8 +829,15 @@ const FOUR: Readonly<Record<string, readonly string[]>> = {
     '장비: 전투나 상자에서 장비가 떨어질 때가 있습니다. 다가가면 줍고, 두고 떠나도 짐에 들어옵니다. 판이 끝나도 남습니다.',
   ],
 };
-/** 챕터의 자판: 물건이 없다 */
-const KEYS = '자판: 1, 2, 3, 4는 기술, 5는 필살기, Tab은 다음 사람, 왼쪽과 오른쪽 화살표는 상대 고르기, Space는 차례 마치기입니다. 둘의 필살기가 있는 싸움에서는 6이 둘의 필살기입니다.';
+/** 챕터의 싸움은 스스로 흘러간다(2027-01-01, play/trip/flow.ts): 갈림길과 다른 줄 */
+const FLOW: Readonly<Record<string, string>> = {
+  '명령:': '스킬: 누르면 그 사람이 바로 씁니다. 다른 사람이나 적이 움직이는 중이면 칸이 붉게 켜졌다가 이어서 나갑니다. 한 사람에 하나씩 담고, 다시 누르면 거둡니다. 이미 움직였거나 기력이 모자라면 다음 차례에 씁니다. 꾹 누르면 하는 일이 보이고 싸움이 멈춥니다. 기본 공격은 스스로 합니다.',
+  '필살기:': '필살기: 기술을 한 번 쓸 때마다 얼굴이 차오릅니다. 다 찬 얼굴을 누르면 필살기를 씁니다. 누르지 않아도 스스로 씁니다. 싸움이 끝나면 비워집니다.',
+  '둘의 필살기:': '둘의 필살기: 두 사람의 하트가 하나씩 차고 그 둘과 원정을 다녀오면 둘의 이야기가 나옵니다. 다 보면 열립니다. 두 사람이 기술을 네 번 쓰면 기력 줄의 오른쪽에 매듭이 생기고, 누르면 함께 씁니다. 기력은 들지 않고 둘 다 움직인 것이 되므로, 둘 다 아직 움직이지 않았을 때 쓸 수 있습니다.',
+  '자판:': '자판: 1부터 9는 왼쪽부터 스킬 칸, 왼쪽과 오른쪽 화살표는 겨눌 적입니다.',
+};
+/** 적을 누르는 줄은 스킬의 줄 뒤에 놓는다 */
+const AIM = '적: 누르면 그 적을 겨눕니다. 쓰러질 때까지 우리의 공격이 그 적에게 갑니다. 누르지 않으면 스스로 고릅니다.';
 let four = false;
 /** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
 export const helpFour = (on: boolean) => void (four = on);
@@ -867,7 +874,10 @@ export const helpOf = (id: HelpId): HelpText => {
   const text = HELP_TEXT[id];
   const ours = id.startsWith('chapter');
   const fours = (lines: readonly string[]) => lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]);
-  if (ours) return { ...text, lines: fours(text.lines).map((line) => (line.startsWith('자판:') ? KEYS : line)) };
+  if (ours) return { ...text, lines: fours(text.lines).flatMap((line) => {
+    const own = Object.keys(FLOW).find((k) => line.startsWith(k));
+    return own === '명령:' ? [FLOW[own], AIM] : own ? [FLOW[own]] : [line];
+  }) };
   if (chapters && (id === 'plains' || id.startsWith('cross'))) {
     const old = HELP_TEXT[id === 'plains' ? 'crossroad' : id].lines;
     const fight = old.slice(old.findIndex((line) => line.startsWith('기력:')));
