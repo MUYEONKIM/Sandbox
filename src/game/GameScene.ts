@@ -483,6 +483,8 @@ const JOB_WORDS: Partial<Record<MapId, string>> = { quarry: '바위로 가서 �
 /** 부탁을 마친 알림과 다 모은 알림이 보이는 시간(ms) */
 const QUEST_TOAST_MS = 6000;
 
+/** 숨은 것의 귀띔을 듣는 단추(landmarkGuests/looks.ts, landmarkEvents/room.ts와 같은 말) */
+const LOOK = '살펴보기';
 /** 포탈 그림, 이름표, 미니맵 점이 있는 포탈인지 */
 const showsPortal = (portal: Portal) => !portal.door && (!portal.secret || portal.light === true);
 
@@ -2878,6 +2880,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.hud.bar.onLevel = (level, pop) => this.showAnimatedLevel(level, pop);
     this.groundUi.placeHeld = (memo) => this.placeHeldMemo(memo);
     this.groundUi.onHintClick = () => this.keys.pressWork();
+    this.groundUi.onLookClick = () => {
+      if (!this.canAct || this.me.moving || !this.lookHere()) return;
+      this.restTrail();
+      if (!this.looks?.key(this.me.tile)) this.eventRoom?.key();
+      this.useHintAt = 0;
+    };
     this.groundUi.farm.onAction = (button) => {
       if (!this.canAct) return;
       if (button === 'action') this.farmKey();
@@ -7441,7 +7449,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const pressedF = this.keys.takeWork() && this.canAct;
     if (pressedF) this.restTrail();
-    if (pressedF && !this.riverPlay.key() && !this.tryPickUp() && !this.looks?.key(this.me.tile) && !(this.justCame && this.storyKeyPress(true)) && !this.storyComing() && !this.landmarkKey() && !this.storyKeyPress(true) && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false) && !this.storyKeyPress(false)) this.toggleWork();
+    if (pressedF && !this.riverPlay.key() && !this.tryPickUp() && !(this.justCame && this.storyKeyPress(true)) && !this.storyComing() && !this.landmarkKey() && !this.wayKey() && !this.looks?.key(this.me.tile) && !this.storyKeyPress(true) && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false) && !this.storyKeyPress(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping && !this.me.hopping) {
       this.restTrail();
@@ -10386,7 +10394,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (time < this.useHintAt && spot === this.useHintSpot) return false;
       this.useHintAt = time + USE_HINT_MS;
       this.useHintSpot = spot;
-      this.groundUi.setHint(this.nextUse());
+      const use = this.nextUse();
+      // 문이나 포탈 앞에 귀띔이 겹쳐 있으면 지나가는 것이 큰 단추이고, 귀띔은 작은 단추로 함께 보인다
+      this.groundUi.setHint(use, use && use !== LOOK && this.lookHere() && (this.landmarkDoor() || this.wayBeside()) ? LOOK : null);
       return false;
     }
     this.useHintAt = 0;
@@ -10408,13 +10418,15 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.transit.locked) return !this.transit.viewing && this.transit.canGetOff ? '내리기' : null;
     const river = this.riverPlay.hint();
     if (river !== undefined) return river || null;
-    const look = this.looks?.hint(this.me.tile);
-    if (look) return look;
     const story = this.storyUse();
     if (this.justCame && this.storyFirst && story) return story;
     if (this.storyComing()) return null;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
+    const way = this.wayBeside();
+    if (way) return `${josaRo(portalName(way))} 가기`;
+    const look = this.looks?.hint(this.me.tile);
+    if (look) return look;
     if (story && this.storyFirst) return story;
     const event = this.eventRoom?.hint();
     if (event) return event;
@@ -10442,6 +10454,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       story ??
       ''
     ) || null;
+  }
+
+  /** 여기서 귀띔을 들을 수 있는지: 건물 앞이나 방 안의 숨은 것 */
+  private lookHere() {
+    return !!this.looks?.hint(this.me.tile) || this.eventRoom?.hint() === LOOK;
+  }
+
+  /** 귀띔이 겹친 자리에서 한 칸 옆의 포탈이나 층계. 귀띔이 없으면 밟아서 가므로 단추를 띄우지 않는다 */
+  private wayBeside() {
+    if (this.me.moving || !this.portalSprites.length || !this.lookHere()) return undefined;
+    const { tile } = this.me;
+    return this.portalSprites.find(({ portal: { x, y, to }, exit }) => !exit && Object.hasOwn(MAPS, to) && Math.max(Math.abs(x - tile.x), Math.abs(y - tile.y)) === 1 && this.world.canWalk(tile, x - tile.x, y - tile.y))?.portal;
+  }
+
+  private wayKey() {
+    const way = this.wayBeside();
+    if (!way) return false;
+    this.dropGoals();
+    this.walkTo(way);
+    return true;
   }
 
   /** 하던 이야기의 다음 일의 이름. 앉아 있으면 일어나는 것이 먼저다 */

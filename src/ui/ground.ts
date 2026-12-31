@@ -34,6 +34,9 @@ export class GroundUi {
   private readonly hint: HTMLElement;
   private readonly hintText: HTMLElement;
   private hintShown: string | null = null;
+  /** 큰 단추 곁의 작은 단추(살펴보기) */
+  private readonly look: HTMLButtonElement;
+  private lookShown: string | null = null;
   private readonly tip: HTMLElement;
   /** 골드 액수 칸에 마지막으로 쓴 자리(같으면 다시 쓰지 않는다) */
   private tipX = Number.NaN;
@@ -47,6 +50,8 @@ export class GroundUi {
   placeHeld: ((memo: HeldMemo) => Promise<string | null>) | null = null;
   /** 안내를 누르면 F를 누른 것과 같다(휴대폰에는 F 키가 없다). GameScene이 정한다. */
   onHintClick: (() => void) | null = null;
+  /** 작은 단추를 눌렀다. GameScene이 정한다. */
+  onLookClick: (() => void) | null = null;
   /** 농장에서 작물 곁에 서면 뜨는 안내 창. 줍기 안내와 같은 자리다. */
   readonly farm: FarmPanel;
 
@@ -60,6 +65,13 @@ export class GroundUi {
       // 눌린 채로 두면 Space(점프)가 이 단추를 다시 누른다.
       this.hint.blur();
       this.onHintClick?.();
+    });
+    this.look = element('look-hint', root, 'button') as HTMLButtonElement;
+    this.look.type = 'button';
+    this.look.hidden = true;
+    this.look.addEventListener('click', () => {
+      this.look.blur();
+      this.onLookClick?.();
     });
     this.tip = element('ground-tip', root);
     this.tip.hidden = true;
@@ -239,12 +251,20 @@ export class GroundUi {
     return this.hint.hidden ? undefined : this.hint.getBoundingClientRect();
   }
 
-  /** 지금 F로 할 수 있는 일('말걸기 · 요리사', '줍기 · 120G' 같은 말)을 띄운다. null이면 숨긴다. */
-  setHint(what: string | null) {
-    if (what === this.hintShown) return;
-    this.hintShown = what;
-    this.hint.hidden = what === null;
-    if (what !== null) this.hintText.textContent = what;
+  /** 지금 F로 할 수 있는 일('말걸기 · 요리사', '줍기 · 120G' 같은 말)을 띄운다. null이면 숨긴다. look은 곁에 함께 띄울 작은 단추의 말이다. */
+  setHint(what: string | null, look: string | null = null) {
+    if (what === this.hintShown && look === this.lookShown) return;
+    if (what !== this.hintShown) {
+      this.hintShown = what;
+      this.hint.hidden = what === null;
+      if (what !== null) this.hintText.textContent = what;
+    }
+    this.lookShown = look;
+    this.look.hidden = look === null;
+    if (look === null) return;
+    this.look.textContent = look;
+    // 마우스 화면에서는 큰 단추의 오른쪽에 붙는다. 띄울 때 한 번만 잰다
+    this.look.style.setProperty('--beside', `${Math.ceil(this.hint.offsetWidth / 2) + 8}px`);
   }
 
   /**
