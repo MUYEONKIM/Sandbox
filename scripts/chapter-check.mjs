@@ -1,11 +1,12 @@
 // 챕터 원정의 처음부터 끝까지를 로컬 DB(사본: PGDB=이름)에서 한 사람으로 해 본다. 남긴 것은 지우지 않으니 사본에서만 돌린다.
-//   PGDB=tmp_chapters node scripts/chapter-check.mjs <플레이어 id> [레벨=60]
+//   PGDB=tmp_chapters node scripts/chapter-check.mjs <플레이어 id> [레벨=78]
+//   챕터의 사람은 NEW에 적은 챕터에서 처음 만나고(NEW=1,4,6) 나머지는 이미 함께한다. 두 길을 다 보려면 NEW=1,5,7로 한 번 더 돌린다
 //   실제 서버의 사본은 표의 주인이 달라 PGROLE=supabase_admin도 준다
 import { isDeepStrictEqual } from 'node:util';
 import { writeFileSync } from 'node:fs';
 import { arr, botNext, botTurn, lit, psql, session, tripPlay, tripSkill } from './chapter-db.mjs';
 if (!process.env.PGDB) throw Error('사본 DB의 이름을 PGDB로 준다');
-const me = process.argv[2], level = +(process.argv[3] ?? 60);
+const me = process.argv[2], level = +(process.argv[3] ?? 78), fresh = (process.env.NEW ?? '1,4,6').split(',').map(Number);
 const db = session(me);
 await db.login();
 const ms = {};
@@ -23,17 +24,19 @@ psql(`delete from player_chapter_runs where player='${me}'; delete from player_c
  update profiles set hp=greatest(hp,1) where id='${me}'; update content_settings set value=0 where key='chapter.on';`);
 ok('꺼져 있으면 null', await rpc('chapter_open()') === null);
 await refuse('꺼짐', `chapter_start(1,1,array['me','smith'])`, 'off');
-psql(`select chapter_turn_on(); update content_settings set value=1 where key in ('story.on','run.people');`);
+psql(`select chapter_turn_on(); select chapter_part(2,true); update content_settings set value=1 where key in ('story.on','run.people');`);
 ok('시험판이 꺼짐', psql(`select value from content_settings where key='trek.on'`) === '0' && psql(`select count(*) from player_treks where status='on'`) === '0');
 
 let book = await rpc('chapter_open()');
 sample.open = book;
 const team = book.team;
 ok('처음 편성 다섯', team.length === 5 && team[0] === 'me', team.join());
-ok('첫 에피소드', isDeepStrictEqual(book.now, { chapter: 1, no: 1 }) && book.episodes.length === 30 && book.chapters.length === 14);
+ok('첫 에피소드', isDeepStrictEqual(book.now, { chapter: 1, no: 1 }) && book.episodes.length === 70 && book.chapters.length === 14);
 ok('모두 레벨 1', Object.values(book.heroes).every((h) => h.level === 1));
+const CAP = { R: 20, SR: 40, SSR: 60, UR: 80, UIR: 110, SPR: 140 };
+ok('상한은 등급대로', Object.values(book.heroes).every((h) => h.id === 'me' || (h.cap === CAP[h.grade] && (!h.up || h.up.cap === CAP[h.up.grade]))));
 await refuse('잠긴 곳', `chapter_start(1,2,${arr(team)})`, 'locked');
-await refuse('없는 곳', `chapter_start(4,1,${arr(team)})`, 'bad episode');
+await refuse('없는 곳', `chapter_start(8,1,${arr(team)})`, 'bad episode');
 await refuse('이긴 적 없는 되풀이', `chapter_start(1,1,${arr(team)},true,5)`, 'not won');
 await refuse('내가 없는 편성', `chapter_start(1,1,${arr(team.slice(1))})`, 'bad party');
 await refuse('같은 사람 둘', `chapter_start(1,1,${arr(['me', team[1], team[1]])})`, 'bad party');
@@ -79,21 +82,22 @@ await refuse('아직 못 볼 이야기', `chapter_story('e1.2.a')`, 'no story');
 const quit = await rpc(`chapter_quit('${start.run.id}')`); ok('그만두기', quit.run.status === 'quit' && quit.run.end.heroes.every((h) => isDeepStrictEqual(h.was, h.now)));
 await refuse('끝난 판의 명령', `chapter_moves('${start.run.fight.run.id}',0,array['t'])`, 'run over');
 let joined = [];
-// 끝낸 챕터의 사람: 1은 처음 만나고(레벨 10), 2는 이미 25라 그대로, 3은 함께하지만 낮아서 오른다(상한까지)
-const mates = JSON.parse(psql(`select jsonb_object_agg(c.no,p.hero) from content_chapters c join content_hero_people p on p.region=c.region where c.enabled`));
-psql(`delete from player_hero_levels where player='${me}' and hero in ('${mates[1]}','${mates[3]}'); delete from player_heroes where player='${me}' and hero='${mates[1]}';
- select trek_join('${me}',region) from content_chapters where no in (2,3); insert into player_hero_levels(player,hero,level,xp) values('${me}','${mates[2]}',25,7) on conflict(player,hero) do update set level=25,xp=7;`);
+// 끝낸 챕터의 사람: 처음 만나거나(레벨이 챕터 × 10), 2는 이미 25라 그대로, 나머지는 함께하지만 낮아서 오른다
+const mates = JSON.parse(psql(`select jsonb_object_agg(c.no,p.hero) from content_chapters c join content_hero_people p on p.region=c.region where c.no<8`));
+const known = [1, 2, 3, 4, 5, 6, 7].filter((c) => !fresh.includes(c));
+psql(`delete from player_hero_levels where player='${me}' and hero=any(${arr(Object.values(mates))}); delete from player_heroes where player='${me}' and hero=any(${arr(fresh.map((c) => mates[c]))});
+ select trek_join('${me}',region) from content_chapters where no in (${known}); insert into player_hero_levels(player,hero,level,xp) values('${me}','${mates[2]}',25,7) on conflict(player,hero) do update set level=25,xp=7;`);
 const soup = () => +psql(`select coalesce(sum(count),0) from food_stock where player='${me}' and food='potato_soup'`), soups = soup();
-for (let c = 1; c <= 3; c++) for (let n = 1; n <= 10; n++) {
+for (let c = 1; c <= 7; c++) for (let n = 1; n <= 10; n++) {
   const { run } = await episode(c, n, n === 3 ? team.slice(0, 2) : team);
   if (!run.end.won) { ok(`${c}-${n} 이김`, false, JSON.stringify(run.end.heroes[0].was)); n--; if (fails.length > 5) process.exit(1); continue; }
   if (c === 1 && n === 1) { sample.moved = run; ok('앞 이야기는 한 번만', run.before.length === 0); ok('다음이 열림', isDeepStrictEqual(run.end.opened.episode, { chapter: 1, no: 2 })); }
   ok(`${c}-${n} 요리`, isDeepStrictEqual(run.end.foods, c === 1 && n === 3 ? [{ id: 'potato_soup', name: '감자 수프', count: 3 }] : []), JSON.stringify(run.end.foods));
   if (n === 5) ok(`${c}-5 조각`, Object.values(run.end.shards).length === 4 && Object.values(run.end.shards).every((x) => x.got >= 2), JSON.stringify(run.end.shards));
-  if (n === 10) { sample['end' + c] = run.end; joined.push(run.end.joined.join()); ok(`${c}-10 뒤 이야기`, run.end.after.length > 0 && (c === 3 || run.end.opened.chapter === c + 1), JSON.stringify(run.end.after)); }
+  if (n === 10) { sample['end' + c] = run.end; joined.push(run.end.joined.join()); ok(`${c}-10 뒤 이야기`, run.end.after.length === (c === 3 || c === 7 ? 4 : 1) && isDeepStrictEqual(run.end.after, JSON.parse(psql(`select to_jsonb(${fresh.includes(c) ? 'after' : 'known'}) from content_episodes where chapter=${c} and no=10`))) && (c === 7 || run.end.opened.chapter === c + 1), JSON.stringify(run.end.after)); }
   if (n === 10) {
-    const h = JSON.parse(psql(`select jsonb_build_object('level',l.level,'xp',l.xp,'cap',chapter_cap(p.grade)) from player_hero_levels l join player_heroes p using(player,hero) where player='${me}' and hero='${mates[c]}'`)), want = c === 2 ? [25, 7] : [Math.min(h.cap, c * 10), 0];
-    ok(`${c}챕터 동료의 레벨`, isDeepStrictEqual([h.level, h.xp], want) && (c !== 1 || run.end.joined.includes(mates[1])), `${h.level} ${h.xp}`);
+    const h = JSON.parse(psql(`select jsonb_build_object('level',l.level,'xp',l.xp,'cap',chapter_cap(p.grade,chapter_reach('${me}'))) from player_hero_levels l join player_heroes p using(player,hero) where player='${me}' and hero='${mates[c]}'`)), want = c === 2 ? [25, 7] : [Math.min(h.cap, c * 10), 0];
+    ok(`${c}챕터 동료의 레벨`, isDeepStrictEqual([h.level, h.xp], want) && run.end.joined.includes(mates[c]) === fresh.includes(c), `${h.level} ${h.xp}`);
   }
   ok(`${c}-${n} 닫기`, await rpc(`chapter_done('${run.id}')`) === null && await rpc(`chapter_done('${run.id}')`) === null);
 }
@@ -157,13 +161,37 @@ await rpc(`chapter_done('${last.id}')`);
   ok('큰 공격이 없는 보통 싸움은 까닭이 없음', plain.end.won === false && plain.end.hint === null, JSON.stringify(plain.end.hint));
   const big = await lose(1, 6);
   ok('큰 공격이 있는 보통 싸움은 끊는 법', /주황 눈금/.test(big.end.hint ?? ''), JSON.stringify(big.end.hint));
+  const fly = await lose(4, 1), ram = await lose(4, 6);
+  ok('떠 있는 적과 눈금이 있는 적', /떨어져/.test(fly.end.hint ?? '') && /주황 눈금/.test(ram.end.hint ?? ''), JSON.stringify([fly.end.hint, ram.end.hint]));
   ok('싸운 셋 가운데 가장 낮은 사람', [...lost, plain].every((x) => JSON.stringify(x.end.lowest).includes(`"${team[1]}"`)), JSON.stringify([...lost, plain].map((x) => x.end.lowest)));
   sample.lost = lost[0].end;
   psql(`update player_hero_levels set level=${level},xp=0 where player='${me}' and hero=any(${arr(team)});`);
 }
 book = await rpc('chapter_open()'); sample.after = book;
-ok('다 끝낸 뒤', isDeepStrictEqual(book.now, { chapter: 3, no: 10 }) && book.again.n === 30 && book.run === null);
-for (const e of book.episodes) for (const id of [...e.before, ...e.after]) { if (/^e/.test(id) && !psql(`select 1 from content_story_scenes where id=${lit(id)}`)) continue; await rpc(`chapter_story(${lit(id)})`); }
+ok('다 끝낸 뒤', isDeepStrictEqual(book.now, { chapter: 7, no: 10 }) && book.again.n === 30 && book.run === null);
+// 장면마다 말하는 사람의 이름이 온다
+const talk = (v) => (Array.isArray(v) ? v.flatMap(talk) : v && typeof v === 'object' ? [...(typeof v['누가'] === 'string' ? [v['누가']] : []), ...Object.values(v).flatMap(talk)] : []);
+const foes = new Set();
+for (const e of book.episodes) for (const id of [...e.before, ...e.after]) {
+  const t = await rpc(`chapter_story(${lit(id)})`), lost = [...new Set(talk(t.script))].filter((x) => !['동료', '나'].includes(x) && !t.cast[x]);
+  if (!t.script.length || lost.length) ok(`이야기 ${id}`, false, lost.join());
+  if (/^e/.test(id)) for (const x of talk(t.script)) if (x in book.foes) foes.add(x);
+}
+console.log('말하는 적', foes.size, [...foes].map((x) => book.foes[x]).join(', '));
+// 상한: 등급이 낮아도 지금 챕터의 권장 레벨까지. 챕터를 꺼도 레벨과 경험치는 그대로다
+ok('상한이 챕터를 따름', Object.values(book.heroes).every((h) => h.cap === Math.max(CAP[h.grade] ?? 0, h.id === 'me' ? h.cap : 70) && h.cap >= 70 && (!h.up || h.up.cap === Math.max(CAP[h.up.grade], 70))), JSON.stringify(Object.values(book.heroes).map((h) => [h.id, h.grade, h.cap, h.up])));
+{
+  const r = Object.values(book.heroes).find((h) => h.grade === 'R');
+  if (r) {
+    psql(`insert into player_hero_levels(player,hero,level,xp) values('${me}','${r.id}',45,7) on conflict(player,hero) do update set level=45,xp=7,meals=0; insert into food_stock(player,food,count) values('${me}','potato_soup',5) on conflict(player,food) do update set count=5;`);
+    const fed = await rpc(`chapter_feed('${r.id}','potato_soup',1)`); ok('R도 45에서 먹음', fed.gain.xp > 0 && fed.hero.cap === 70);
+    psql(`update player_hero_levels set level=45,xp=7 where player='${me}' and hero='${r.id}'; select chapter_part(2,false);`);
+    const shut = await rpc('chapter_open()'); ok('껐을 때', shut.episodes.length === 30 && shut.chapters.filter((c) => c.ready).length === 3 && shut.heroes[r.id].level === 45 && shut.heroes[r.id].cap === 30, JSON.stringify(shut.heroes[r.id]));
+    const { run } = await episode(1, 1, ['me', r.id, ...team.slice(1).filter((x) => x !== r.id).slice(0, 3)]); await rpc(`chapter_done('${run.id}')`);
+    ok('껐을 때 싸워도 레벨과 경험치가 그대로', psql(`select level||' '||xp from player_hero_levels where player='${me}' and hero='${r.id}'`) === '45 7');
+    psql('select chapter_part(2,true);'); ok('다시 켜면 그대로', (await rpc('chapter_open()')).chapters.filter((c) => c.stars).length === 7);
+  }
+}
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(sample, null, 1));
 console.log(`견준 부름 ${compared}, 틀린 것 ${fails.length}`); for (const f of fails) console.log('  ✗', f);
 process.exitCode = fails.length ? 1 : 0;

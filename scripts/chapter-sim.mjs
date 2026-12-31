@@ -195,10 +195,12 @@ if (mode === 'mates') {
   console.log(JSON.stringify({ chapters, only, row }));
 }
 
-// ── 처음부터 마지막 에피소드까지. 하루 30분: 한 차례 20초, 싸움마다 15초, 결과 25초, 처음 이긴 판의 이야기 60초, 되풀이(늘 이긴다) 다섯 번 묶음 10초 ──
+// ── 처음부터 마지막 에피소드까지. 하루 30분: 한 차례 20초(TURN으로 바꾼다. 저절로 흐르는 싸움은 재어 보니 10~13초), 싸움마다 15초, 결과 25초, 처음 이긴 판의 이야기 60초, 되풀이(늘 이긴다) 다섯 번 묶음 10초 ──
 if (mode === 'road') {
-  const n = +(rest[0] ?? 6), account = +(rest[2] ?? 1), meal = +(rest[3] ?? 2), set = { ...base.set, ...JSON.parse(process.env.SET ?? '{}') };
+  const n = +(rest[0] ?? 6), account = +(rest[2] ?? 1), meal = +(rest[3] ?? 2), beat = +(process.env.TURN ?? 20), set = { ...base.set, ...JSON.parse(process.env.SET ?? '{}') };
   seed += (rest[1] ?? 1) * 7919;
+  // XP=0.8이면 4챕터부터의 경험치를 그만큼으로
+  for (const e of episodes) if (e.chapter > 3) e.xp = Math.round(e.xp * +(process.env.XP ?? 1));
   const cap = (id, w) => Math.max([20, 40, 60, 80, 110, 140][w.grade[id]], w.top * 10), cost = base.cost.map((c) => Math.ceil((c * (100 - 5 * (account ? 2 : 0))) / 100));
   // 규칙은 쓸 때 몇 레벨치씩 만든다
   const fight = (w, e) => {
@@ -227,7 +229,7 @@ if (mode === 'road') {
         }
         const x = Math.floor(((e.xp * won + (tries > won ? (e.xp * set.lose_xp) / 100 : 0)) * (rep ? set.again_xp : 100)) / 100);
         ids.forEach((id) => gain(id, x)); wins += won;
-        if (fresh) for (const id of four) { const part = (k) => (e.chapter > 3 && e.chapter < 8 && set[`${k}_2`]) || set[k], k = e.kind === 'elite' ? part('shard_elite') : e.kind === 'boss' ? part('shard_boss') : 0; w.shards[id] += k; shards += k; }
+        if (fresh) for (const id of four) { const part = (k) => set[`${k}_${e.chapter}`] ?? set[k], k = e.kind === 'elite' ? part('shard_elite') : e.kind === 'boss' ? part('shard_boss') : 0; w.shards[id] += k; shards += k; }
         for (let i = fresh ? 1 : 0; i < won; i++) if (rand() * 100 < set.shard_again) { w.shards[four[Math.floor(rand() * 4)]]++; shards++; }
         for (let i = 0; i < won; i++) if (!rep || rand() * 100 < set.again_gear) gears++;
         rise();
@@ -237,9 +239,9 @@ if (mode === 'road') {
         if (old && mean() < need.until) {
           // 졌으면 한 레벨 오를 때까지 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
           if (again >= 5) { again -= 5; left -= 10; settle(old, 5, 5, false, true); continue; }
-          const o = fight(w, old); left -= o.turns * 20 + o.each.length * 15 + 25; settle(old, +o.won, 1, false, false, o); continue;
+          const o = fight(w, old); left -= o.turns * beat + o.each.length * 15 + 25; settle(old, +o.won, 1, false, false, o); continue;
         }
-        const o = fight(w, e); left -= o.turns * 20 + o.each.length * 15 + 25 + (o.won ? 60 : 0);
+        const o = fight(w, e); left -= o.turns * beat + o.each.length * 15 + 25 + (o.won ? 60 : 0);
         settle(e, +o.won, 1, o.won, false, o);
         if (o.won) { next++; if (e.no === 10) marks[e.chapter] = [day, +mean().toFixed(1), four.map((x) => w.grade[x]).sort().join('')]; }
         else { stuck[`${e.chapter}-${e.no}`] = (stuck[`${e.chapter}-${e.no}`] ?? 0) + 1; need.until = mean() + 1; }
@@ -247,7 +249,7 @@ if (mode === 'road') {
       // 남은 되풀이는 하루를 마칠 때 다 쓴다
       const old = episodes[next - 1];
       while (old && again >= 5) { again -= 5; settle(old, 5, 5, false, true); }
-      minutes += 30;
+      minutes += 30 - Math.max(0, left) / 60;
     }
     console.log(JSON.stringify({ day, marks, stuck, lv: Object.values(w.lv).sort((a, b) => b - a), box: w.box, left: four.map((x) => w.shards[x]), shardsH: +(shards / (minutes / 60)).toFixed(1), gearsH: +(gears / (minutes / 60)).toFixed(1), winsD: Math.round(wins / day) }));
   }
