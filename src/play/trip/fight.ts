@@ -1595,8 +1595,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 활과 머리, 옆구리의 별까지 화면 안에 들고, 좁은 화면에서는 뒷몸과 꼬리만 밖으로 나간다. 할 일은 활 위의 빈 하늘에
       const low1 = all < 500;
       const [aw, ah] = art[chief];
-      const top0 = low1 ? 14 : tall ? 176 : 92;
-      const foot = low1 ? 12 : 40;
+      // 챕터의 휴대폰에서는 별자리가 군주의 할 일보다 한 줄 위에 있어 그만큼 낮게 선다
+      const top0 = low1 ? 14 : tall ? (flow ? 196 : 176) : 92;
+      const foot = low1 ? 12 : tall && flow ? 26 : 40;
       const h = Math.min(ah, H - top0 - foot, ((tall ? 1.3 : 0.98) * W * ah) / aw);
       const wide = (h * aw) / ah;
       place(chief, h, tall ? (wide / 2 - 2) / W : low1 ? 0.6 : 0.5, foot + Math.max(0, H - top0 - foot - h) * (tall ? 0.4 : 0.2));
@@ -1943,13 +1944,24 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // 적과 우리 곁의 표시를 누르면 이름과 하는 일 한 줄. 누른 것이 하는 일(적 겨누기, 사람 고르기)은 그대로 된다
   let noted = 0;
   const note = $('.sign-note');
+  /** 안내가 켜져 있는 동안에는 싸움이 멈추고, 설명 줄은 지우고 새로 띄우지 않는다: 두 글이 겹친다 */
+  let taught = false;
+  function teaching(on: boolean) {
+    taught = on;
+    if (on) {
+      clearTimeout(noted);
+      note.classList.remove('on');
+    }
+    flow?.halt('guide', on);
+  }
   screen.addEventListener(
     'click',
     (e) => {
-      const sign = pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && foretold(e.target as Element)) || signAt(e.target as Element, (i) => {
+      if (taught) return;
+      const sign = pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && (landNote(e.target as Element) || foretold(e.target as Element))) || signAt(e.target as Element, (i) => {
         const f = R.fight?.foes[i < 0 ? chief : i];
         return !f || f.hp <= 0 ? null : f.broken ? 'broken' : delayed(R, i < 0 ? chief : i) ? 'delay' : R.moveOf(f).t;
-      }, !!flow) || (flow && faceNote(e.target as Element));
+      }, !!flow) || (flow && (faceNote(e.target as Element) || foeNote(e.target as Element)));
       clearTimeout(noted);
       note.classList.toggle('on', !!sign);
       if (!sign) return;
@@ -2344,7 +2356,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const ids = signTeam(R, aimedAt);
     if (!ids) {
       play1('deny');
-      if (R.sky()!.full) return;
+      if (R.sky()!.full) return ['별자리', '이번 차례에는 다 이었습니다.'];
       return ['별자리', '이번 차례에는 다 이을 수 없습니다.'];
     }
     const off = ids.every((id, i) => flow.orders.at(id) === i + 1);
@@ -2393,6 +2405,37 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (harm.classList.contains('fatal')) return [name(h.id), text];
     const guard = $$('.tags [data-sign=guard]', m)[0]?.textContent;
     return [name(h.id), `${text}${guard ? ` 방패 ${guard}만큼은 이미 뺀 수입니다.` : ''}${h.bound ? ' 묶여서 기술의 기력이 1 더 듭니다.' : ''}`];
+  }
+  /** 네 지역에만 있는 것: 떨어지는 별, 군주와 적의 몸에 뜨는 되돌릴 피해, 얼굴의 번개와 빛, 되감아 돌아갈 자리 */
+  function landNote(at: Element): readonly [string, string] | undefined {
+    // 적의 차례에는 판이 이미 다음 차례라 수를 적지 않는다
+    if (theirs && at.closest('.omened-by, .comet')) return ['떨어지는 별', '남은 차례가 지나면 모두에게 떨어집니다. 그 전에 별자리를 다 이으면 적에게 떨어집니다.'];
+    if (theirs && at.closest('.jolt')) return ['번개', '이 사람에게 떨어집니다. 방패 스킬로 지키면 적에게 튕깁니다.'];
+    if (theirs || R.over) return;
+    const who = (i: number) => (i < 0 ? '적' : kindOf(i).name);
+    const c = star ? R.sky()?.comet : null;
+    if (c && at.closest('.omened-by, .comet')) return ['떨어지는 별', `${['이번', '다음'][c.in - 1] ?? `${c.in}번째`} 차례가 끝나면 모두 ${c.n}만큼 다칩니다. 그 전에 별자리를 다 이으면 ${who(c.to)}에게 떨어집니다.`];
+    const b = storm ? R.storm()?.bolt : null;
+    if (b && at.closest('.jolt')) return ['번개', omen?.held ? `방패로 막았습니다. 차례가 끝나면 ${who(b.to)}에게 ${b.back}만큼 튕깁니다.` : `차례가 끝나면 이 사람에게 ${b.n}만큼 떨어집니다. 방패 스킬로 지키면 적에게 튕깁니다.`];
+    if (at.closest('.rebound.on')) {
+      const i = +at.closest<HTMLElement>('.foe')!.dataset.foe!;
+      if (b) return ['튕길 번개', `번개를 방패로 막으면 이 적이 ${b.back}만큼 다칩니다.`];
+      if (c?.to === i) return ['되돌릴 별', `별자리를 다 이으면 떨어지는 별이 이 적에게 ${c.back}만큼 떨어집니다.`];
+      return ['별빛', '별자리를 다 이으면 별빛이 이 적을 때립니다.'];
+    }
+    // 빛은 받을 피해보다 먼저 말한다
+    if (at.closest('.lamp')) return signAt(at, () => null, true);
+    const hp = star && at.closest('.hp') && at.closest<HTMLElement>('.foe, .lordbar');
+    const back = hp ? R.rewinds().find((r) => r.i === (hp.dataset.foe ? +hp.dataset.foe : chief)) : undefined;
+    return back && ['되감기', `적의 차례에 체력이 ${back.to}까지 돌아갑니다.${R.fight!.foes[back.by].brk > 0 ? ' 주황 눈금을 모두 없애면 멈춥니다.' : ''}`];
+  }
+  /** 홀로 선 적의 몸을 누르면 이름과 체력: 겨눌 것이 하나뿐이라 달리 보이는 것이 없다. 장막을 두른 적은 여럿이어도 장막을 말한다 */
+  function foeNote(at: Element): readonly [string, string] | undefined {
+    const b = at.closest<HTMLElement>('.foe');
+    if (!b || theirs || R.over) return;
+    const e = R.fight!.foes[+b.dataset.foe!];
+    if (e.hp <= 0 || (R.reach().length !== 1 && !e.veil)) return;
+    return [kindOf(+b.dataset.foe!).name, `체력 ${e.hp}/${e.max}${e.veil ? '. 장막이 있어 피해가 절반만 들어갑니다.' : ''}`];
   }
   /** 필살기가 차지 않은 얼굴을 누르면 이름과 지금 걸린 것 */
   function faceNote(at: Element): readonly [string, string] | undefined {
@@ -5363,29 +5406,36 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const i = R.fight!.foes.findIndex((f) => f.hp > 0 && !f.broken && f.brk > 0 && R.moveOf(f).t === 'big');
     const row = i < 0 ? null : planOf(i).querySelector('.pips:not(.wing)');
     if (!row) return;
-    flow?.halt('guide', true);
+    teaching(true);
     await breakGuide(root, row, stop, flow ? 'flowBrk' : 'brk');
-    flow?.halt('guide', false);
+    teaching(false);
   }
   /** 지역의 규칙이 처음 보일 때 한 번(챕터 원정): 밝힐 곳과 글 한 줄, 많아야 둘 */
   async function teachLand(): Promise<boolean> {
     if (!flow || busy || theirs || gone() || R.over || !guided('flow')) return false;
     const list = R.reach();
     const body = (i: number) => (lordly(i) ? bodyOf(i) : $('.body', foes[i]));
-    const near = (i: number) => (list.length > 1 ? [{ at: () => [body(i)], text: '적을 누르면 이번 차례에 모두 그 적을 때립니다.' }] : []);
+    // 고를 적이 하나뿐이면 누를 것은 때리는 스킬이다
+    const strikes = () => panel!.cells.filter((b) => {
+      const k = R.skill(b.dataset.skill!);
+      return R.canUse(k.id) && k.dmg > 0 && k.to !== 'ally' && k.to !== 'self';
+    });
+    const near = (i: number, text: string) => [list.length > 1 ? { at: () => [body(i)], text: '적을 누르면 이번 차례에 모두 그 적을 때립니다.' } : { at: strikes, text }];
     const flier = sky ? list.find((i) => R.fight!.foes[i].air && !R.fight!.foes[i].broken) : undefined;
     const bolt = storm ? R.storm()?.bolt : null;
     const [id, steps] = ((): readonly [LandGuide, readonly LandStep[]] | readonly [] => {
-      if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier)]];
-      if (prism && list.length) return ['flowLight', [{ at: () => [planOf(list[0]).querySelector('.lights')], text: '셋이 같은 적을 때리면 흰빛이 터집니다.' }, ...near(list[0])]];
-      if (bolt) return ['flowBolt', [{ at: () => mates.filter((m) => m.dataset.hero === omen?.who), text: '차례가 끝나면 이 사람에게 번개가 떨어집니다.' }, { at: () => panel!.cells.filter((b) => R.canUse(b.dataset.skill!) && guards(b.dataset.skill!)), text: '방패를 들면 번개가 적에게 튕깁니다.' }]];
-      if (star && R.sky()?.stars.length && signEl.classList.contains('on')) return ['flowSign', [{ at: () => [signEl], text: '누르면 셋이 이 순서대로 움직입니다. 다 이으면 별빛이 적을 때립니다.' }]];
+      if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier, '적을 때리는 스킬을 누르면 깃털이 줄어듭니다.')]];
+      if (prism && list.length) return ['flowLight', [{ at: () => [planOf(list[0]).querySelector('.lights')], text: '셋이 같은 적을 때리면 흰빛이 터집니다.' }, ...near(list[0], '한 사람에 하나씩, 적을 때리는 스킬을 누르세요.')]];
+      if (bolt) return ['flowBolt', [{ at: () => mates.filter((m) => m.dataset.hero === omen?.who), text: '차례가 끝나면 이 사람에게 번개가 떨어집니다.' }, { at: () => panel!.cells.filter((b) => R.canUse(b.dataset.skill!) && guards(b.dataset.skill!)), text: '방패 스킬을 누르면 번개가 적에게 튕깁니다.' }]];
+      if (star && guided('flowSign') && R.sky()?.comet && R.sky()?.stars.length && signEl.classList.contains('on'))
+        return ['flowComet', [{ at: () => [dueEl, cometEl.firstElementChild], text: '이 별이 떨어지면 모두 크게 다칩니다.' }, { at: () => [signEl], text: '그 전에 별자리를 눌러 다 이으면 별이 적에게 떨어집니다.' }]];
+      if (star && R.sky()?.stars.length && signEl.classList.contains('on')) return ['flowSign', [{ at: () => [signEl], text: '별자리를 누르면 셋이 이 순서대로 움직입니다. 다 이으면 별빛이 적을 때립니다.' }]];
       return [];
     })();
     if (!id || !steps || guided(id)) return false;
-    flow.halt('guide', true);
+    teaching(true);
     await landGuide(root, id, steps, stop);
-    flow.halt('guide', false);
+    teaching(false);
     return true;
   }
   const teach = (delay: number) => {
@@ -5426,7 +5476,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   );
   /** 스스로 흘러가는 싸움의 첫 안내: 떠 있는 동안 멈추고, 닫으면 이어진다. 그 전에 누른 것은 남는다 */
   async function first() {
-    flow!.halt('guide', true);
+    teaching(true);
     stop.addEventListener('abort', () => flow!.halt('guide', false), { once: true });
     await wait(fresh ? 1600 : 500);
     while (busy && !gone()) await wait(100);
@@ -5435,7 +5485,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     // 띠는 벌써 지나갔다: 안내 전에 누른 것이 바로 나간다
     free = clock!.now();
     due = free + PACE.turn;
-    flow!.halt('guide', false);
+    teaching(false);
   }
   // 들어오는 움직임과 '내 차례'가 지나간 뒤에
   if (flow) {

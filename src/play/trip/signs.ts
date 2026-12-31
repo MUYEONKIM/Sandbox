@@ -55,6 +55,7 @@ const SIGNS: Record<string, readonly [string, (n: string) => string]> = {
   drum: ['북', (n) => `번개가 ${n.replace('+', '')}만큼 세집니다.`],
   volt: ['번개 칸', () => '맞을 때마다 하나씩 찹니다. 다 차면 모두에게 방전합니다.'],
   lights: ['겹빛', () => '서 있는 사람 모두의 빛이 모이면 흰빛이 터집니다.'],
+  lamp: ['빛', () => '이 사람이 때린 적에게 남는 빛입니다. 서 있는 사람 모두의 빛이 한 적에게 모이면 흰빛이 터집니다.'],
   winds: ['바람', () => '순풍에는 우리의 피해가, 맞바람에는 적의 피해가 늘어납니다. 뒤의 것이 다음 차례의 바람입니다.'],
 };
 /** 같은 그림이 걸린 것과 하려는 일에서 뜻이 다르다 */
@@ -79,6 +80,7 @@ export function signAt(at: Element, plan: (foe: number) => string | null, flow =
   const text = (e: Element) => e.textContent!.replace(/→.*/, '').trim();
   if (tag) return line({ key: tag.dataset.sign!, n: text(tag) });
   if (at.closest('.winds')) return line({ key: 'winds', n: '' });
+  if (at.closest('.lamp')) return line({ key: 'lamp', n: '' });
   const inn = at.closest('.in:not(.prick)');
   if (inn && flow && inn.classList.contains('fatal')) return [SIGNS.in[0], '적의 차례에 쓰러집니다.'] as const;
   if (inn) return line({ key: 'in', n: text(inn) }, flow);

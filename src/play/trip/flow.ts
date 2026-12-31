@@ -277,12 +277,24 @@ export function flowPanel(v: PanelView) {
   for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, release, { signal: stop });
   stop.addEventListener('abort', () => release(), { once: true });
   hud.addEventListener('contextmenu', (e) => cellAt(e) && e.preventDefault(), { signal: stop });
-  hud.addEventListener('pointerover', (e) => e.pointerType === 'mouse' && !holding && tell(cellAt(e)), { signal: stop });
-  hud.addEventListener('pointerleave', () => !holding && tell(null), { signal: stop });
+  /** 방금 누른 칸: 마우스가 나갔다가 다시 올 때까지 글을 띄우지 않는다. 글이 기력을 가린다 */
+  let shut: HTMLElement | null = null;
+  hud.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || holding) return;
+    const b = cellAt(e);
+    if (b !== shut) shut = null;
+    tell(shut ? null : b);
+  }, { signal: stop });
+  hud.addEventListener('pointerleave', () => {
+    shut = null;
+    if (!holding) tell(null);
+  }, { signal: stop });
   hud.addEventListener('click', (e) => {
     const b = cellAt(e);
     if (!b) return;
     if (swallow) return void (swallow = false);
+    shut = b;
+    tell(null);
     press(b);
     v.press(b.dataset.skill!);
   }, { signal: stop });

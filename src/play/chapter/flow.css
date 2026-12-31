@@ -83,5 +83,15 @@
 @media (max-width: 1000px) { .flow .sign { left: 222px; } .flow.boss .sign { left: calc(50% - 60px); top: calc(66px + env(safe-area-inset-top)); --sz: .9; } }
 @media (max-width: 699px) { .flow .sign, .flow.boss .sign { left: 50%; right: auto; margin-left: -128px; top: calc(62px + env(safe-area-inset-top)); --sz: .84; } .flow.boss .sign { top: calc(104px + env(safe-area-inset-top)); margin-left: -60px; --sz: .8; } }
 @media (max-height: 500px) and (min-width: 700px) { .flow .sign { left: 14px; top: 4px; --sz: .8; } .flow.boss .sign { left: auto; right: 8px; top: 52px; --sz: .72; } }
+/* 휴대폰의 별 군주: 별자리가 한 줄 위, 할 일이 그 아래. 옆으로도 어긋나게 해 서로의 일부로 읽히지 않게 한다 */
+@media (max-width: 699px) { .flow .sign { margin-left: -172px; } .flow.boss .sign { margin-left: -42px; top: calc(98px + env(safe-area-inset-top)); } .flow.star.boss > .plan { top: calc(144px + env(safe-area-inset-top)); } }
+/* 누르면 무엇인지 말하는 것: 떨어지는 별, 몸에 뜨는 되돌릴 피해, 얼굴의 번개 */
+.flow .omened-by.on, .flow .comet.on > i, .flow .rebound.on, .flow .omened .jolt { pointer-events: auto; cursor: help; } .flow.star .rebound { gap: 9px; }
+/* 번개의 수는 얼굴 안 왼쪽 위에 두고 다른 표시를 그 아래로 민다. 얼굴 위로 나가면 윗사람의 체력이나 기력을 덮는다 */
+.flow .jolt { left: 3px; top: 3px; z-index: 4; transform: none; font-size: 19px; } .flow .omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 27px; } .flow .omen { top: -12px; left: 0; right: 0; width: auto; height: 44px; margin: 0; }
+@media (min-width: 1500px) { .flow .jolt { font-size: 24px; } .flow .omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 34px; } }
+@media (max-width: 699px) { .flow .jolt { left: -3px; top: 1px; font-size: 16px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 18px; } .flow .omen { top: -8px; height: 32px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
+@media (max-height: 500px) and (min-width: 700px) { .flow .jolt { left: -2px; top: 0; font-size: 14px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 15px; } .flow .omen { top: -7px; height: 26px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
+@media (min-width: 700px) and (min-height: 501px) { .flow .omened .in { top: 25px; } } @media (min-width: 1500px) and (min-height: 501px) { .flow .omened .in { top: 33px; } } @media (max-height: 500px) and (min-width: 700px) { .flow .omened .in { top: 14px; } }
 /* 뒤에 싸움이 더 있을 때의 띠: 말이 길어 글씨가 승리보다 작다 */
 #cut.verdict.ch-onward > b { font-size: 84px; margin-top: 14px; } @media (max-width: 699px) { #cut.verdict.ch-onward > b { font-size: 62px; margin-top: 12px; } } @media (max-height: 500px) and (min-width: 700px) { #cut.verdict.ch-onward > b { font-size: 58px; margin-top: 8px; } }
