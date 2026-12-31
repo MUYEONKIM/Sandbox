@@ -62,6 +62,10 @@ export function chapterMap(region: string, name: string, list: readonly Episode[
     }
     const step = two ? W * 0.19 : W * 0.09;
     const s = Math.round(Math.min(step * (two ? 0.62 : 0.68), H * (two ? 0.17 : 0.2), 64));
+    // 낮은 종이에서는 번호 밑의 별이 찢긴 끝에 걸리지 않게 올린다
+    const floor = H - s * 0.95 - 38;
+    const over = Math.max(0, ...places.slice(5).map((p) => p[1] - floor));
+    places = places.map(([x, y], i) => [x, two ? (i > 4 ? y - over : y) : Math.min(y, floor)]);
     el.style.setProperty('--s', `${s}px`);
     el.style.setProperty('--step', `${Math.floor(step)}px`);
     for (const [no, spot] of spots) spot.style.transform = `translate(${places[no - 1][0].toFixed(1)}px, ${places[no - 1][1].toFixed(1)}px)`;

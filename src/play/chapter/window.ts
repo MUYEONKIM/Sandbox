@@ -117,6 +117,11 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
       await tellAll(stage, scenes);
       if (mine !== turn || !modal.isOpen) return;
     }
+    // 새로 온 사람의 이름은 만남 장면을 본 뒤에 정해진다
+    if (run?.stage === 'end' && run.end?.joined.some((id) => !saga!.hero(id))) {
+      await saga!.reload().catch(() => undefined);
+      if (mine !== turn || !modal.isOpen) return;
+    }
     const next = pageFor(stage);
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
