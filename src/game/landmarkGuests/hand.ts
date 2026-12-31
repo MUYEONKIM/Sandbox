@@ -123,7 +123,11 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     }).catch(() => {});
   }
   let width = 0, height = 0, x = 0, y = 0;
+  /** 닦은 칸(그림을 가로 32, 세로 20으로 나눈 것)과, 먼지가 보이는 칸, 다 닦은 것으로 볼 수 */
   const trails = new Set<number>();
+  const dirty: number[] = [];
+  let need = 30, under = -1;
+  const away = (k: number, [u,v]: Point) => Math.hypot((k%32+.5)/32*1.6 - u*1.6, (Math.floor(k/32)+.5)/20 - v);
   const target = () => at[Math.min(step, at.length - 1)];
   const end = () => at[Math.min(step + 1, at.length - 1)];
   const handlePoint = (): Point => {
@@ -277,6 +281,21 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   const distance = (a: Point,b: Point) => Math.hypot((a[0]-b[0])*width,(a[1]-b[1])*height);
   const radius = () => Math.max(41,height*.085);
   const reach = () => height * (rub ? .17 : .13);
+  /** 지나간 칸을 닦는다. 이미 닦았거나 먼지가 없는 칸이면 가장 가까운 먼지를 닦아, 어디를 문질러도 넓어진다 */
+  const wipe = (p: Point) => {
+    const k = Math.min(31,Math.floor(clamp(p[0])*32)) + 32*Math.min(19,Math.floor(clamp(p[1])*20));
+    if (k === under) return;
+    under = k;
+    let found = -1, gap = Infinity;
+    for (const cell of dirty) {
+      if (trails.has(cell)) continue;
+      const far = cell === k ? -1 : away(cell,p);
+      if (far < gap) [found,gap] = [cell,far];
+    }
+    if (found < 0) return;
+    trails.add(found);
+    update(trails.size/need);
+  };
   /** 지금 할 손짓 하나를 시범으로 보인다 */
   const show = () => {
     const spot = ([u,v]: Point) => [x+u*width, y+v*height] as const;
@@ -290,20 +309,40 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     demo.hide();
     autoAt = performance.now();
   };
-  const cells: number[] = [];
   if (rub) {
-    // 가운데에서 바깥으로 훑는 차례
-    const [u,v] = at[0];
-    for (let k = 0; k < 640; k++) if (Math.hypot(((k%32+.5)/32-u)*1.6, (Math.floor(k/32)+.5)/20-v) <= .29) cells.push(k);
-    cells.sort((p,q) => Math.floor(p/32)-Math.floor(q/32) || (Math.floor(p/32)%2 ? q-p : p-q));
-    cells.splice(0, Math.max(0, Math.floor(cells.length/2) - 20));
+    for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
+    // 두 그림이 다른 칸이 먼지가 보이는 칸이다
+    void Promise.all([front.decode(),back.decode()]).then(() => {
+      if (trails.size || autoAt) return;
+      const small = document.createElement('canvas');
+      small.width = 32;
+      small.height = 20;
+      const pen = small.getContext('2d',{ willReadFrequently: true })!;
+      pen.imageSmoothingQuality = 'high';
+      const [a,b] = [front,back].map(image => {
+        pen.drawImage(image,0,0,32,20);
+        return pen.getImageData(0,0,32,20).data;
+      });
+      const change = Array.from({ length: 640 }, (_,k) => [0,1,2].reduce((sum,i) => sum + Math.abs(a[k*4+i]-b[k*4+i]), 0));
+      const least = Math.max(...change)*.2;
+      const seen = change.flatMap((value,k) => value > least ? [k] : []);
+      if (seen.length < 12) return;
+      dirty.splice(0,dirty.length,...seen);
+      need = Math.min(seen.length,30,Math.max(16,Math.ceil(seen.length/3)));
+    }).catch(() => {});
   }
+  /** 스스로 닦는 차례: 위에서 아래로 훑는다 */
+  let sweep: number[] | undefined;
   const autoStep = (now: number, gap: number) => {
     const t = now - autoAt;
     if (rub) {
-      while (!solved && trails.size < 30 * Math.min(1, t/AUTO_MS) && cells.length) {
-        trails.add(cells.shift()!);
-        update(trails.size/30);
+      if (!sweep) {
+        const left = dirty.filter(k => !trails.has(k)), n = need-trails.size;
+        sweep = Array.from({ length: n }, (_,i) => left[Math.floor(i*left.length/n)]);
+      }
+      while (!solved && trails.size < need * Math.min(1, t/AUTO_MS) && sweep.length) {
+        trails.add(sweep.shift()!);
+        update(trails.size/need);
       }
     } else if (order) {
       if (t < (AUTO_MS/at.length)*(step+1)*.92) return;
@@ -323,8 +362,11 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       if (!solved) layout();
     } else update(progress + gap/AUTO_MS);
   };
+  /** 손을 댔을 때 나아가 있던 만큼과, 옮길 조각에서 손까지 벌어진 만큼 */
+  let began = 0, grab: Point = center;
   const release = () => {
-    touchedAt = performance.now();
+    // 댔는데 나아간 것이 없으면 시범 손이 바로 다시 나온다
+    touchedAt = performance.now() - (kind === 'hold' || progress === began ? REST_MS : 0);
     pointer = -1;
     moving = undefined;
     if (!solved) layout();
@@ -334,8 +376,12 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     touchedAt = performance.now();
     demo.hide();
     last = point(e);
-    const [u,v] = target();
-    if (distance(last,handlePoint()) > radius() * (rub || kind === 'turn' ? 2.8 : 1.4)) return;
+    const [u,v] = target(), [hu,hv] = handlePoint();
+    // 끌고 돌리고 문지르는 것은 움직인 만큼 나아가니 그림 어디에서 시작해도 된다. 하나를 짚는 것만 자리를 본다
+    if ((order || kind === 'hold') && distance(last,[hu,hv]) > radius() * (order ? 1.4 : 2.8)) {
+      touchedAt -= REST_MS;
+      return;
+    }
     if (order) {
       step++;
       update(step/at.length);
@@ -343,24 +389,28 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       return;
     }
     changed = true;
+    began = progress;
+    grab = [hu-last[0],hv-last[1]];
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
     clock = performance.now();
     angle = Math.atan2(last[1]-v,(last[0]-u)*1.6);
     sound.play('switch_on');
+    if (!rub) return;
+    // 짧게 여러 번 문질러도 넉넉히 닦이게, 댈 때마다 두 칸을 닦는다
+    for (let i = 0; i < 2 && !solved; i++) {
+      under = -1;
+      wipe(last);
+    }
   };
   canvas.onpointermove = e => {
     if (solved || e.pointerId !== pointer) return;
     const p = point(e), [u,v] = target(), [a,b] = end();
-    if (kind === 'hold' && distance(p,target()) > radius()*1.8) return release();
+    if (kind === 'hold' && distance(p,target()) > radius()*3.6) return release();
     if (rub) {
-      if (distance(p,target()) <= height*.31) {
-        const cell = Math.floor(p[0]*32)+32*Math.floor(p[1]*20);
-        if (!trails.has(cell)) {
-          trails.add(cell);
-          update(trails.size/30);
-        }
-      }
+      // 빠르게 문질러도 지나간 자리가 빠지지 않게 사이를 채운다
+      const n = Math.ceil(Math.max(Math.abs(p[0]-last[0])*32,Math.abs(p[1]-last[1])*20)*2) || 1;
+      for (let i = 1; i <= n && !solved; i++) wipe([last[0]+(p[0]-last[0])*i/n, last[1]+(p[1]-last[1])*i/n]);
     } else if (kind === 'turn') {
       const next = Math.atan2(p[1]-v,(p[0]-u)*1.6);
       const delta = Math.abs(Math.atan2(Math.sin(next-angle),Math.cos(next-angle)));
@@ -368,8 +418,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       angle = next;
     } else if (place) {
       changed = true;
-      moving = p;
-      if (distance(p,end()) < radius()) {
+      moving = [p[0]+grab[0],p[1]+grab[1]];
+      if (distance(moving,end()) < radius()) {
         step += 2;
         update(step/at.length);
         release();
