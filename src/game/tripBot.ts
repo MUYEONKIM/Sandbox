@@ -1,0 +1,86 @@
+import { tripCanItem, tripCanUse, tripFoes, tripPlay, tripReach, tripSkill, tripUp, type TripRules, type TripState } from './tripRules';
+
+/** 지금 할 수 있는 것 모두('i:salve:me', 'a:hammer:0', 'a:forge') */
+export function botActs(r: TripRules, s: TripState): string[] {
+  const items = (r.items ?? []).flatMap((it) =>
+    it.heal ? s.party.filter((p) => tripCanItem(r, s, it.id, p.id)).map((p) => `i:${it.id}:${p.id}`) : tripCanItem(r, s, it.id) ? [`i:${it.id}`] : []);
+  const ids = s.party.flatMap(({ id }) => [...r.heroes[id].skills, ...(r.heroes[id].special ? [r.heroes[id].special!] : [])]).concat(r.pair ? [r.pair.id] : []);
+  return [...items, ...ids.filter((id) => tripCanUse(r, s, id)).flatMap((id) => {
+    const { to } = tripSkill(r, s, id);
+    return to === 'foe' ? tripReach(s).map((x) => `a:${id}:${x.i}`) : to === 'ally' ? tripUp(s).map((p) => `a:${id}:${p.id}`) : [`a:${id}`];
+  })];
+}
+
+/** 판의 좋고 나쁨 */
+function worth(r: TripRules, s: TripState): number {
+  if (s.won === false) return -1e4;
+  let v = s.phase === 'fight' ? 0 : 300;
+  for (const p of s.party) v += p.hp * 1.15 - (p.hp <= 0 ? 45 : 0) - (p.poison ?? 0) * 2 - (p.bound && p.hp > 0 ? 6 : 0) + Math.min(0, p.boost);
+  // 아이템은 남길수록 낫다
+  for (const it of r.items ?? []) v += (s.items?.[it.id] ?? 0) * (it.heal ? (s.party[0].max * it.heal * 0.8) / 100 : s.party[0].max * it.energy * 0.1);
+  if (s.fight) for (const { f } of tripFoes(s)) v -= f.hp + 12 + f.up * 4 - f.burn * 2 - (f.mark ? 3 : 0) + (f.air ?? 0) * 3 + (f.crust ?? 0) - (f.fell ? 10 : 0) + (f.veil ? 8 : 0);
+  return v;
+}
+
+/** 이번 차례에 할 것들(차례 마치기는 빼고). 여러 번 아무렇게나 해 보고 가장 나은 것. tries가 적을수록 서투르다 */
+export function botTurn(r: TripRules, s: TripState, tries = 40, rand: () => number = Math.random): string[] {
+  let best: string[] = [];
+  let top = -Infinity;
+  for (let i = 0; i < tries; i++) {
+    const t = structuredClone(s);
+    t.seed = 1 + Math.floor(rand() * 2147483645);
+    const plan: string[] = [];
+    while (t.phase === 'fight') {
+      const list = botActs(r, t);
+      if (!list.length || (plan.length && rand() < 0.08)) break;
+      const m = list[Math.floor(rand() * list.length)];
+      plan.push(m);
+      tripPlay(r, t, m);
+    }
+    if (t.phase === 'fight') tripPlay(r, t, 't');
+    const v = worth(r, t);
+    if (v > top) [top, best] = [v, plan];
+  }
+  return best;
+}
+
+/** plan에서 다음 하나를 꺼낸다. 할 수 없게 된 것은 건너뛰고 쓰러진 적 대신 남은 적을 노린다. 남은 것이 없으면 't' */
+export function botNext(r: TripRules, s: TripState, plan: string[]): string {
+  for (let m = plan.shift(); m; m = plan.shift()) {
+    const [k, id, at] = m.split(':');
+    if (k === 'i') {
+      if (tripCanItem(r, s, id, at)) return m;
+      continue;
+    }
+    if (!tripCanUse(r, s, id)) continue;
+    const { to } = tripSkill(r, s, id);
+    if (to === 'foe' && !tripReach(s).some((x) => x.i === +at)) {
+      const [x] = tripReach(s);
+      if (x) return `a:${id}:${x.i}`;
+      continue;
+    }
+    if (to === 'ally' && !tripUp(s).some((p) => p.id === at)) continue;
+    return m;
+  }
+  return 't';
+}
+
+/** 다 이긴 싸움: 서투르게 해도 두 차례 안에, 아무도 쓰러지지 않고 거의 다치지 않고 이긴다 */
+export function tripDecided(r: TripRules, s: TripState, runs = 4, tries = 6, rand: () => number = Math.random): boolean {
+  const sum = (t: TripState, k: 'hp' | 'max') => t.party.reduce((n, p) => n + p[k], 0);
+  const up = tripUp(s).length;
+  for (let i = 0; i < runs; i++) {
+    const t = structuredClone(s);
+    t.seed = 1 + Math.floor(rand() * 2147483645);
+    for (let n = 0; n < 2 && t.phase === 'fight'; n++) {
+      const plan = botTurn(r, t, tries, rand);
+      for (let m = ''; t.phase === 'fight' && m !== 't'; ) {
+        m = botNext(r, t, plan);
+        if (m === 't' && tripUp(t).length < up) return false;
+        tripPlay(r, t, m);
+      }
+    }
+    if (!t.won || sum(s, 'hp') - sum(t, 'hp') > sum(s, 'max') * 0.1) return false;
+  }
+  return true;
+}

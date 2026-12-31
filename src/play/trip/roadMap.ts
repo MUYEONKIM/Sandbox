@@ -15,7 +15,7 @@ import { TripRun } from './run';
  * 길은 캔버스에 한 번 긋고(roadInk.ts), 갈 수 있는 칸은 단추다. 가만히 있을 때도 미는 동안에도 아무것도 다시 그리지 않는다(미는 것은 브라우저의 스크롤이다).
  */
 /** 서버가 주는 판에서 지도가 보는 것 */
-export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag' | 'pal'>;
+export type RoadRun = Pick<RunView, 'land' | 'road' | 'at' | 'path' | 'next' | 'party' | 'hp' | 'bag' | 'pal'> & { /** 있으면 칸과 길이 이 수에 따라 어긋난다(깊은 원정). 판마다 지도의 모양이 다르다 */ mix?: number };
 export type RoadBook = Pick<TripBook, 'rules' | 'words'>;
 
 export const KIND_NAME: Record<RunKind, string> = { fight: '전투', elite: '강적', rest: '쉼터', chest: '보물', odd: '낯선 곳', boss: '군주' };
@@ -166,7 +166,7 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     const here = from !== null && from === now;
     const a: Point = here ? [low!.at[0], low!.at[1] - US_UP] : low ? mid(low) : foot;
     const b: Point = mid(up);
-    const all = bend(a, b, (odd((from ?? 90) * 31 + to, 5) - 0.5) * 30);
+    const all = bend(a, b, (odd((from ?? 90) * 31 + to, 5 + (view.mix ?? 0)) - 0.5) * (view.mix ? 64 : 30));
     const far = ([x, y]: Point, [cx, cy]: Point, r: number) => Math.hypot(x - cx, (y - cy) * 1.1) > r;
     // 지나온 길은 그림 가까이까지 이어진다
     const walked = states.get(to) === 'past' || to === now ? 0.42 : CLEAR;
@@ -182,6 +182,8 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     const W = Math.min(PAPER, map.clientWidth);
     const phone = W < 600;
     const plan = scrollOf(W);
+    // 깊은 원정의 땅은 여섯 층이다: 빈 일곱째 층만큼 군주를 올려, 군주 앞에서 지금 자리와 군주가 한 화면에 든다. 지도가 낮으면 조금 더 올린다
+    if (view.mix && !view.road.some((n) => n.floor === 7)) plan.court -= plan.step + Math.max(0, Math.min(plan.step * 0.3, 474 - map.clientHeight));
     const H = layPaper(ground, view.land, W, plan);
     sheet.style.height = `${H}px`;
     map.classList.toggle('wide', map.clientWidth > PAPER);
@@ -190,7 +192,7 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
     canvas.height = Math.round(H * ratio);
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
     // 길동무가 낸 길은 빼고 자리를 정한다: 길이 나도 칸이 움직이지 않는다
-    spots = roadSpots(view.road.map((n) => (n.led === undefined ? n : { ...n, to: n.to.filter((id) => id !== n.led) })), W, plan);
+    spots = roadSpots(view.road.map((n) => (n.led === undefined ? n : { ...n, to: n.to.filter((id) => id !== n.led) })), W, plan, view.mix);
     foot = [W / 2, -12];
     thick = phone ? 13 : 18;
     us = phone || W < 700 ? { w: 42, h: 20 } : { w: 62, h: 26 };

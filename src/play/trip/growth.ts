@@ -23,6 +23,8 @@ export interface Growth {
   hitsWas: number;
   /** 이 값 말고 이번 원정에서 바뀐 숫자들 */
   more: readonly Change[];
+  /** 다른 기술로 바뀐 것이면 하는 일 한 줄. 옛 숫자와 견주지 않고 새 이름과 새 숫자만 보인다 */
+  text?: string;
 }
 export interface Change {
   /** 바뀌는 사람. 없으면 모두의 것이다 */
@@ -72,12 +74,21 @@ const unscale = (n: number, pct: number) => {
 const HP_KEYS = new Set(['shield', 'heal']);
 const FLAT = new Set(['hits', 'brk', 'weak', 'cost', 'energy', 'drain', 'convert', 'trace']);
 
-/** 기술 하나의 가장 큰 값과 그 출처 */
-function skillGrowth(r: TripRules, view: GrowthRun, id: string): Growth | null {
+/** 기술 하나의 가장 큰 값과 그 출처. renew면 갈래로 바뀐 기술은 새 기술로 센다 */
+function skillGrowth(r: TripRules, view: GrowthRun, id: string, renew: boolean): Growth | null {
   const bare = { ...r, lunch: undefined, gear: undefined };
   const now = tripSkill(r, stateOf(view, view.bag), id);
   const left = tripSkill({ ...r, lunch: undefined }, stateOf(view, []), id);
   const keys = ['dmg', 'summon', 'heal', 'counter', 'shield', 'boost', 'burn'] as const;
+  // 편성에 자리가 없는 예전 판에서는 첫 기술이 공격이고, 피해가 없으면 방어다
+  const act = r.skills[id].special ? '필살기' : (ACT[r.acts?.[id] ?? ''] ?? (r.heroes[now.who].skills[0] === id ? '공격' : now.dmg ? '스킬' : '방어'));
+  const fork = renew ? r.gifts.find((g) => g.fork && g.skill === id && view.bag.includes(g.id)) : undefined;
+  if (fork) {
+    const main = keys.find((k) => now[k]);
+    const n = main ? valueOf(now, main) : 0;
+    const hits = main === 'dmg' ? now.hits : 1;
+    return { skill: id, label: act, name: fork.name, parts: [0, 0, 0, n], now: n, was: n, hits, hitsWas: hits, more: [], text: fork.text };
+  }
   const key = keys.find((k) => now[k] && left[k]) ?? keys.find((k) => now[k]);
   if (!key) return null;
   const own = valueOf(tripSkill(bare, stateOf(view, []), id), key);
@@ -88,9 +99,7 @@ function skillGrowth(r: TripRules, view: GrowthRun, id: string): Growth | null {
   const town = scale(base, before);
   // 특성이 더하는 몫은 그 사람의 기본에 넣는다
   const parts: Parts = [base + own - table, town - base, table - town + valueOf(left, key) - own, valueOf(now, key) - valueOf(left, key)];
-  // 편성에 자리가 없는 예전 판에서는 첫 기술이 공격이고, 피해가 없으면 방어다
-  const act = ACT[r.acts?.[id] ?? ''] ?? (r.heroes[now.who].skills[0] === id ? '공격' : now.dmg ? '스킬' : '방어');
-  return { skill: id, label: r.skills[id].special ? '필살기' : act, name: now.name, parts, now: valueOf(now, key), was: valueOf(left, key), hits: key === 'dmg' ? now.hits : 1, hitsWas: key === 'dmg' ? left.hits : 1, more: between(left, now, [key, 'hits']) };
+  return { skill: id, label: act, name: now.name, parts, now: valueOf(now, key), was: valueOf(left, key), hits: key === 'dmg' ? now.hits : 1, hitsWas: key === 'dmg' ? left.hits : 1, more: between(left, now, [key, 'hits']) };
 }
 
 /** 최대 체력과 그 출처 */
@@ -101,13 +110,13 @@ function lifeGrowth(view: GrowthRun, who: string): Growth {
   return { label: '체력', name: '', parts: [base, town - base, worn - town, max - worn], now: max, was: worn, hits: 1, hitsWas: 1, more: [] };
 }
 
-/** 한 사람의 지금: 기술들(강화한 필살기까지)과 체력 */
-export function growthOf(r: TripRules, view: GrowthRun, who: string): Growth[] {
+/** 한 사람의 지금: 기술들(강화한 필살기까지)과 체력. renew는 skillGrowth에 */
+export function growthOf(r: TripRules, view: GrowthRun, who: string, renew = false): Growth[] {
   const own = view.bag.flatMap((id) => {
     const g = r.gifts.find((x) => x.id === id);
     return g?.skill && r.skills[g.skill]?.who === who ? [g.skill] : [];
   });
-  return [...[...new Set([...r.heroes[who].skills, ...own])].flatMap((id) => skillGrowth(r, view, id) ?? []), lifeGrowth(view, who)];
+  return [...[...new Set([...r.heroes[who].skills, ...own])].flatMap((id) => skillGrowth(r, view, id, renew) ?? []), lifeGrowth(view, who)];
 }
 
 /** 모두에게 드는 힘: 떠날 때와 지금 */

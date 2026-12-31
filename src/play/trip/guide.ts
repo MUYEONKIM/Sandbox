@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal' } as const;
+const KEYS = { fight: 'trip-guide-fight', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -242,10 +242,12 @@ class Lamp {
   }
 }
 
+/** 고르는 안내의 글. hero, card, swap은 깊은 원정(play/trek)의 것이다 */
+const PICKS = { road: '줄로 이어진 칸으로 갑니다.', gift: '하나를 고릅니다. 이번 원정이 끝날 때까지 갑니다.', hero: '함께 떠날 한 사람을 고릅니다.', card: '셋 중 하나를 고릅니다.', swap: '쉬는 사람을 누르고, 바꿀 사람을 누르면 자리가 바뀝니다.' };
 /** 지도와 고르기: 고를 수 있는 것만 밝히고, 고르면 끝난다 */
-export async function pickGuide(root: ShadowRoot, id: 'road' | 'gift', list: () => readonly Element[], picked: () => boolean, stop: AbortSignal) {
+export async function pickGuide(root: ShadowRoot, id: keyof typeof PICKS, list: () => readonly Element[], picked: () => boolean, stop: AbortSignal) {
   if (guided(id)) return;
-  const text = id === 'road' ? '줄로 이어진 칸으로 갑니다.' : '하나를 고릅니다. 이번 원정이 끝날 때까지 갑니다.';
+  const text = PICKS[id];
   const lamp = new Lamp(root, id, stop);
   if (await lamp.show({ at: list, text, low: id === 'road' ? 0.26 : 0, until: picked, keys: (k) => /^(Arrow(Left|Right)|Enter)$/.test(k) })) lamp.done();
   else lamp.close();
