@@ -231,7 +231,7 @@ import { dotFont } from '../ui/dotFont';
 import { mapTagLayer, type NameTags, type SideName } from '../ui/nametags';
 import type { CastleWindow } from '../ui/castle';
 import type { CasinoWindows } from '../ui/casino';
-import { noticeText, type Notice, type NoticeBar } from '../ui/notice';
+import { josaRo, noticeText, type Notice, type NoticeBar } from '../ui/notice';
 import type { ElevatorWindow } from '../ui/elevator';
 import type { BoardWindow } from '../ui/board';
 import type { WantedPanel } from '../ui/wanted';
@@ -7129,7 +7129,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.keys.takeWork();
       return;
     }
-    if (this.keys.takeWork() && this.canAct && !this.riverPlay.key() && !this.tryPickUp() && !this.looks?.key(this.me.tile) && !this.landmarkKey() && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false)) this.toggleWork();
+    if (this.keys.takeWork() && this.canAct && !this.riverPlay.key() && !this.tryPickUp() && !this.looks?.key(this.me.tile) && !this.landmarkKey() && !this.storyKeyPress(true) && !this.eventRoom?.key() && !this.talkNpcKey() && !this.campFuelKey() && !this.cookKey() && !this.orchard?.key() && !this.ranch?.key(this.me.tile) && !this.farmKey() && !this.personKey(true) && !this.treeKey() && !this.plays.seatKey() && !this.useFurniture() && !this.greetResidentKey() && !this.mine.key() && !this.fishKey() && !this.transit.key() && !this.sights.key() && !this.barnGap.key() && !this.plays.key() && !this.personKey(false) && !this.storyKeyPress(false)) this.toggleWork();
 
     if (this.keys.takeJump() && this.canAct && !this.me.jumping && !this.me.hopping) {
       if (this.seated) this.standUp();
@@ -10066,6 +10066,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (look) return look;
     const door = this.landmarkDoor();
     if (door) return this.exitDoor?.portals.includes(door) ? '나가기' : '들어가기';
+    const story = this.storyUse();
+    if (story && this.eventRoom) return story;
     const event = this.eventRoom?.hint();
     if (event) return event;
     const npc = this.npcToTalk();
@@ -10089,8 +10091,26 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.plays.hint() ??
       this.personNear(false)?.hint ??
       this.workHint() ??
+      story ??
       ''
     ) || null;
+  }
+
+  /** 하던 이야기의 다음 일의 이름. 앉아 있으면 일어나는 것이 먼저다 */
+  private storyUse() {
+    const place = this.seated ? undefined : this.storyPlace;
+    if (!place) return undefined;
+    const next = this.eventRoom?.next();
+    if (next) return next.talk ? '말걸기' : next.verb;
+    const map = place.id.startsWith('door:') ? place.id.slice(5) : '';
+    return Object.hasOwn(MAPS, map) ? `${josaRo(MAPS[map as MapId].name)} 가기` : undefined;
+  }
+
+  /** F: 이야기의 방에서는 늘 다음 일이 먼저다. 밖에서는 다른 할 일이 없을 때만 한다 */
+  private storyKeyPress(first: boolean) {
+    if (first !== !!this.eventRoom || (!first && this.workStartedAt !== null) || !this.storyUse()) return false;
+    this.goStory();
+    return true;
   }
 
   /**
