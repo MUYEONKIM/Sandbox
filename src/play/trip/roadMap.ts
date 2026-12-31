@@ -1,3 +1,4 @@
+import { journeyHunts } from '../../game/landmarkGuests/route';
 import type { RunKind, RunNode, RunView } from '../../net/run';
 import type { TripBook } from '../../net/trip';
 import { growthButton } from './growthPage';
@@ -97,13 +98,17 @@ export function roadMap(R: TripRun, view: RoadRun, land: string, over = false): 
   const mark = (kind: RunKind) => `<i class="wm" style="${maskAt(MARK[kind], 3, 2)}"></i>`;
   const lord = (id: string) => `<img src="${src(`foe-${id}`)}" alt="" draggable="false">`;
   const pal = over ? undefined : view.pal;
-  /** 길동무가 알려 준 칸: 등불에 비친 자리, 내다본 몬스터 */
+  const targets = over ? [] : journeyHunts(view.land).filter(({ goal }) => goal.have < goal.count).map(({ goal }) => goal.id);
+  /** 길동무가 내다본 무리는 그대로 두고, 그 밖에는 찾는 몬스터만 보인다. */
   const shown = (n: RunNode) => {
     const s = states.get(n.id);
-    if (!pal?.used || (s !== 'open' && s !== 'ahead')) return '';
-    if (pal.id === 'fox' && n.event && NOOK_BACKS[n.event]) return `<span class="shone" style="background-image:url(${src(NOOK_BACKS[n.event])})"></span>`;
-    if (pal.id !== 'owl' || (n.kind !== 'fight' && n.kind !== 'elite')) return '';
-    const foes = [...new Set((n.packs ?? [{ foes: n.foes ?? [] }]).flatMap((p) => p.foes))].slice(0, 3);
+    if (s !== 'open' && s !== 'ahead') return '';
+    if (pal?.used && pal.id === 'fox' && n.event && NOOK_BACKS[n.event]) return `<span class="shone" style="background-image:url(${src(NOOK_BACKS[n.event])})"></span>`;
+    if (n.kind !== 'fight' && n.kind !== 'elite') return '';
+    const owl = pal?.used && pal.id === 'owl';
+    if (!owl && !targets.length) return '';
+    const pack = (n.packs ?? [{ foes: n.foes ?? [] }]).flatMap(p => p.foes);
+    const foes = owl ? [...new Set(pack)].slice(0, 3) : targets.filter(id => pack.includes(id)).slice(0, 1);
     return foes.length ? `<span class="watch" style="--z:${[1.2, 0.96, 0.84][foes.length - 1]}">${foes.map(lord).join('')}</span>${mark(n.kind)}` : '';
   };
   const figure = (n: RunNode) => shown(n) || (n.kind === 'boss' && LORD_ART && n.foes ? lord(n.foes[0]) : mark(n.kind));

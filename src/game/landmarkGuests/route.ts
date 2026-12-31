@@ -38,6 +38,12 @@ export function journeyText(step: JourneyStep, all = false) {
   return missing ? todo + '\u00a0·\u00a0' + missing.have + '/' + missing.count : todo;
 }
 
+export function journeyHunts(land: string) {
+  return guestTasks.journeys.flatMap(step => step.goals
+    .filter(goal => goal.kind === 'hunt' && goal.region === land)
+    .map(goal => ({ step, goal })));
+}
+
 export function refreshHunt() {
   if (guestTasks.journeys.some(step => step.goals.some(g => g.kind === 'hunt'))) void guestTodos();
 }

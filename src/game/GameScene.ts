@@ -1667,6 +1667,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (added) this.nextAct = added;
     }
     if (!list.length && !old?.length) return;
+    if (isRunMap(this.mapId)) this.road?.guestHunts(old);
     if (this.escort && !list.some(s => s.id === this.escort?.id && s.started && s.kind === 'walk')) this.setEscort();
     if (this.trail?.journey) {
       const now = list.find(s => s.line === this.trail?.journey?.line);

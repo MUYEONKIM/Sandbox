@@ -20,6 +20,7 @@ export interface JourneyGoal {
   id: string;
   count: number;
   have: number;
+  region?: string;
   target?: JourneyPlace;
   todo?: string;
 }

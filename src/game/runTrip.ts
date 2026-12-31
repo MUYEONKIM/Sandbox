@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import { journeyHunts } from './landmarkGuests/route';
+import type { JourneyStep } from '../net/guestJourney';
 import type { MateNote } from '../net/mates';
 import type { PlainPack, SpotKey } from '../net/plains';
 import { heroBook, type RunNode, type RunView } from '../net/run';
@@ -469,6 +471,7 @@ export class RunTrip {
       const where: HillSpots = { ...(place === 'field' ? { field: [seat ? [seat[0], seat[1], seat[2] ?? 0, roam] : [at[0], at[1], r, roam], ...others] } : { [place]: [at], field: others }), ...(spots.lift && { lift: spots.lift }) };
       this.spot = left.includes(0) ? spot : null;
       this.mobs = new PlainMobs({ scene: host.scene, world, spots: where, crew: () => host.crew(), turning: host.turning, still: host.still, soft: true, ...(caps && roam?.dazzle && { lit: (x, y) => caps.covers(x, y) }), ...(this.grass && { seen: () => !this.hushed, hold: () => this.stealing }), ...(spots.march && { seen: () => !this.cell?.unseen }) }, map, sheetOf(runRegion(map)), packs, (lead) => this.j?.rules.foes[lead]?.name ?? '');
+      this.guestHunts();
       this.mobs.showTags(this.tagsShown);
       this.mobs.fill({}, 0, host.tile(), true, true);
       if (run.stage === 'fight' && this.spot && !run.here?.pack) this.mobs.surface(spot);
@@ -989,6 +992,25 @@ export class RunTrip {
     await this.fight(() => j.meet(trick, this.run?.here?.left && this.packs.get(spot)?.n), spot);
   }
 
+  private huntNotes?: string[];
+
+  /** 방을 열거나 서버에서 새 수량을 받았을 때만 이름표를 맞춘다. */
+  guestHunts(previous: readonly JourneyStep[] = []) {
+    const land = this.run?.land;
+    if (!land || !this.mobs) return;
+    const targets: string[] = [];
+    for (const { step, goal } of journeyHunts(land)) {
+      if (goal.have < goal.count) targets.push(goal.id);
+      const old = previous.find(s => s.id === step.id && s.act === step.act && s.step === step.step);
+      const before = old?.goals.find(g => g.kind === 'hunt' && g.id === goal.id);
+      if (!before || goal.have <= before.have) continue;
+      const text = `${goal.label} ${goal.have}/${goal.count}`;
+      if (this.huntNotes) this.huntNotes.push(text);
+      else this.host.toast(text);
+    }
+    this.mobs.markTargets(targets);
+  }
+
   /** 전투를 연다. meet이 없으면 하던 전투를 잇는다 */
   private async fight(meet?: () => ReturnType<Journey['meet']>, met?: SpotKey) {
     const { j, host, mobs } = this;
@@ -1012,6 +1034,7 @@ export class RunTrip {
     try {
       const [trip, w] = await Promise.all([meet ? meet() : j.fight(), this.screens(), veil.down]);
       await Promise.race([w.warmRunFight(back, j.run!.party, foes), nap(ART_WAIT_MS)]);
+      this.huntNotes = [];
       host.fighting(true);
       const over = await new Promise<boolean>((resolve) => {
         let done = false;
@@ -1027,6 +1050,8 @@ export class RunTrip {
         void veil.lift();
       });
       host.fighting(false);
+      this.huntNotes.forEach(text => host.toast(text));
+      this.huntNotes = undefined;
       if (spot) mobs?.hold(spot, false);
       sound.overlay(null);
       this.show();
@@ -1047,6 +1072,7 @@ export class RunTrip {
       this.busy = false;
       await this.follow();
     } catch (e) {
+      this.huntNotes = undefined;
       host.fighting(false);
       if (spot) mobs?.hold(spot, false);
       sound.overlay(null);

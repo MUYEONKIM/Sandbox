@@ -833,12 +833,12 @@ function dab(g: CanvasRenderingContext2D, image: HTMLImageElement | undefined, r
  * 머리 위 표시: 옅은 먹 자국 위의 붓글씨 이름, 강적과 군주는 붉은 획 위의 이름, 멀면 짧은 붓 점 하나(name이 빈 것).
  * 화면 크기 그대로 그려 두고 화면 배율만큼 줄여 놓으므로 어느 배율에서도 같은 크기로 또렷하다. 같은 이름과 색은 한 텍스처를 같이 쓴다.
  */
-function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
-  const key = `plain-tag-${look}-${name}`;
+function tagTexture(scene: Phaser.Scene, look: Look, name: string, marked = false) {
+  const key = `plain-tag-${look}-${name}${marked ? '-target' : ''}`;
   if (scene.textures.exists(key)) return key;
   const c = document.createElement('canvas');
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  if (!name) {
+  if (!name && !marked) {
     c.width = 24;
     c.height = 12;
     dab(g, tagInk.tick, 0, 1, '#14100e', 0, 0, 24, 12);
@@ -850,7 +850,7 @@ function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
     g.font = font;
     const wide = Math.ceil(g.measureText(name).width);
     // 획의 왼쪽은 둥글고 오른쪽은 털이 길게 남는다.
-    const left = big ? 18 : 10;
+    const left = (big ? 18 : 10) + (marked ? 14 : 0);
     c.width = wide + left + (big ? 36 : 20);
     c.height = Math.round(size * (big ? 1.75 : 1.45));
     const row = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 6;
@@ -860,6 +860,11 @@ function tagTexture(scene: Phaser.Scene, look: Look, name: string) {
     g.lineJoin = 'round';
     g.lineWidth = 3;
     g.strokeStyle = big ? 'rgba(20,16,14,.55)' : 'rgba(20,16,14,.85)';
+    if (marked) {
+      g.fillStyle = '#ffdc67';
+      g.strokeText('!', left - 12, c.height / 2 + 1);
+      g.fillText('!', left - 12, c.height / 2 + 1);
+    }
     g.strokeText(name, left, c.height / 2 + 1);
     g.fillStyle = COLORS[look];
     g.fillText(name, left, c.height / 2 + 1);
@@ -877,6 +882,14 @@ export class PlainMobs {
   private turnAt = 0;
   private lastAt = 0;
   private tagsShown = true;
+  private targets?: Set<SpotKey>;
+
+  /** 방에 들어오거나 싸움을 마칠 때만 무리별로 표시를 정한다. */
+  markTargets(ids: string[]) {
+    if (!ids.length && !this.targets) return;
+    this.targets = new Set(this.packs.filter(p => p.foes.some(id => ids.includes(id))).map(p => p.spot));
+    this.lookedAt = -1;
+  }
   /** 이름과 비침을 마지막으로 맞춘 내 칸과 화면 배율 */
   private lookedAt = -1;
   private zoom = 0;
@@ -1700,7 +1713,8 @@ export class PlainMobs {
       }
       const near = m.big || cheb(m.tile, me) <= NAME_NEAR;
       const look = lookOf(m.pack);
-      let key = near ? tagTexture(scene, look, this.nameOf(m.pack.lead)) : '';
+      const marked = this.targets?.has(m.pack.spot);
+      let key = near ? tagTexture(scene, look, this.nameOf(m.pack.lead), marked) : '';
       if (near) {
         // 걸어갈 칸에서의 자리로 견준다.
         const at = gridToWorld(m.tile.x + 0.5, m.tile.y + 0.5);
@@ -1710,7 +1724,7 @@ export class PlainMobs {
         else used.push(box);
       }
       m.named = !!key;
-      key ||= tagTexture(scene, look, '');
+      key ||= tagTexture(scene, look, '', marked);
       if (m.tag.texture.key !== key) m.tag.setTexture(key);
       if (m.tag.scaleX !== 1 / zoom) m.tag.setScale(1 / zoom);
     }
