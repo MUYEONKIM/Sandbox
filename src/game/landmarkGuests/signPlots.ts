@@ -17,16 +17,19 @@ export const v08: Plot = (x, y, t, put) => {
 export const v09: Plot = (x, y, t, put) => {
   const light = x < 24 ? swell(t, .2, .2) : swell(t, .51, .11) + swell(t, .74, .11);
   const d = Math.hypot(Math.abs(x - 24) - 10, y - (x < 24 ? 14 : 24));
-  if (d < 10) put(d < 3 ? 0xfffdda : 0xff8850, (.22 + light) * (d < 3 ? 1 : 1 - d / 10));
+  if (d < 10) put(d < 3 ? 0xfffdda : 0xff8850, (.4 + light) * (d < 3 ? 1 : 1 - d / 10));
 };
 export const v10: Plot = (x, y, t, put) => {
   for (let i = 0; i < 3; i++) {
     const u = Math.abs(x - 12 - i * 12), v = Math.abs(y - 24 + (i === 1 ? 9 : 0));
-    if (u + v < 7 && u * v < 4) put(i === 1 ? 0xffed9b : 0xb6eeff, .32 + swell(t, .22 + .24 * i, .22));
+    const light = .54 + .46 * swell(t, .22 + .24 * i, .22);
+    if (u + v < 8 && u * v < 9) put(0x273174, light * .8);
+    if (u + v < 7 && u * v < 4) put(i === 1 ? 0xffed9b : 0xb6eeff, light);
   }
 };
 export const v11: Plot = (x, y, t, put) => {
   const u = Math.abs(x - 24), v = y - 18, a = x < 24 ? 1 : 1 - .8 * swell(t, .5, .12);
+  if (x > 24 && v < 10 && Math.hypot(x - 35 + 9 * Math.sin(t * TAU), v * .44) < 4) put(0x431e2b, .45);
   if (Math.abs(u - 7) < 3 && v > 2 && v < 10) put(0xffe8bf, a);
   const d = Math.hypot(u - 7 + Math.sin(t * TAU * 3 + x * .1), (v + 2) * .66);
   if (d < 9) put(d < 2 ? 0xfff8c6 : 0xff9135, a * (d < 3 ? 1 : 1 - d / 9));
@@ -34,11 +37,13 @@ export const v11: Plot = (x, y, t, put) => {
 export const v12: Plot = (x, y, t, put) => {
   const a = (t * 2) % 1, u = x - (t < .5 ? 15 : 31), v = y - 22 + a * 5;
   const d = Math.hypot(u + v * .45, v * .7);
+  if (d < (v < 0 ? 7 : 5) && Math.abs(v - 3) > .5) put(0x9c5737, .78 * (1 - a));
   if (d < (v < 0 ? 6 : 4) && Math.abs(v - 3) > 1) put(d < 3 ? 0xffeaae : 0xc99054, (1 - a) * 1.4);
 };
 export const v13: Plot = (x, y, t, put) => {
   for (let i = 0; i < 3; i++) {
     const u = Math.abs(x - 11 - 13 * i), v = Math.abs(y - [24, 12, 21][i]);
+    if (u + v <= 7 && (u <= 1 || v <= 1 || Math.abs(u - v) < 2)) put(0x4c6eab, .72);
     if (u + v <= 6 && (!u || !v || u === v)) put(u + v < 4 ? 0xffffff : 0x92dfff, .8 + .2 * Math.sin(t * TAU + i));
   }
 };
