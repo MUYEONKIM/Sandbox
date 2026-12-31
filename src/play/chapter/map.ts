@@ -20,6 +20,9 @@ const WAVES = [[0.52, 0.6, 0.55, 0.43, 0.38, 0.46, 0.55, 0.5, 0.4, 0.38], [0.48,
 /** 두 줄일 때의 자리 */
 const TURN: readonly Point[] = [[0.11, 0.21], [0.3, 0.31], [0.49, 0.25], [0.68, 0.3], [0.86, 0.23], [0.86, 0.71], [0.68, 0.76], [0.49, 0.7], [0.3, 0.75], [0.12, 0.75]];
 
+/** 찢긴 끝이 종이를 덮는 높이 */
+const TORN = 20;
+
 export interface ChapterMap {
   el: HTMLElement;
   size(): void;
@@ -61,9 +64,11 @@ export function chapterMap(region: string, name: string, list: readonly Episode[
       if (!two) places[9] = [far[0], Math.max(far[1], Math.min(H * 0.54, 66 + H * 0.2))];
     }
     const step = two ? W * 0.19 : W * 0.09;
-    const s = Math.round(Math.min(step * (two ? 0.62 : 0.68), H * (two ? 0.17 : 0.2), 64));
-    // 낮은 종이에서는 번호 밑의 별이 찢긴 끝에 걸리지 않게 올린다
-    const floor = H - s * 0.95 - 38;
+    const s = Math.round(Math.min(step * (two ? 0.62 : 0.68), H * (two ? (quiet ? 0.17 : 0.14) : 0.2), 64));
+    // 번호와 그 밑의 별이 찢긴 끝에 걸리지 않게 올린다. 크기는 chapter.css의 .no와 .ch-stars와 같다
+    const clamp = (a: number, n: number, b: number) => Math.min(b, Math.max(a, n));
+    const under = s * 0.5 + clamp(10, s * 0.32, 20) + clamp(15, s * 0.48, 27) + clamp(12, s * 0.34, 20);
+    const floor = H - under - TORN;
     const over = Math.max(0, ...places.slice(5).map((p) => p[1] - floor));
     places = places.map(([x, y], i) => [x, two ? (i > 4 ? y - over : y) : Math.min(y, floor)]);
     el.style.setProperty('--s', `${s}px`);

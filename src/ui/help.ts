@@ -23,6 +23,8 @@ export type HelpPlace = 'corner' | 'fold' | 'inline';
 
 let panel: HTMLElement | null = null;
 let titleEl: HTMLElement | null = null;
+/** 판 밑에 깔리는 투명한 막. 바깥을 눌러 닫을 때 그 누름이 아래의 지도나 창에 닿지 않는다 */
+let shield: HTMLElement | null = null;
 let bodyEl: HTMLElement | null = null;
 let shownBy: HTMLButtonElement | null = null;
 let shownId: HelpId | null = null;
@@ -51,7 +53,20 @@ function ensurePanel() {
   const root = hudRoot();
   panel = element('help-panel', root);
   panel.hidden = true;
-  titleEl = element('help-panel-title', panel);
+  shield = element('help-shield', root);
+  shield.hidden = true;
+  shield.addEventListener('click', () => closeHelp());
+  const head = element('help-panel-title', panel);
+  titleEl = document.createElement('span');
+  // 제목 줄은 글이 길어 넘겨도 위에 붙어 있으므로 닫기도 늘 보인다. 누르면 판의 누름이 닫는다
+  const shut = document.createElement('button');
+  shut.type = 'button';
+  shut.className = 'help-shut';
+  shut.tabIndex = -1;
+  shut.textContent = '×';
+  shut.setAttribute('aria-label', '설명 닫기');
+  shut.addEventListener('pointerdown', (e) => e.preventDefault());
+  head.append(titleEl, shut);
   bodyEl = element('help-panel-body', panel);
   // 휴대폰에서는 설명이 ? 단추를 덮을 수 있어 설명을 눌러도 닫힌다(펫 창 ?와 같음).
   panel.addEventListener('click', () => closeHelp());
@@ -65,7 +80,7 @@ function ensurePanel() {
     (e) => {
       if (!panel || panel.hidden) return;
       const target = e.target instanceof Element ? e.target : null;
-      if (target && (panel.contains(target) || target.closest('.help-btn'))) return;
+      if (target && (panel.contains(target) || target === shield || target.closest('.help-btn'))) return;
       closeHelp();
     },
     true,
@@ -88,6 +103,7 @@ function ensurePanel() {
 export function closeHelp(quiet = false) {
   if (!panel || panel.hidden) return;
   panel.hidden = true;
+  shield!.hidden = true;
   for (const told of watchers) told(false);
   shownBy = null;
   shownId = null;
@@ -147,6 +163,7 @@ function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement, more?:
   }
   const wasHidden = p.hidden;
   p.hidden = false;
+  shield!.hidden = false;
   for (const told of watchers) told(true);
   p.scrollTop = 0;
   place(p, button, anchor);

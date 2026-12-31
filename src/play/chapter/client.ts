@@ -70,10 +70,13 @@ export class Saga {
   after({ chapter, no }: At): Episode | null {
     return this.episode({ chapter, no: no + 1 }) ?? this.episode({ chapter: chapter + 1, no: 1 }) ?? null;
   }
-  /** 직접 이긴 결과에서 이어서 갈 에피소드. 졌거나 되풀이한 뒤에는 null이라 고른 것이 그대로다 */
+  /** 져서 앞 에피소드를 되풀이하는 동안 기억해 두는, 다시 도전할 에피소드 */
+  lost: At | null = null;
+  /** 직접 이긴 결과에서 이어서 갈 에피소드. 진 뒤의 되풀이였으면 진 그 에피소드. 그 밖에는 null이라 고른 것이 그대로다 */
   ahead(): At | null {
     const run = this.run;
-    if (!run?.end?.won || run.again) return null;
+    if (run?.again) return this.lost;
+    if (!run?.end?.won) return null;
     const next = run.end.opened.episode ?? this.after(run);
     return next && this.chapter(next.chapter)?.ready ? { chapter: next.chapter, no: next.no } : null;
   }
@@ -137,6 +140,7 @@ export class Saga {
   }
 
   async start() {
+    this.lost = null;
     const { chapter, no } = this.at;
     const team = [...this.team];
     const got = await this.send(() => chapterStart(chapter, no, team));

@@ -143,6 +143,42 @@
 
 }
 
+/* 제목 줄 끝의 닫기. 누르는 자리는 44px */
+#hud .help-shut {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: -2px -2px -2px auto;
+  padding: 0;
+  color: var(--button-text);
+  font: var(--t-title);
+  font-size: 26px;
+  line-height: 24px;
+  text-shadow: 0 1px 0 var(--word);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+#hud .help-shut::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* 판이 떠 있는 동안 아래를 덮는 투명한 막 */
+.help-shield {
+  position: fixed;
+  z-index: 17;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.help-shield[hidden] {
+  display: none;
+}
+
 .help-panel-body {
   padding: 0 6px;
 }
