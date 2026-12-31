@@ -48,6 +48,13 @@ export function landmarkMap(id: string): string {
   return id;
 }
 
+/** 방 안의 목표는 대륙 지도에서 건물이 선 곳을 짚는다. */
+export function landmarkPin(room: string) {
+  if (!isLandmarkRoom(room)) return;
+  const map = landmarkMap(room);
+  return entries().find(door => door.map === map);
+}
+
 const shared = (a: string, b: string) => {
   let n = 0;
   while (n < a.length && a[n] === b[n]) n++;
@@ -68,9 +75,10 @@ export function readTask(line: string): StoryTask | undefined {
 let read: { lines: readonly string[]; tasks: StoryTask[] } = { lines: [], tasks: [] };
 
 /** 지금 있는 맵이나 방의 랜드마크에서 하던 이야기 */
-export function storyTaskAt(id: string): StoryTask | undefined {
+export function storyTaskAt(id: string, line?: string): StoryTask | undefined {
   if (read.lines !== guestTasks.lines) read = { lines: guestTasks.lines, tasks: guestTasks.lines.flatMap((line) => readTask(line) ?? []) };
   if (!read.tasks.length) return undefined;
+  if (line) return read.tasks.find(task => task.line === line);
   const map = landmarkMap(id);
   return read.tasks.find((task) => task.map === map);
 }

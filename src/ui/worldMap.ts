@@ -345,15 +345,15 @@ export class WorldMap {
     const visited = new Set<ContinentId>([...seen, TOWN] as ContinentId[]);
     const here = this.placeOf(state);
     if (here) visited.add(here.spot.id);
+    const count = visited.size - 1; // 시작마을과 안내용으로만 보이는 곳은 세지 않는다.
     if (this.pin && land.spots.has(this.pin.map)) visited.add(this.pin.map);
     const now = here?.spot.id ?? '';
-    const key = `${this.view}${this.view === 'city' ? this.picturesReady : ''}|${w}x${h}|${k.toFixed(4)}|${now}|${[...visited].sort().join(',')}`;
+    const key = `${this.view}${this.view === 'city' ? this.picturesReady : ''}|${w}x${h}|${k.toFixed(4)}|${now}|${count}|${[...visited].sort().join(',')}`;
     if (key !== this.baseKey) {
       this.frame = frame;
       this.bake(land, frame, visited, now);
       this.baseKey = key;
-      const n = [...visited].filter((id) => id !== TOWN).length;
-      this.count.textContent = `다녀온 곳 ${n}`;
+      this.count.textContent = `다녀온 곳 ${count}`;
       this.title.textContent = chart.title;
       this.root.classList.toggle('city', this.view === 'city');
     }
