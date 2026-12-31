@@ -1,4 +1,10 @@
 /* 깊은 원정의 창 바깥(2026-12-31): 켜 둔 저절로는 불빛 획이다. 안쪽 모양은 trek.css */
+/* 꺼진 저절로는 옆의 [그만두기]와 같은 어두운 붓이다. 눌렀다 뗀 뒤에 붉게 남으면 켜진 것으로 보인다 */
+#hud .trip-corner .tk-auto { display: inline-flex; align-items: center; gap: 7px; }
+#hud .trip-corner .tk-auto::before, #hud .trip-corner .tk-auto:is(:hover, :active)::before { background: #3a2a22; }
+.tk-spin { width: 19px; height: 19px; background: currentColor; -webkit-mask: var(--tk-spin) 0 0 / 100% 100% no-repeat; mask: var(--tk-spin) 0 0 / 100% 100% no-repeat; animation: tk-spin 1.5s linear infinite; }
+@keyframes tk-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .tk-spin { animation: none; } }
 #hud .trip-corner .tk-auto[aria-pressed='true'] { color: #1c100b; }
-#hud .trip-corner .tk-auto[aria-pressed='true']::before { background: #f08a35; }
+#hud .trip-corner .tk-auto[aria-pressed='true']::before, #hud .trip-corner .tk-auto[aria-pressed='true']:is(:hover, :active)::before { background: #f08a35; }
 @media (max-width: 460px) { #hud .trip-corner .tk-auto { margin-right: 6px; padding: 0 16px 0 8px; font-size: 18px; } #hud .trip-corner .tk-auto ~ .trip-wide { margin-right: 8px; padding: 0 16px 0 8px; font-size: 18px; } }
