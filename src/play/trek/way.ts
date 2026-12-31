@@ -4,9 +4,10 @@ import { ink } from '../trip/ink';
 import { load } from '../trip/kit';
 import { paint, press, stamp } from '../trip/motion';
 import { readyBrush } from '../trip/roadInk';
-import { roadMap, UNROLL_MS, wayBag } from '../trip/roadMap';
+import { roadMap, UNROLL_MS } from '../trip/roadMap';
 import { trekGuide } from './guide';
 import { artOf } from './parts';
+import { thingsHtml, tellThings } from './things';
 import { click, pageOf, roadRun, wait, type Page, type Stage } from './stage';
 import { teamHtml } from './team';
 
@@ -19,9 +20,10 @@ export function wayPage(stage: Stage): Page {
   const run = trek.r;
   const view = roadRun(run, trek.front);
   const map = roadMap(R, view, trek.landName(run.land));
-  const el = pageOf('way', `<div class="tk-foot">${ink('pool', 0, '', 'spill')}<div class="tk-have">${view.bag.length ? `<span class="tk-bag">${wayBag(R, kit, view)}</span>` : ''}${growthButton()}</div>${teamHtml(stage, { front: trek.front })}</div>`, 'tk-way');
+  const el = pageOf('way', `<div class="tk-foot">${ink('pool', 0, '', 'spill')}<div class="tk-have">${thingsHtml(R, kit, view.bag)}${growthButton()}</div>${teamHtml(stage, { front: trek.front })}</div>`, 'tk-way');
   // 내 성장은 팀 모두의 것을 적는다
-  const shut = growthOver(el, shell.root, R, { ...view, party: run.team.slice(1).map((m) => m.id) });
+  const shut = growthOver(el, shell.root, R, { ...view, party: run.team.slice(1).map((m) => m.id) }, true);
+  tellThings(el, shell.root, R, signal);
   el.prepend(map.el);
   const mates = [...el.querySelectorAll<HTMLButtonElement>('.tk-mate')];
 

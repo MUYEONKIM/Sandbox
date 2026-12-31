@@ -33,7 +33,7 @@ export function oddPage(stage: Stage): Page {
     show(
       got.text,
       [],
-      `<div class="mend got">${got.gift ? `<span>${ink('splat', 2)}${kit.giftIcon(got.gift)}<b class="nm">${ink('stroke', 3)}${R.gift(got.gift).name}</b></span>` : ''}${got.n < 0 && got.who ? `<span class="hurt">${ink('stroke', 2)}${kit.face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.n > 0 ? `<span class="heal">${ink('stroke', 4)}${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
+      `<div class="mend got">${got.gift ? `<span>${ink('splat', 2)}${kit.giftIcon(got.gift)}<b class="nm">${ink('stroke', 3)}${R.gift(got.gift).name}</b><em class="tk-does-it">${ink('stroke', 1)}<span>${R.gift(got.gift).text}</span></em></span>` : ''}${got.n < 0 && got.who ? `<span class="hurt">${ink('stroke', 2)}${kit.face(got.who, 2)}<b class="bad">−${-got.n}</b></span>` : ''}${got.n > 0 ? `<span class="heal">${ink('stroke', 4)}${GLYPH.heal}<b class="good">+${got.n}</b></span>` : ''}</div>`,
     );
     screen.querySelector('.box')!.insertAdjacentHTML('beforeend', act('red', '계속'));
     screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 60 + n * 110));

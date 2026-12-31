@@ -18,6 +18,8 @@ export interface Change {
 const KEYS: readonly (readonly [keyof TripSkill, string, string?])[] = [
   ['dmg', 'hit'], ['hits', 'hit', '번'], ['summon', 'summon'], ['shield', 'guard'], ['heal', 'heal'], ['counter', 'counter'], ['boost', 'boost'], ['burn', 'burn'], ['vs_burn', 'burn'], ['brk', 'brk'], ['weak', 'weak'],
 ];
+/** 그 기술이 하는 일이 되는 숫자 */
+const MAIN = new Set(['dmg', 'summon', 'shield', 'heal', 'counter', 'boost', 'burn']);
 const HP_KEYS = new Set(['shield', 'heal']);
 const FLAT = new Set(['hits', 'brk', 'weak']);
 
@@ -39,6 +41,8 @@ export interface Growing {
   from: string;
   to: string;
   changes: Change[];
+  /** 바뀐 기술의 새 숫자. 별 둘은 다른 기술이 되므로 옛 숫자와 견주지 않고 이것만 적는다 */
+  fresh: Change[];
   /** 때리거나 돕는 대상이 바뀌었으면 새 대상 */
   aims: string;
   /** 공격과 최대 체력 [지금, 고른 뒤]. 별의 몫만이고, 기술이 바뀐 몫은 changes에 있다 */
@@ -58,7 +62,8 @@ export function growing(rules: TripRules, run: TrekView, card: Extract<TrekCard,
   // 대상이 바뀌거나 한쪽 숫자가 줄어드는 갈래는 다른 기술이다. 옛 숫자와 견주면 약해진 것으로 읽히므로 새 숫자만 적는다
   const aims = a.to === b.to ? '' : (AIMS[b.to] ?? '');
   const other = a.to !== b.to || pairs.some((c) => c.now < c.was);
-  const hits = other && (b.hits ?? 1) > 1 ? `×${b.hits}` : undefined;
+  const hits = (b.hits ?? 1) > 1 ? `×${b.hits}` : undefined;
+  const fresh = pairs.flatMap(({ key, mark, now }) => (now > 0 && MAIN.has(key) ? [{ mark, was: 0, now, unit: key === 'dmg' ? hits : undefined }] : []));
   const changes: Change[] = other
     ? pairs.flatMap(({ key, mark, now, unit }) => (now > 0 && key !== 'hits' ? [{ mark, was: 0, now, unit: key === 'dmg' ? hits : unit }] : []))
     : pairs.flatMap(({ mark, was, now, unit }) => (was === now ? [] : [{ mark, was, now, unit }]));
@@ -66,7 +71,7 @@ export function growing(rules: TripRules, run: TrekView, card: Extract<TrekCard,
   const dmg = hit ? at(before, hit).dmg : 0;
   const known = mate.fork && rules.gifts.find((g) => g.id === `u_${mate.fork}`);
   return {
-    who: card.who, tier: card.tier, gift, skill, changes, aims,
+    who: card.who, tier: card.tier, gift, skill, changes, fresh, aims,
     from: known ? known.name : rules.skills[skill].name,
     to: gift.name,
     atk: [dmg, scale(dmg, card.atk)],
@@ -82,7 +87,7 @@ const bare = (rules: TripRules, run: TrekView, who: string) => {
   return { atk: hit ? tripSkill(rules, stateOf(run, run.bag, [{ id: who, hp, max: hp } as TrekMate]), hit).dmg : 0, hp };
 };
 
-export const changed = (list: readonly Change[], most = 3) => list.slice(0, most).map(({ mark, was, now, unit = '' }) => `<span class="w-${mark}">${stat(GLYPH[mark], was ? `${was}${unit}` : '', `${now}${unit}`)}</span>`).join('');
+export const changed = (list: readonly Change[], most = 3) => list.slice(0, most).map(({ mark, was, now, unit = '' }) => `<span class="w-${mark}">${was ? stat(GLYPH[mark], `${was}${unit}`, `${now}${unit}`) : `<span class="tk-n">${GLYPH[mark]}<b class="up">${now}${unit}</b></span>`}</span>`).join('');
 /** 기술의 표식. 갈래의 표시가 붙는다 */
 export const skillMark = ({ kit }: Stage, { gift, skill }: Growing, tier: number) => `<span class="plus">${kit.icon(skill)}${tier > 1 && gift.sign ? signOf(gift.sign, tier > 2) : ''}</span>`;
 
@@ -102,8 +107,8 @@ export function cardHtml(stage: Stage, run: TrekView, card: TrekCard, n: number)
   if (card.kind === 'tier') {
     const g = growing(R.rules, run, card);
     const great = card.tier === 3;
-    const row = great ? `<span class="tk-row">${stat(ATK, g.atk[0], g.atk[1])}${stat(HP, g.life[0], g.life[1])}</span>` : '';
-    return wrap(`tier ${great ? 'three' : 'two'}`, figure(card.who, card.tier - 1), `${stars(card.tier - 1, 1)}<b class="nm">${kit.name(card.who)}</b>${row}<span class="tk-skill">${skillMark(stage, g, card.tier)}<span><b>${great ? '' : `<s>${g.from}</s>`}${g.to}</b>${great ? `<span class="tk-ch">${g.aims ? `<em>${g.aims}</em>` : ''}${changed(g.changes, 2)}</span>` : `<small>${g.gift.text}</small>`}</span></span>`, true);
+    const row = great || g.atk[0] !== g.atk[1] || g.life[0] !== g.life[1] ? `<span class="tk-row">${stat(ATK, g.atk[0], g.atk[1])}${stat(HP, g.life[0], g.life[1])}</span>` : '';
+    return wrap(`tier ${great ? 'three' : 'two'}`, figure(card.who, card.tier - 1), `${stars(card.tier - 1, 1)}<b class="nm">${kit.name(card.who)}</b>${row}<span class="tk-skill">${skillMark(stage, g, card.tier)}<span>${great ? `<b>${g.to}</b>` : `<span class="tk-new"><b><s>${g.from}</s>${g.to}</b>${changed(g.fresh, 2)}</span>`}${great ? `<span class="tk-ch">${g.aims ? `<em>${g.aims}</em>` : ''}${changed(g.changes, 2)}</span>` : `<small>${g.gift.text}</small>`}</span></span>`, true);
   }
   if (card.kind === 'item') {
     const g = R.gift(card.gift);

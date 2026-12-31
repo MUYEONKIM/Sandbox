@@ -9,7 +9,7 @@
 .gw ul { list-style: none; margin: 0; padding: 0; } .gw article li { display: grid; grid-template-columns: 96px 54px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 42px; }
 .gw-name { font-size: 16px; line-height: 1.12; color: var(--dun); } .gw-name small { display: block; font-size: 13px; color: var(--ash); } .gw-now { font-size: 22px; line-height: 1; letter-spacing: .01em; white-space: nowrap; }
 .gw-from { display: grid; gap: 3px; min-width: 0; } .gw-bar { display: flex; height: 11px; -webkit-mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; mask: var(--img-ink-bar) 0 0 / 100% 200% no-repeat; } .gw-bar i { min-width: 3px; background: var(--gw); }
-.gw-sum { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 14px; line-height: 1.1; white-space: nowrap; color: var(--gw); } .gw-sum .gw3 + .gw3 { margin-left: 4px; } .gw-sum span { color: var(--gw); }
+.gw-sum { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 14px; line-height: 1.1; white-space: nowrap; color: var(--gw); } .gw-sum .gw3 + .gw3 { margin-left: 4px; } .gw-sum span { color: var(--gw); } .gw-sum .gw-does { white-space: normal; line-height: 1.2; color: var(--dun); }
 .gw-perk { display: flex; flex-wrap: wrap; gap: 3px 14px; padding-top: 6px; font-size: 15px; line-height: 1.25; color: var(--ash); } .gw-perk .w { font-size: 15px; color: var(--bone); }
 .gw-team { grid-column: 1 / -1; position: relative; display: flex; flex-wrap: wrap; gap: 4px 26px; padding: 12px 4px; font-size: 17px; line-height: 1.25; color: var(--dun); } .gw-team > .spill { inset: 0 -30px; --c: #241a15; } .gw-team > span { position: relative; } .gw-team b { font-size: 21px; color: var(--bone); }
 .gw-to { margin: 0 .3em; font-style: normal; color: var(--ash); } .gw-to + b { color: #ff9a5c; }

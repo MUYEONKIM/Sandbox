@@ -49,7 +49,7 @@ export async function riseScene(stage: Stage, page: HTMLElement, card: HTMLEleme
     <div class="tk-tell">${ink('claw', 1, '--c:var(--clot)')}${ink('claw', 1, '--c:var(--clot)', 'turn')}<span class="tk-stars big">${[0, 1, 2].map((i) => `<i class="${i < g.tier ? 'on' : ''} ${i === g.tier - 1 ? 'new' : ''}"></i>`).join('')}</span><b class="nm">${kit.name(g.who)}</b>
       ${three
         ? `<span class="tk-row grown"><span class="tk-n">${ATK}<b class="up">${g.atk[0]}</b></span><span class="tk-n">${HP}<b class="up">${g.life[0]}</b></span></span><span class="tk-newskill small"><span class="mk">${skillMark(stage, g, 3)}</span><b>${g.to}</b>${grew(g.changes.slice(0, 1))}</span>`
-        : `<span class="tk-oldskill"><span class="mk">${kit.icon(g.skill)}</span><b>${g.from}</b>${ink('slash', 1, '--c:var(--bone)', 'cross')}</span><span class="tk-newskill"><span class="mk">${skillMark(stage, g, 2)}</span><span><b>${g.to}</b><span class="tk-row">${g.aims ? `<em>${g.aims}</em>` : ''}${grew(g.changes)}</span></span></span>`}</div><span class="tk-air" aria-hidden="true"></span>`;
+        : `<span class="tk-oldskill"><span class="mk">${kit.icon(g.skill)}</span><b>${g.from}</b>${ink('slash', 1, '--c:var(--bone)', 'cross')}</span><span class="tk-newskill"><span class="mk">${skillMark(stage, g, 2)}</span><span><b>${g.to}</b><span class="tk-row">${g.aims ? `<em>${g.aims}</em>` : ''}${grew(g.fresh)}</span></span></span>`}</div><span class="tk-air" aria-hidden="true"></span>`;
   page.append(el);
   const $ = <T extends HTMLElement>(q: string) => el.querySelector<T>(q)!;
   const all = (q: string) => [...el.querySelectorAll<HTMLElement>(q)];
