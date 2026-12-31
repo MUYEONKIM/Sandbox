@@ -1783,18 +1783,18 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     trail.tries = trail.retryAt = 0;
     trail.from = trail.absent = '';
     if (!this.turnMotion.busy && !this.doorPass) this.walkTrail();
+    this.tellTrail();
   }
 
-    this.tellTrail();
   /** 플레이어가 스스로 움직였다: 저절로 걷기만 멈춘다 */
   private restTrail() {
     if (!this.trail?.walking) return;
     this.trail.walking = false;
     this.clearRoute();
     this.doorGoal = this.npcGoal = this.residentGoal = null;
+    this.tellTrail();
   }
 
-    this.tellTrail();
   private endTrail(who?: string) {
     if (!this.trail || (who && this.trail.who !== who)) return;
     this.trail = undefined;
@@ -1863,9 +1863,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.endTrail();
     this.clearRoute();
     if (!walking) return;
+    if (place) return void this.hud.toast(name, '여기서는 걸어갈 수 없습니다');
     const now = this.serverNow();
     const pin = task ?? (quests.book?.marks[who!] ?? []).map((map) => personPin(who!, map, now)).find((spot) => spot);
-    if (place) return void this.hud.toast(name, '여기서는 걸어갈 수 없습니다');
     if (!pin) return void this.hud.toast(name, '지금은 찾을 수 없습니다');
     this.worldSeen = '';
     this.worldMap.show(this.worldState(), pin);
@@ -1893,8 +1893,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     return { text, place: ring ? { id: `door:${next}`, x: ring.x, y: ring.y, lift: this.world.groundLift(ring.x, ring.y) + 48, press } : door && { ...door, press } };
   }
 
-  /** 저절로 걷는 한 토막: 이 맵의 나가는 곳이나 그 사람, 이야기의 다음 자리까지. 멈춰 있을 때만 부른다 */
-  private walkTrail() {
   /** 멈춰 있는 동안의 한 줄: 누르면 이어서 간다 */
   private restText({ name, who, begun }: Trail) {
     const to = who ? `${name}에게` : josaRo(name);
@@ -1913,6 +1911,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (quest) this.hud.toast(name, todoLine(quest));
   }
 
+  /** 저절로 걷는 한 토막: 이 맵의 나가는 곳이나 그 사람, 이야기의 다음 자리까지. 멈춰 있을 때만 부른다 */
+  private walkTrail() {
     const trail = this.trail!;
     const now = performance.now();
     if (now < trail.retryAt || !this.findTrail(trail)) return;
@@ -1934,8 +1934,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.restTrail();
       return this.lookAt({ ...at, lift: HEAD_HEIGHT });
     }
-    if (!trail.next) {
-      // 그 사람이 아직 그려지지 않았거나 다른 맵으로 갔다
     if (trail.place && !trail.desk && !trail.next) {
       if (!trail.place.trip) return this.reachPlace(trail);
       // 야영지가 서는 중이면 돌문이 설 때까지 조금 기다린다
@@ -1945,6 +1943,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (trail.tries >= TRAIL_TRIES * 2) return this.restTrail();
       return this.walkTo(gate);
     }
+    if (!trail.next) {
+      // 그 사람이 아직 그려지지 않았거나 다른 맵으로 갔다
       if (trail.tries < TRAIL_WAITS) return;
       trail.absent = this.mapId;
       trail.map = trail.from = '';
@@ -8848,7 +8848,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           else moments.arrived(leaving);
         }, () => undefined);
       }
-      if (!veiled) cam.fadeIn(FADE_MS);
+      // 이름표는 화면이 다 밝아진 뒤에 보인다
+      if (veiled) this.tags.veil(false);
+      else {
+        cam.once('camerafadeincomplete', () => this.tags.veil(this.traveling));
+        cam.fadeIn(FADE_MS);
+      }
       this.traveling = false;
       onArrive?.();
     };
@@ -8891,6 +8896,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       else if (roomReady) void roomReady.then(arrive);
       else arrive();
     };
+    this.tags.veil(true);
     if (veiled) return dark();
     cam.once('camerafadeoutcomplete', dark);
     cam.fadeOut(FADE_MS);
@@ -11611,14 +11617,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
-    if (npc.spec.id === 'orchardist' && this.orchard?.first) {
-      void this.orchard.meet();
-      return;
-    }
-    const { orchard } = this;
-    if (npc.spec.id === 'orchardist' && orchard?.tale) {
-      void orchard.tell().then((shown) => { if (!shown && this.orchard === orchard) this.openJobTalk(npc); });
-      return;
     // 부탁의 작업장으로 가던 길이면 이야기 없이 업무 창을 연다
     const { trail } = this;
     if (trail?.walking && trail.desk && npc.spec.id === 'labor') {
@@ -11627,6 +11625,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.office.want(trail.place?.work);
       return;
     }
+    if (npc.spec.id === 'orchardist' && this.orchard?.first) {
+      void this.orchard.meet();
+      return;
+    }
+    const { orchard } = this;
+    if (npc.spec.id === 'orchardist' && orchard?.tale) {
+      void orchard.tell().then((shown) => { if (!shown && this.orchard === orchard) this.openJobTalk(npc); });
+      return;
     }
     if (npc.spec.id === 'rancher' && this.ranch?.first) {
       void this.ranch.meet();
@@ -11782,6 +11788,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (!picks) return quests.load();
     const result = await quests.next({ ...scene, quest: scene.quest }, picks);
     if (result?.script) await show({ ...scene, script: result.script });
+    if (result) void this.afterQuest(scene.quest);
   }
 
   /** 대화창에 넘기는 하트 이벤트 장면: 머리 위에 하트가 뜬 NPC면 평소 대화보다 먼저 장면을 보이고, 끝까지 보면 서버에 적는다 */
@@ -11790,7 +11797,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (this.myMate.note || !quests.book?.marks[id]) return undefined;
       return async (screen, box, alive, place) => {
         // 처음 말을 건 사람만 친밀도 줄이 생기기를 기다린다
-    if (result) void this.afterQuest(scene.quest);
         if (this.affinity.pointsOf(id) === null) await this.affinity.settled(id);
         const scene = await quests.open(id, 'talk');
         if (!scene || !alive()) return false;
@@ -11802,6 +11808,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
         const result = await quests.next(scene, picks);
         if (!result && alive()) await heartNote(screen, '저장하지 못했습니다', alive);
         if (result?.script && alive()) await playHeartScene(screen, box, { ...scene, script: result.script }, options);
+        if (result) void this.afterQuest(scene.quest);
+        return true;
       };
     }
     return async (screen, box, alive, place) => {
@@ -11810,8 +11818,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const me = this.session.profile.nickname;
       const slot = scene.slot === 'any' ? heartBook.slotNow() : scene.slot;
       const picks = await playHeartScene(screen, box, scene, { me, slot, portraitOf: npcPortrait, fond: (npc) => fondOf(npc)(), alive, place });
-        if (result) void this.afterQuest(scene.quest);
-        return true;
       if (!picks) return false;
       const decor = await heartBook.done(scene, picks);
       const name = decor && Object.hasOwn(BLOCKS, decor) ? BLOCKS[decor as BlockId].name : '';
@@ -11819,6 +11825,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const code = name.charCodeAt(name.length - 1) - 0xac00;
       const particle = code >= 0 && code <= 11171 && code % 28 === 0 ? '를' : '을';
       if (name && alive()) await heartNote(screen, `'${name}'${particle} 받았습니다.`, alive);
+      return true;
     };
   }
 
@@ -11827,7 +11834,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
     const scene = await heartBook.again(npc, seq);
-      return true;
     if (!scene || this.npcTalk || anyModalOpen()) return;
     this.keys.releaseDirections();
     openHeartReplay(root, scene, {
@@ -11923,14 +11929,6 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.talkingNpc = npc;
   }
 
-  /** 대화창 첫마디: 미리 받아 둔 물음이 있으면 그것(net/npcAsks.ts), 없거나 장면·부탁이 먼저면 평소 인사말 */
-  private opening(id: string, busy: boolean, usual: () => readonly string[]): Pick<NpcTalkOptions, 'lines' | 'asked'> {
-    const ask = busy ? null : npcAsks.take(id);
-    if (!ask) return { lines: usual() };
-    return { lines: [ask.text], asked: { answers: ask.answers, chosen: (answer) => npcAsks.done(ask.id, answer) } };
-  }
-
-  /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
   /** 그 사람이 나온 부탁을 하는 중이거나 끝냈다 */
   private sharedQuest(id: string) {
     const { active = [], done = [] } = quests.book ?? {};
@@ -11946,6 +11944,14 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (ended) this.hud.toast(ended.title, '부탁을 마쳤습니다');
   }
 
+  /** 대화창 첫마디: 미리 받아 둔 물음이 있으면 그것(net/npcAsks.ts), 없거나 장면·부탁이 먼저면 평소 인사말 */
+  private opening(id: string, busy: boolean, usual: () => readonly string[]): Pick<NpcTalkOptions, 'lines' | 'asked'> {
+    const ask = busy ? null : npcAsks.take(id);
+    if (!ask) return { lines: usual() };
+    return { lines: [ask.text], asked: { answers: ask.answers, chosen: (answer) => npcAsks.done(ask.id, answer) } };
+  }
+
+  /** 지금 맵에 눈이 내리나(AI 대화 프롬프트의 snow, 크리스마스 눈 맵) */
   private snowing() {
     return SNOW_MAPS.has(this.mapId);
   }

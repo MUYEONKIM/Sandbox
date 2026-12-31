@@ -117,6 +117,9 @@ interface Tag {
   name: HTMLElement | null;
   wanted: HTMLElement | null;
   bubble: HTMLElement;
+  /** 말풍선의 크기(말할 때 한 번 잰다)와, 화면 안으로 민 만큼(px) */
+  said?: { w: number; h: number };
+  slide?: number;
   level: HTMLElement | null;
   hp: HTMLElement | null;
   progress: HTMLElement | null;
@@ -176,6 +179,9 @@ export class NameTags {
   /** 칭호 id → 이름(칭호 표, main.ts가 넣음). 모르는 id면 null */
   titleName: (id: string) => string | null = () => null;
 
+  /** 화면 폭(px). 말할 때 잰다 */
+  private width = innerWidth;
+
   constructor(private readonly parent: HTMLElement) {}
 
   add(id: string, nickname: string, kind: TagKind = 'player') {
@@ -231,6 +237,7 @@ export class NameTags {
         }
         continue;
       }
+      if (tag !== mine && !tag.bubble.hidden) this.clearMine(tag, mine, own);
       const dx = (tag.x - mine.x) / zoom / (TILE_W / 2);
       const dy = (tag.y - mine.y) / zoom / (TILE_H / 2);
       const tiles = Math.max(Math.abs(dx + dy), Math.abs(dy - dx)) / 2;
@@ -285,6 +292,22 @@ export class NameTags {
       side.hide(hidden);
       if (!hidden) taken.push(box);
     }
+  }
+
+  /** 말풍선이 내 이름표나 내 말풍선을 덮으면 그 위로 올린다 */
+  private clearMine(tag: Tag, mine: Tag, own: { w: number; h: number }) {
+    const { w, h } = tag.said!;
+    const talk = mine.bubble.hidden ? undefined : mine.said;
+    const bottom = tag.y - this.lifted(tag) - nameSize(tag).h - 8;
+    const top = mine.y - own.h - (talk ? talk.h + 8 : 0);
+    const over = !mine.gone && Math.abs(tag.x + (tag.slide ?? 0) - mine.x) < (w + Math.max(own.w, talk?.w ?? 0)) / 2 && bottom > top && bottom - h < mine.y;
+    const offset = over ? `${Math.round(bottom - top + 10)}px` : '';
+    if (tag.bubble.style.bottom !== offset) tag.bubble.style.bottom = offset;
+  }
+
+  /** 맵을 넘어가느라 화면이 어두운 동안 이름표와 말풍선을 모두 감춘다 */
+  veil(on: boolean) {
+    this.parent.classList.toggle('veil', on);
   }
 
   /** 체력 막대를 숨긴다(부재 중 친구 이름표, 2026-12-04). 이름·칭호는 그대로다. */
@@ -470,6 +493,15 @@ export class NameTags {
   }
 
   private move(tag: Tag) {
+    if (!tag.bubble.hidden && !tag.gone) {
+      // 이름은 제자리에 두고 말풍선만 화면 안으로 민다. 꼬리는 사람 쪽에 남는다(style.css)
+      const half = tag.said!.w / 2 + 6;
+      const slide = Math.round(Math.max(half - tag.x, Math.min(0, this.width - half - tag.x)));
+      if (slide !== (tag.slide ?? 0)) {
+        tag.slide = slide;
+        tag.bubble.style.setProperty('--slide', `${slide}px`);
+      }
+    }
     const clamp = tag.gone && !tag.bubble.hidden;
     const y = tag.y - this.lifted(tag);
     const at = `${tag.x},${y}${clamp ? 'b' : ''}`;
@@ -508,6 +540,8 @@ export class NameTags {
     if (!tag) return;
     tag.bubble.textContent = text;
     tag.bubble.hidden = false;
+    this.width = this.parent.clientWidth || innerWidth;
+    tag.said = { w: tag.bubble.offsetWidth, h: tag.bubble.offsetHeight };
     tag.root.style.zIndex = '300';
     this.move(tag);
     window.clearTimeout(tag.timer);
