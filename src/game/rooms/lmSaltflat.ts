@@ -40,7 +40,7 @@ export const SALTFLAT_ROOMS = {
       ['ruin/hl-scrolls', 8, 8, 1, 1],
       ['city/ar-r-ticket', 2, 4, 2, 2],
       ['city/dr-glass', 17, 0, 2, 1],
-      ['ruin/u-wheel', 27, 0, 1, 1],
+      ['ruin/u-whistle', 27, 0, 1, 1],
     ],
     furniture: [
       ['rd_lamp_floor', 1, 0], ['rd_lamp_floor', 15, 2], ['rd_lamp_floor', 26, 0],

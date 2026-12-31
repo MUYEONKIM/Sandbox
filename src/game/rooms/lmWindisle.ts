@@ -47,7 +47,7 @@ export const WINDISLE_ROOMS = {
       ['land/w-mini', 16, 16, 2, 2],
       ['land/w-mini', 20, 11, 2, 2],
       ['ruin/fm-sacks', 1, 14, 1, 1],
-      ['ranch/place/bin', 12, 17, 2, 1],
+      ['ruin/w-sieve', 13, 17, 1, 1],
       ['shoproom/scale', 17, 0, 2, 1],
     ],
     furniture: [
