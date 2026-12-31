@@ -381,7 +381,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 .base .tags { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); }
 .lordbar { position: absolute; z-index: 5; left: 30px; top: calc(20px + env(safe-area-inset-top)); width: min(390px, 40vw); pointer-events: none; } .lordbar .back { inset: -36px -90px -34px -80px; opacity: .88; } .lordbar > b { position: relative; display: block; font-size: 37px; line-height: 1.1; white-space: nowrap; } .lordbar .hp { height: 20px; margin-top: 3px; } .lordbar .hp em { right: 26px; font-size: 23px; } .lordbar .tags { position: relative; margin-top: 7px; }
 .fight > .plan { bottom: auto; }
-.foe.down { pointer-events: none; } .foe.down .art, .foe.down .plan, .foe.down .base { opacity: 0; } .foe.down .base, .foe.down .plan { transition: opacity .2s; } .foe.down .ground { opacity: 0; transition: opacity .3s .2s; } .foe.stun .body { animation: none; transform: rotate(-4deg) translateY(5px); }
+.foe.down { pointer-events: none; outline: none; } .foe.down .art, .foe.down .plan, .foe.down .base { opacity: 0; } .foe.down .base, .foe.down .plan { transition: opacity .2s; } .foe.down .ground { opacity: 0; transition: opacity .3s .2s; } .foe.stun .body { animation: none; transform: rotate(-4deg) translateY(5px); }
 
 .hud { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: grid; grid-template: "mates en end" 42px "mates cmds cmds" 96px / min(414px, 43vw) minmax(0, 1fr) auto; gap: 4px 20px; padding: 0 var(--pad) calc(10px + env(safe-area-inset-bottom)); }
 .hud > .k { z-index: -1; inset: -26px -30px -70px; opacity: .94; }

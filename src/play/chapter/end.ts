@@ -52,6 +52,8 @@ export function endPage(stage: Stage): Page {
   // 견줄 때는 반올림하지 않은 평균을 쓴다
   const mean = end.heroes.reduce((n, h) => n + h.now.level, 0) / Math.max(1, end.heroes.length);
   const near = mean >= end.level - NEAR;
+  // 뒤에서 기다리는 사람이 오른 것으로는 같은 싸움이 달라지지 않는다
+  const worth = near && grown.some((h) => h.id === 'me' || saga.front.includes(h.id));
   /** 누구의 레벨이 올랐는지. 셋부터는 수만 */
   const whose = grown.length === end.heroes.length ? '모두의' : grown.length > 2 ? `${COUNT[grown.length]} 사람의` : grown.length === 1 && grown[0].id === 'me' ? '내' : `${grown.map((h) => (h.id === 'me' ? '나' : short(h.name))).join(' ').replace(/(.) /, (_, c: string) => `${c}${(c.charCodeAt(0) - 0xac00) % 28 ? '과' : '와'} `)}의`;
 
@@ -71,7 +73,7 @@ export function endPage(stage: Stage): Page {
   const count = again ? `<span class="ch-count">${end.wins}번 이김</span>` : '';
   const el = pageOf(
     'ch-end',
-    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${near ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}</header>
+    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${worth ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}</header>
     <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
@@ -82,13 +84,13 @@ export function endPage(stage: Stage): Page {
   const ready = saga.team.find((id) => saga.hero(id));
   const doable = () => saga.team.find((id) => saga.todo(id).any);
   const hungry = () => saga.book.foods.some((f) => f.count > 0) && saga.team.some((id) => { const h = saga.hero(id); return !!h && h.meals < h.mealMax && h.level < h.cap; });
-  /** 진 뒤의 단추들. 되풀이는 누르면 바로 한다. 큰 것은 하나: 올라서 해 볼 만하면 다시 도전, 할 일이나 요리가 있으면 동료 키우기, 권장보다 낮고 되풀이가 남았으면 앞 에피소드 */
+  /** 진 뒤의 단추들. 되풀이는 누르면 바로 한다. 큰 것은 하나: 앞에서 싸운 사람이 올라 해 볼 만하면 다시 도전, 할 일이나 요리가 있으면 동료 키우기, 되풀이가 남았으면 앞 에피소드 */
   function lostWays() {
     const box = el.querySelector<HTMLElement>('.ch-lost');
     if (!box) return;
     const left = Math.min(MANY, saga.book.again.max - saga.book.again.n);
     const redo = before && left > 0;
-    const best = grown.length && near ? 're' : doable() || hungry() ? 'raise' : redo && mean < end.level ? 'redo' : 're';
+    const best = worth ? 're' : doable() || hungry() ? 'raise' : redo ? 'redo' : 're';
     const ways = [['re', '다시 도전'], ['raise', '동료 키우기'], ...(redo ? [['redo', `${before!.chapter}-${before!.no} ${left > 1 ? `${COUNT[left]} 번 ` : ''}되풀이`]] : [])];
     box.innerHTML = `${push(`${best} red`, ways.find(([cls]) => cls === best)![1], 5)}<span>${ways.filter(([cls]) => cls !== best).map(([cls, text], i) => push(cls, text, 3 + i)).join('')}</span>`;
     bind();
