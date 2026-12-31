@@ -10891,9 +10891,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 막 사이에는 새 느낌표를 받기 전에 이전 물건의 단추를 꺼내지 않는다. */
   private changingAct = false;
 
-  /** 방에 들어선 직후와 여정의 목적지에 정확히 선 때는 문보다 다음 일이 먼저다. */
+  /** 방 안의 할 일과 바깥의 여정 목적지에서는 문보다 다음 일이 먼저다. */
   private get storyBeforeDoor() {
-    if (this.storyRoad || (this.justCame && this.storyFirst)) return true;
+    if (this.storyRoad || this.eventRoom || (this.justCame && this.storyFirst)) return true;
     const place = this.storyPlace;
     return !!place?.id.startsWith('journey:') && !!place.foot &&
       place.foot.x === this.me.tile.x && place.foot.y === this.me.tile.y;
@@ -10914,7 +10914,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 방에 막 들어서서 이야기의 다음 자리를 받는 중이다. 오래 걸리면 기다리지 않는다 */
   private storyComing() {
     if (this.changingAct || this.eventRoom?.turning) return true;
-    return this.justCame && !this.storyPlace && performance.now() - this.cameAt < STORY_WAIT_MS && isLandmarkRoom(this.mapId) && !!storyTaskAt(this.mapId);
+    return this.justCame && !this.storyPlace && performance.now() - this.cameAt < STORY_WAIT_MS && isLandmarkRoom(this.mapId) && (!!this.roomStep() || !!storyTaskAt(this.mapId));
   }
 
   /** F: 이야기의 방에서는 늘 다음 일이 먼저다. 밖에서는 다른 할 일이 없을 때만 한다 */
