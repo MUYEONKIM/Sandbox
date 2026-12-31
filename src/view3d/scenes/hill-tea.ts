@@ -167,7 +167,7 @@ export function build(kit: Kit) {
       // 다 따르면 찻잔 쪽으로 몸을 조금 숙인다
       const lean = still * smooth(.6, 1, fill);
       camera.position.set((narrow ? .1 : -.02) - lean * (narrow ? .3 : .12), 1.5 + lean * .05, (narrow ? .62 : .22) - lean * .34);
-      place.look([-1.05, 1.05], [-.45, .4], 60, 44, lean * .06, -.17 - lean * .2);
+      place.look([-1.05, 1.05], [-.45, .4], 60, 44, lean * .06, -.17 - lean * (narrow ? .2 : .36));
       water(flow * .06, 1100 + fill * 900);
       falls(.035, 560);
     },
