@@ -1,8 +1,8 @@
 // 에피소드의 장면(이야기 작업자의 episodes.json)을 SQL로: node scripts/chapter-text.mjs <episodes.json> <나올 .sql>
-// 에피소드가 가리키는 장면 id(before, after, known)는 20270409100000_chapters.sql에 있다. 여기는 새 장면의 글만 넣는다.
+// 에피소드가 가리키는 장면 id(before, after, known)는 20270409100000_chapters.sql(1~3챕터)과 20270410100000_chapters_two.sql(4~7챕터)에 있다. 여기는 새 장면의 글만 넣는다.
 import { readFileSync, writeFileSync } from 'node:fs';
 const [, , from, to] = process.argv;
-const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh' };
+const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh', 4: 'cliff', 5: 'prism', 6: 'cloud', 7: 'star' };
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
 const list = JSON.parse(readFileSync(from, 'utf8')).filter((e) => e.script);
 const ids = new Set(list.map((e) => e.id));

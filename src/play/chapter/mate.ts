@@ -124,7 +124,8 @@ export function matePage(stage: Stage, first?: string): Page {
     const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === grade).sort((a, b) => a.pos - b.pos);
     const best = grade === 5 && Object.values(skills?.moves ?? {}).some((m) => m.hero === who && m.act === 'special' && m.fine);
     const kind = (act: string) => (act === 'trait' ? '특성' : act === 'special' ? '필살기' : act === 'attack' ? '공격' : act === 'guard' ? '방어' : '스킬');
-    const text = [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`, '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(best ? ['필살기가 더 세집니다'] : [])];
+    // 지금 챕터의 권장 레벨이 등급의 상한보다 높으면 올려도 상한은 그대로다
+    const text = [...(h.up.cap > h.cap ? [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`] : []), '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(best ? ['필살기가 더 세집니다'] : [])];
     return `<span>${h.up.grade}이 되면</span>${text.map((x) => `<span>${x}</span>`).join('')}`;
   }
   function drawDoes() {
@@ -231,7 +232,7 @@ export function matePage(stage: Stage, first?: string): Page {
   function draw(was?: ChapterHero) {
     const h = saga.hero(who)!;
     $('.ch-name').innerHTML = `${named(h.name, 3)}${h.grade ? `<b class="ch-num">${h.grade}</b>` : ''}${rankTag(saga.team, who)}`;
-    $('.ch-lvrow').innerHTML = `<span class="ch-big"><small>Lv.</small><b class="ch-num">${h.level}</b><em>/ ${h.cap}</em></span>${full(h) ? `<span class="ch-cap">${h.up ? `${h.up.grade}이 되면 ${h.up.cap}까지` : '가장 높은 레벨'}</span>` : `<span class="ch-xp">${gauge(was && was.level === h.level ? ratio(was) : was ? 0 : ratio(h), ratio(h))}<em>${num(h.xp)} / ${num(h.need)}</em></span>`}`;
+    $('.ch-lvrow').innerHTML = `<span class="ch-big"><small>Lv.</small><b class="ch-num">${h.level}</b><em>/ ${h.cap}</em></span>${full(h) ? `<span class="ch-cap">${!h.up ? '가장 높은 레벨' : h.up.cap > h.cap ? `${h.up.grade}이 되면 ${h.up.cap}까지` : '레벨 상한'}</span>` : `<span class="ch-xp">${gauge(was && was.level === h.level ? ratio(was) : was ? 0 : ratio(h), ratio(h))}<em>${num(h.xp)} / ${num(h.need)}</em></span>`}`;
     $('.ch-stats').innerHTML = `${full(h) || !h.next ? '' : '<small class="ch-then">다음 레벨</small>'}${lines(h, was?.stats)}`;
     drawKit();
     drawRow();
@@ -351,7 +352,7 @@ export function matePage(stage: Stage, first?: string): Page {
         const now = saga.hero(who)!;
         const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === crew()?.level).map((m) => `<small>새 ${m.act === 'trait' ? '특성' : m.act === 'special' ? '필살기' : '기술'} ${m.name}</small>`);
         draw(was);
-        await gradeRite({ place: el, body: $('.ch-body'), was: was.grade!, now: now.grade!, alive: () => !signal.aborted, note: `<span>레벨 ${now.cap}까지</span>${news.join('')}` });
+        await gradeRite({ place: el, body: $('.ch-body'), was: was.grade!, now: now.grade!, alive: () => !signal.aborted, note: `${now.cap > was.cap ? `<span>레벨 ${now.cap}까지</span>` : ''}${news.join('')}` });
         if (signal.aborted) return;
         stamp($('.ch-name > .ch-num'), 280);
       } else b.classList.remove('on');
