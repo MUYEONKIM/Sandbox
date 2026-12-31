@@ -397,7 +397,8 @@ canvas {
   margin-right: 10px;
 }
 
-.office-place.quest-place {
+.office-place.quest-place,
+.shop-stat.quest-place {
   outline: 3px solid #ffd75e;
   outline-offset: -3px;
 }

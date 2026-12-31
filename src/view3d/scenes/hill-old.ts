@@ -1,8 +1,9 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V, type Vector2 } from 'three';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V, Vector2 } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'wall', 'torch', 'drip', 'hands', 'deer', 'rock', 'bowl'].map(n => 'old-' + n));
@@ -132,6 +133,7 @@ export function build(kit: Kit) {
     move(dx, dy) { wander += Math.hypot(dx, dy); if (wander > .05) { if (held && now && soak < .6) { mine.pop(); scene.remove(now.m); now.m.geometry.dispose(); now.m.material.dispose(); } held = false; now = undefined; kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } },
     up() { if (now) now.own.soak.value = Math.max(now.own.soak.value, .55); held = false; now = undefined; },
   });
+  const bare = at(0, 1.45, .1);
   const crackle = place.noise('bandpass', 1300, 2.5), roar = place.noise('lowpass', 320, .6), breath = place.noise('bandpass', 1900, .7);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { wake(v: number) { done = v; }, } });
   return {
@@ -142,7 +144,7 @@ export function build(kit: Kit) {
       if (held && now) {
         soak = Math.min(1, soak + dt / 1.1);
         now.own.soak.value = soak;
-        if (soak >= 1) { done = Math.min(1, done + .22); held = false; [196, 247, 294, 330, 392].forEach((f, i) => { if (i <= mine.length) place.note(f, { long: 2.4, gain: .035, wave: 'triangle', delay: i * .1, rise: .08 }); }); }
+        if (soak >= 1) { done = Math.min(1, done + (kit.acted ? .22 : 1)); held = false; [196, 247, 294, 330, 392].forEach((f, i) => { if (i <= mine.length) place.note(f, { long: 2.4, gain: .035, wave: 'triangle', delay: i * .1, rise: .08 }); }); }
       }
       wake = ease(wake, done, 1.1, dt);
       const flick = 1 + .1 * Math.sin(t * 9.1) * Math.sin(t * 3.7) + .05 * Math.sin(t * 23);
@@ -176,6 +178,12 @@ export function build(kit: Kit) {
       roar(.05, 300);
       breath(held ? .02 * (1 - soak) : 0);
     },
+    task: {
+      how: '벽에 손을 대고 계세요', verb: '손 대기', kind: 'hold',
+      spot: () => held || done ? null : bare,
+      act() { place.touch(); place.face(); spot.copy(bare).project(camera); press(new Vector2(spot.x, spot.y)); },
+      far: () => wake > .7 ? 1 : done ? .5 + wake * .6 : held ? soak * .5 : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

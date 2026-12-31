@@ -2,12 +2,15 @@ import { BackSide, Group, Mesh, ShaderMaterial, SphereGeometry, Vector2, Vector3
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'giant', 'dune', 'ribs', 'flag', 'twist', 'skull', 'sand'].map(n => 'bone-' + n), 'cliff-leather', 'cape-brass']);
 export const load = art.load;
 
 const gz = -.46;
+/** 이야기의 장면에서 누르기 전의 모래바람: 앞의 뼈가 비쳐 보일 만큼만 덮는다 */
+const THIN = .62;
 
 /** 모래바람 속의 뼈 골짜기. 이마의 고글을 끌어내려 쓰면 렌즈 너머로 모래가 가라앉고 걸어가는 거인이 보인다 */
 export function build(kit: Kit) {
@@ -27,12 +30,12 @@ export function build(kit: Kit) {
   const giants = ([[17, -46, 0], [9.5, -41, 11]] as const).map(([h, z, late]) => {
     const m = place.stand('bone-giant', h, new V(0, 0, z), { sway: .02 });
     m.material.uniforms.tint.value.set(.42, .34, .36);
-    return { m, h, z, late, w: m.scale.x, x: -16 - late, step: 0 };
+    return { m, h, z, late, w: m.scale.x, x: (kit.acted ? -16 : -11) - late, step: 0 };
   });
   const puffs = giants.map(g => { const p = place.glow(0xe0a860, g.h * .55, new V(), scene, .35); p.power.value = 0; return p; });
 
   // 모래바람: 눈앞을 덮는 껍질. 렌즈 안쪽만 걷힌다
-  const storm = { lens: { value: new V(0, 1.6, 0) }, wide: { value: 1 }, worn: { value: 0 }, size: { value: new Vector2(1, 1) }, amount: { value: 1 } };
+  const storm = { lens: { value: new V(0, 1.6, 0) }, wide: { value: 1 }, worn: { value: 0 }, size: { value: new Vector2(1, 1) }, amount: { value: kit.acted ? THIN : .74 } };
   const veil = new Mesh(new SphereGeometry(8, 24, 14), new ShaderMaterial({
     uniforms: { ...u, ...storm }, side: BackSide, transparent: true, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 ray;varying vec4 c;void main(){ray=position;c=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=c;}',
@@ -72,6 +75,9 @@ export function build(kit: Kit) {
 
   let worn = 0, want = 0, held = false, rest = 0, shake = 0, sung = false;
   const at = new V();
+  // 뒷산에서는 한 번 쓴 고글이 벗겨지지 않는다. 이야기의 마지막 장면도 같다
+  let kept = false;
+  const rim = new V();
   place.grab(grip, {
     down() { held = true; place.note(240, { to: 190, long: .08, gain: .035, wave: 'triangle' }); },
     move(_dx, dy) { want = clamp(want + dy * 2.6); },
@@ -96,7 +102,7 @@ export function build(kit: Kit) {
     place.note(150, { to: 90, long: .12, gain: .07, wave: 'triangle' });
   }
   return {
-    guide: { verb: '불씨 잇기', spot: () => lit < 0 ? sparks[0].position : null, act },
+    guide: { verb: '불씨 잇기', press: true, spot: () => lit < 0 ? sparks[0].position : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (lit >= 0) {
@@ -110,6 +116,7 @@ export function build(kit: Kit) {
       }
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
+      if (!held && want === 1 && worn > .9 && !kept) { kept = true; grip.visible = false; }
       worn = ease(worn, want, held ? 16 : 7, dt);
       const on = smooth(.55, 1, worn), wind = 1 - on * .55;
 
@@ -134,7 +141,8 @@ export function build(kit: Kit) {
       for (const f of flags) f.material.uniforms.sway.value = .06 + wind * .05 + .03 * Math.sin(t * 2.7);
       grit.uniforms.alpha.value = .85 * (1 - on * .75);
       grit.speed.x = 5.2 * wind;
-          storm.worn.value = on;
+      storm.worn.value = on;
+      if (kit.acted) storm.amount.value = THIN + (1 - THIN) * smooth(0, .8, Math.max(0, lit));
 
       shake = Math.max(0, shake - dt * 1.6);
       camera.position.set(0, 1.62 + Math.sin(t * 38) * .006 * shake * kit.motion, narrow ? .6 : .2);
@@ -142,7 +150,7 @@ export function build(kit: Kit) {
       camera.updateMatrixWorld();
       // 고글은 머리에 붙어 다닌다. 쓰면 눈앞으로 다가와 렌즈가 넓어진다
       const reach = gz + on * .2, tall = Math.tan(camera.fov * Math.PI / 360) * -reach, wide = tall * camera.aspect;
-      const lift = tall * (1.02 - .12 * (held ? 1 : 0)), scale = narrow ? Math.min(1, wide / .175) : 1;
+      const lift = tall * ((kit.acted ? 1.02 : .5) - .12 * (held ? 1 : 0)), scale = narrow ? Math.min(1, wide / .175) : 1;
       at.set(0, lift * (1 - smooth(0, 1, worn)) - tall * .02 * on + (rest > 1 ? -.012 * Math.max(0, Math.sin(t * 2.4)) : 0), reach);
       const grow = scale * (1 + on * (narrow ? .02 : .2));
       goggles.position.copy(at).applyMatrix4(camera.matrixWorld);
@@ -157,6 +165,12 @@ export function build(kit: Kit) {
       hiss(.028 * wind, 3200);
       low(.05, 110);
     },
+    task: {
+      how: '고글을 아래로 끌어내려 쓰세요', verb: '고글 쓰기', kind: 'drag', to: [0, .3],
+      spot: () => want === 1 && !held ? null : goggles.localToWorld(rim.set(0, -ry, 0)),
+      act() { place.touch(); place.face(); want = 1; place.note(150, { to: 90, long: .12, gain: .07, wave: 'triangle' }); },
+      far: () => kept ? 1 : worn * .95,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

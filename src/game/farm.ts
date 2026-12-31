@@ -284,6 +284,8 @@ export class FarmField {
   private readonly crops = new Map<number, Phaser.GameObjects.Image>();
   private readonly marks = new Map<number, Phaser.GameObjects.Image>();
   private nextCheck = 0;
+  /** 칸이 바뀔 때마다 는다 */
+  version = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -294,17 +296,20 @@ export class FarmField {
   setAll(list: Plot[]) {
     for (const k of [...this.plots.keys()]) this.clearCell(k);
     this.plots.clear();
+    this.version++;
     for (const plot of list) this.upsert(plot);
   }
 
   upsert(plot: Plot) {
     this.plots.set(key(plot.x, plot.y), plot);
+    this.version++;
     this.draw(plot, Date.now());
   }
 
   remove(x: number, y: number) {
     const k = key(x, y);
     this.plots.delete(k);
+    this.version++;
     this.clearCell(k);
   }
 

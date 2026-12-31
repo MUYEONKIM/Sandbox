@@ -11,6 +11,9 @@ export type CookStation = 'campfire' | 'counter' | 'stove' | 'oven';
 export type FoodStat = 'hp' | 'atk' | 'def' | 'agi' | 'luc' | 'all';
 
 export interface FoodNeed {
+  /** crop 작물, stash 자원, fish 물고기 한 종, fishgroup 물고기 무리, goods 목장과 과수원 것 */
+  k: string;
+  id: string;
   name: string;
   /** 한 개 만드는 데 드는 수 */
   n: number;
@@ -181,6 +184,8 @@ export class CookBook {
       const ingredients = Array.isArray(f.needs) ? (f.needs as Record<string, unknown>[]) : [];
       for (const n of ingredients) if (n.k === 'goods' && typeof n.id === 'string') goodsLeft(n.id, int(n.have));
       const needs = ingredients.map((n) => ({
+        k: typeof n.k === 'string' ? n.k : '',
+        id: typeof n.id === 'string' ? n.id : '',
         name: typeof n.name === 'string' ? n.name : '',
         n: int(n.n),
         have: int(n.have),

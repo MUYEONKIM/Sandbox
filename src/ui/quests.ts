@@ -1,8 +1,10 @@
 import './quests.css';
 import { journeyText } from '../game/landmarkGuests/route';
+import type { JourneyStep } from '../net/guestJourney';
 import { guestTasks, guestTodos } from '../net/landmarkEvents';
 import { storyPortrait } from '../game/npcPortrait';
 import { giftIcon } from '../game/npcGift';
+import { live } from '../game/errand';
 import { questPlace } from '../game/questPlaces';
 import { going } from '../game/questTrail';
 import { cookBook } from '../net/cooking';
@@ -25,15 +27,25 @@ function button(parent: HTMLElement, cls: string, label: string, action: () => v
 export function task(g: Goal) {
   if (g.kind === 'visit' && isMapId(g.map)) return MAPS[g.map].name + ' ' + g.have + '/1';
   if (g.kind === 'run' && g.floor) return g.label.replace(/ 층$/, '') + ' ' + g.have + '/' + g.count + '층';
-  return g.label + (['talk','carry'].includes(g.kind) ? '' : ' ' + g.have + '/' + g.count);
+  return g.label + (['talk','carry'].includes(g.kind) ? '' : ' ' + Math.min(live.have(g), g.count) + '/' + g.count);
+}
+
+/** 칸에 적은 작물 가운데 가장 먼저 다 자라는 때. 그때 한 번 다시 그린다 */
+let ripeAt = Infinity;
+function cropText(goals: Entry['goals'] | JourneyStep['goals']) {
+  const crop = live.crop(goals);
+  if (crop?.until) ripeAt = Math.min(ripeAt, crop.until);
+  return crop?.text;
 }
 
 /** 할 일 한 줄: 다 모았으면 찾아갈 사람, 아니면 서버가 준 말 뒤에 센 것. 예전 서버면 없다 */
 export function todoLine(q: Entry) {
   if (q.ready) return q.cast[q.next] && `${q.cast[q.next]}에게 가기`;
   if (!q.todo) return undefined;
+  const crop = cropText(q.goals);
+  if (crop) return crop;
   const counted = q.goals.filter((g) => !['talk', 'carry', 'visit'].includes(g.kind));
-  const counts = counted.some((g) => g.count > 1) ? counted.map((g) => `${g.have}/${g.count}`).join(' · ') : '';
+  const counts = counted.some((g) => g.count > 1) ? counted.map((g) => `${Math.min(live.have(g), g.count)}/${g.count}`).join(' · ') : '';
   return counts ? `${q.todo} ${counts}` : q.todo;
 }
 
@@ -126,11 +138,18 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
         guestTasks.aim(line);
       });
       const step = guestTasks.journeys.find(s => s.line === line);
-      element('q-name', b).textContent = step ? journeyText(step, true) : guestTasks.now?.line === line ? guestTasks.now.text : line;
+      element('q-name', b).textContent = step ? cropText(step.goals) ?? journeyText(step, true) : guestTasks.now?.line === line ? guestTasks.now.text : line;
       where(b, line);
     }
   }
+  let wake = 0;
   function paint() {
+    ripeAt = Infinity;
+    draw();
+    clearTimeout(wake);
+    if (ripeAt < Infinity) wake = window.setTimeout(paint, Math.min(2 ** 31 - 1, Math.max(0, ripeAt - Date.now()) + 500));
+  }
+  function draw() {
     const book = quests.book ?? (guestTasks.lines.length ? { active: [], done: [] } : null);
     menu.hidden = !book;
     const count = (book?.active.length ?? 0) + guestTasks.lines.length;
@@ -179,6 +198,7 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
     });
   }
   guestTasks.addEventListener('change', paint);
+  guestTasks.addEventListener('count', paint);
   void guestTodos();
   quests.onChange(paint);
   going.changed = paint;

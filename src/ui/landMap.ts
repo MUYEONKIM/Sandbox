@@ -307,6 +307,29 @@ export class LandMap {
     this.changed();
   }
 
+  /** near에서 가까운 빈 땅 n칸을 골라 둔다(이야기의 작물을 기를 땅이 없을 때) */
+  suggest(n: number, near: { x: number; y: number }) {
+    const free: { x: number; y: number }[] = [];
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (this.kindOf(x, y) === 'empty' && !this.blocked.has(`${x},${y}`)) free.push({ x, y });
+    const from = (to: { x: number; y: number }) => (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y);
+    const [first] = free.sort(from(near));
+    if (!first) return;
+    for (const { x, y } of free.sort(from(first)).slice(0, n)) this.toggle(x, y, true);
+    this.changed();
+  }
+
+  /** 골라 둔 칸이 보이게 그 자리를 키워 가운데에 둔다. 전체로 보면 한 칸이 너무 작다 */
+  focus() {
+    if (!this.picked.size) return;
+    const spots = this.cells.map(([x, y]) => tileCenter(x, y));
+    const mid = (list: number[]) => (Math.min(...list) + Math.max(...list)) / 2;
+    const scale = this.levels().find((z) => z >= 1) ?? this.scale;
+    this.scale = scale;
+    this.tx = this.view.clientWidth / 2 - (mid(spots.map(({ x }) => x)) - RECT.left) * scale;
+    this.ty = this.view.clientHeight / 2 - mid(spots.map(({ y }) => y)) * scale;
+    this.applyTransform();
+  }
+
   get cells() {
     return [...this.picked].map((c) => c.split(',').map(Number) as [number, number]);
   }
@@ -554,9 +577,9 @@ export class LandMap {
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(31, 26, 36, 0.85)';
-    ctx.strokeText('← 시작마을 포탈', px + 18, portal.y - 18);
+    ctx.strokeText('← 시작마을 포탈', px + 18, portal.y + 34);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('← 시작마을 포탈', px + 18, portal.y - 18);
+    ctx.fillText('← 시작마을 포탈', px + 18, portal.y + 34);
 
     this.drawn.under++;
     this.drawn.underMs = performance.now() - started;
@@ -632,6 +655,10 @@ export class LandMap {
       }
       ctx.fillStyle = sell ? COLORS.sell : COLORS.buy;
       ctx.fill();
+      // 눈이 쌓인 밭에서도 보이게 어두운 테를 먼저 두른다
+      ctx.strokeStyle = 'rgba(70, 34, 8, 0.9)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
       ctx.strokeStyle = sell ? COLORS.sellEdge : COLORS.buyEdge;
       ctx.lineWidth = 1.5;
       ctx.stroke();

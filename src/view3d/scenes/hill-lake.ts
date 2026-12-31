@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'fish', 'reed', 'carp', 'log', 'lily', 'bed'].map(n => 'lake-' + n));
@@ -96,13 +97,17 @@ export function build(kit: Kit) {
   });
   const hum = place.noise('lowpass', 190, .7), swish = place.noise('bandpass', 700, .8);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { hold(x: number, y: number) { hand.set(x, y, depth); held = true; }, let() { held = false; } } });
-  let speed = 0;
+  // 한 번 모인 떼는 손을 떼도 그 자리를 돈다
+  const front = new V(0, 1.6, depth);
+  let speed = 0, gathered = false;
   return {
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
       scare = Math.max(0, scare - dt * .8);
+      if (held && tight > .85) gathered = true;
+      if (gathered) held = true;
       tight = ease(tight, held ? 1 : 0, held ? .9 : 1.4, dt);
       if (held) goal.lerp(hand, 1 - Math.exp(-6 * dt));
       else { dir.set(Math.sin(t * .23) * (narrow ? 1.1 : 2.3), 1.65 + Math.sin(t * .37) * .5, depth - .4 + Math.sin(t * .19) * 1.1); goal.lerp(dir, 1 - Math.exp(-.8 * dt)); }
@@ -148,6 +153,12 @@ export function build(kit: Kit) {
       hum(.12, 170 + 40 * Math.sin(t * .4));
       swish(clamp((speed - .5) * .02, 0, .045), 520 + speed * 160);
     },
+    task: {
+      how: '물에 손을 대고 계세요', verb: '손 대기', kind: 'hold',
+      spot: () => held ? null : front,
+      act() { place.touch(); place.face(); hand.copy(front); held = true; tight = 0; },
+      far: () => gathered ? 1 : held ? tight : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

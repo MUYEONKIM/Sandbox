@@ -83,7 +83,7 @@ begin
  for g in select jsonb_array_elements(d->'goals') loop
   item_id:=g->>'id';
   have:=case g->>'kind'
-   when 'crop' then (select count from public.farm_stock where player=p.player and crop=item_id and kind='normal')
+   when 'crop' then (select sum(count)::int from public.farm_stock where player=p.player and crop=item_id and kind in ('blame','normal','praise'))
    when 'food' then (select count from public.food_stock where player=p.player and food=item_id)
    when 'fish' then (select count from public.fish_stock where player=p.player and fish=item_id)
    when 'stash' then (select count from public.stash s where s.player=p.player and s.item=item_id)
@@ -154,6 +154,24 @@ drop trigger if exists journey_hunt on public.player_treks;
 create trigger journey_hunt after update of wins on public.player_treks for each row
  when(new.wins>old.wins and new.fight_status='won') execute function public.journey_hunt();
 
+-- 구해다 주는 작물은 등급을 가리지 않는다. 요리(cook_spend)처럼 비난, 일반, 칭찬 차례로 빼고 줄어든 등급마다 한 줄씩 돌려준다.
+create or replace function public.quest_crop_take(who uuid,item text,amount int)
+returns jsonb language plpgsql set search_path='' as $$
+declare r record; rest int:=amount; used int; changes jsonb:='[]';
+begin
+ if amount is null or amount<=0 then raise exception 'bad amount'; end if;
+ for r in select s.kind,s.count from public.farm_stock s
+   where s.player=who and s.crop=item and s.kind in ('blame','normal','praise') and s.count>0
+   order by case s.kind when 'blame' then 1 when 'normal' then 2 else 3 end for update loop
+  used:=least(rest,r.count);
+  changes:=changes||public.letter_gift_take(who,jsonb_build_object('kind','crop','item',item,'count',used,'grade',r.kind));
+  rest:=rest-used;
+  exit when rest=0;
+ end loop;
+ if rest>0 then raise exception 'not enough'; end if;
+ return changes;
+end $$;
+
 create or replace function public.journey_take(uid uuid,g jsonb)
 returns void language plpgsql set search_path='' as $$
 declare amount int:=(g->>'count')::int; item_id text:=g->>'id';
@@ -168,8 +186,9 @@ begin
    update public.mine_stock set count=count-amount where player=uid and ore=item_id and count>=amount;
    if not found then raise exception 'not enough'; end if;
   when 'food' then perform public.food_take(uid,item_id,amount);
-  when 'crop','stash' then
-   perform public.letter_gift_take(uid,jsonb_build_object('kind',g->>'kind','item',item_id,'count',amount,'grade','normal'));
+  when 'crop' then perform public.quest_crop_take(uid,item_id,amount);
+  when 'stash' then
+   perform public.letter_gift_take(uid,jsonb_build_object('kind','stash','item',item_id,'count',amount));
   else raise exception 'bad kind';
  end case;
 end $$;
@@ -419,6 +438,7 @@ revoke all on function public.journey_lines(uuid,jsonb) from public,anon,authent
 revoke all on function public.journey_act_view(uuid,public.player_landmark_guests,public.content_guest_acts) from public,anon,authenticated;
 revoke all on function public.journey_view(public.player_landmark_guests,public.content_guest_journeys) from public,anon,authenticated;
 revoke all on function public.journey_hunt() from public,anon,authenticated;
+revoke all on function public.quest_crop_take(uuid,text,int) from public,anon,authenticated;
 revoke all on function public.journey_take(uuid,jsonb) from public,anon,authenticated;
 revoke all on function public.journey_advance(uuid,public.content_guest_journeys,jsonb) from public,anon,authenticated;
 revoke all on function public.guest_journey(text,int,int,text,jsonb) from public,anon,authenticated;

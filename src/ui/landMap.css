@@ -12,12 +12,12 @@
   gap: 6px;
 }
 
-/* 지도 칸: 농장 그림 비율(1472 × 824 ≈ 0.56)로, PC는 화면 높이의 65%까지 */
+/* 지도 칸: 농장 그림 비율(1472 × 824 ≈ 0.56)로, PC는 화면 높이의 65%까지. 낮은 화면에서는 아래의 사기 단추가 보이는 데까지 */
 .land-view {
   position: relative;
   width: 100%;
   aspect-ratio: 1472 / 824;
-  max-height: 65vh;
+  max-height: min(65vh, max(220px, calc(100vh - 256px)));
   overflow: hidden;
   background: var(--ink);
   border: 2px solid var(--slot-sunken);

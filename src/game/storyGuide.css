@@ -1,7 +1,7 @@
 /* 하던 이야기의 할 일 한 줄(storyGuide.ts): 위쪽 가운데. 누르면 화면이 그 자리를 비춘다 */
 #hud .story-line {
   position: absolute;
-  z-index: 5;
+  z-index: 4;
   top: 14px;
   left: 50%;
   width: max-content;
@@ -64,7 +64,8 @@
 
 /* 넓은 화면의 바깥 맵에서는 [귀환하기]가 가운데라 그 아래에 선다 */
 @media (min-width: 1601px) {
-  #hud:not(.phone-menu):has(> .hill-return:not([hidden])) .story-line {
+  #hud:not(.phone-menu):has(> .hill-return:not([hidden])) .story-line,
+  #hud:not(.phone-menu):has(> .mine-hud:not([hidden])) .story-line {
     top: 66px;
   }
 }
@@ -89,9 +90,19 @@
   top: 132px;
 }
 
+/* 광산에서는 층과 가방의 줄 아래로 */
+#hud.phone-menu:has(> .mine-hud:not([hidden])) .story-line {
+  top: 106px;
+}
+
+#hud.phone-menu:has(> .mine-hud:not([hidden])):has(> .story-line:not([hidden])) > .notices {
+  top: 180px;
+}
+
 /* 낮은 가로 화면: 돌리기 단추와 메뉴 사이의 빈자리. 가운데에 두면 다음 자리를 덮는다 */
 @media (max-height: 480px) and (min-width: 641px) {
-  #hud.phone-menu .story-line {
+  #hud.phone-menu .story-line,
+  #hud.phone-menu:has(> .mine-hud:not([hidden])) .story-line {
     top: 6px;
     left: calc(75vw - 17px);
     max-width: calc(50vw - 100px);
@@ -112,7 +123,7 @@
 /* 다음 자리가 화면 밖일 때 가장자리의 화살표 */
 #hud .story-way {
   position: absolute;
-  z-index: 4;
+  z-index: 3;
   top: 0;
   left: 0;
   width: 51px;

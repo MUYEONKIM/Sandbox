@@ -4,6 +4,7 @@ import {
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', ['far', 'moon', 'window', 'rail', 'boards', 'rivet', 'floor', 'roof', 'glass', 'brass',
@@ -213,6 +214,7 @@ export function build(kit: Kit) {
       goal = clamp(goal - Math.atan(p.x * half) * .9, -reach, reach);
     },
   });
+  const boat = things[2].group.position.clone().setY(sea + 6);
   const surf = place.noise('lowpass', 420, .4), wind = place.noise('bandpass', 700, .6), gear = place.noise('bandpass', 180, 3), spray = place.noise('highpass', 2400);
   kit.pitch = 0;
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number) { hold = 1; goal = v; }, get found() { return things.map(o => o.found); } } });
@@ -238,6 +240,8 @@ export function build(kit: Kit) {
       const before = aim;
       aim = ease(aim, goal, 5, dt);
       tilt = ease(tilt, tiltGoal, 6, dt);
+      // 배 가까이를 누르면 배에 맞춘다
+      if (!kit.acted && hold && !place.holding && !things[2].found && Math.abs(goal - things[2].angle) < .3) goal = things[2].angle;
       const dir = around(aim, 1), right = new V(Math.cos(aim), 0, -Math.sin(aim));
       lens.rotation.y = aim;
       u.spokes.value.set(8, aim + Math.PI / 8);
@@ -289,6 +293,12 @@ export function build(kit: Kit) {
       splash = Math.max(0, splash - dt);
       spray(splash * .07);
     },
+    task: {
+      how: '돛단배를 눌러 불빛을 비추세요', verb: '배 비추기', kind: 'tap',
+      spot: () => things[2].found ? null : boat,
+      act() { place.touch(); hold = 1; tiltGoal = 0; goal = things[2].angle; },
+      far: () => things[2].found ? 1 : 0,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

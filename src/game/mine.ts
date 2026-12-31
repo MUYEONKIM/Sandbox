@@ -8,6 +8,7 @@ import { mineCraft, mineDescend, mineEnter, mineFire, mineHit, mineLeave, mineMo
 import { sound } from '../sound/engine';
 import { MineHud } from '../ui/mineHud';
 import { openMineShop } from '../ui/mineShop';
+import { josa } from '../ui/notice';
 import type { MonsterKind } from './dungeon';
 import { dressing, paintCracks, paintDeep, paintMineGround, toneOf, wallKind, type PropKind } from './mineLook';
 import { MonsterField } from './monsters';
@@ -51,6 +52,8 @@ function paintBeam() {
 
 
 let current: MineRun | null = null;
+/** 새로고침했을 때 함께 받은 내 광석 */
+let resumed: MineState | null = null;
 
 /** 시트의 칸 번호와 땅에 닿는 높이(칸 아래에서 몇 px 위가 칸 가운데인지) */
 const CELL = 64;
@@ -120,6 +123,7 @@ export const mineRun = () => current;
 export async function resumeMine() {
   const [state] = await Promise.all([mineState(), loadSheet()]);
   current = state?.run ?? null;
+  resumed = state;
 }
 
 /** generateMap('mine'): 벽은 막힌 허공, 바닥은 땅, 남은 바위·광맥과 모닥불·승강기는 막힌 칸 */
@@ -232,6 +236,35 @@ function paintMark(fill: Color, rim: Color, tall = 0): Art {
   return { canvas: p.toCanvas(), ax: TILE_W / 2, ay: tall + TILE_H / 2 };
 }
 
+/** 광석이 나오는 층(서버의 mine_ores와 mine_bands, SQL 20270102100000_mine.sql). 모르는 광석은 있는 층에서만 캔다 */
+const ORE_FLOORS: Record<string, readonly [number, number]> = { coal: [1, 14], tin: [1, 4], copper: [6, 14], iron: [11, 14] };
+/** 수직갱을 막은 바위의 번호. 하나는 부숴야 내려간다(서버 mine_descend의 'blocked') */
+const SEALS = 4;
+/** 스스로 걸어갈 길이 거듭 막히면 그만둔다 */
+const TASK_TRIES = 4;
+/** 몬스터에게 맞은 뒤 이만큼(ms)은 캐기보다 공격하기가 먼저다 */
+const HURT_MS = 4000;
+/** 가까운 몬스터를 다시 보는 간격과, 물러난 뒤에도 공격하기를 남겨 두는 시간(ms) */
+const LOOK_MS = 150;
+const STAY_MS = 700;
+
+/** 구하러 온 광석과 필요한 수 */
+export interface OreWant {
+  id: string;
+  label: string;
+  count: number;
+}
+
+/** 지금 할 일 하나: 위쪽 줄의 글, 큰 단추의 글, 화살표가 설 칸 */
+export interface MineJob {
+  text: string;
+  button: string;
+  spot?: { x: number; y: number };
+  lift: number;
+  busy: boolean;
+  go(): void;
+}
+
 const FAILS: Record<string, [string, string]> = {
   'too fast': ['아직 내려갈 수 없습니다', ''],
   blocked: ['길이 막혀 있습니다', ''],
@@ -260,11 +293,23 @@ export interface MineHooks {
   walkable(x: number, y: number): boolean;
   /** 휴대폰: 누른 것까지 걸어간다 */
   walkTo(tile: { x: number; y: number }): void;
+  /** 걷는 중인지(남은 길이 있으면 true) */
+  walking(): boolean;
+  /** 무기가 닿는 곳에 몬스터가 있는지 */
+  foe(): boolean;
+  /** 무기가 닿지 않아도 가까이 있는 산 몬스터. hurt면 방금 맞은 것이라 더 넓게 본다. 무기가 없으면 없다 */
+  foeNear(hurt: boolean): { x: number; y: number } | undefined;
+  /** 가장 가까운 몬스터를 든 무기로 친다(쉬는 시간이면 기다린다). 무기를 들지 않았으면 든다 */
+  fight(): void;
+  /** 다 싸웠다: 들고 있던 것을 다시 든다 */
+  calm(): void;
+  /** 할 일이 바뀌었다: 위쪽 줄과 화살표를 다시 묻는다 */
+  changed(): void;
   toast(title: string, detail?: string): void;
-  /** F나 화면을 누르고 있는지 */
-  held(): boolean;
   /** 서버가 알려 준 내 체력 */
   hp(hp: number): void;
+  /** 지금 체력과 가장 많을 때의 체력 */
+  health(): { hp: number; max: number };
   exp(level: bigint, exp: number): void;
   float(text: string, x: number, y: number): void;
   shake(): void;
@@ -301,7 +346,7 @@ export class Mine {
   /** 줄과 창은 처음 쓸 때 만든다(장면을 만들 때는 아직 #hud가 없다). */
   private get hud() {
     return (this.hudBox ??= new MineHud(this.hooks.root(), {
-      leave: () => void this.out(),
+      leave: (then) => void this.out(then),
       enter: (floor) => void this.go(floor),
     }));
   }
@@ -321,12 +366,191 @@ export class Mine {
     return this.hooks.mapId() === 'mine';
   }
 
+  // ───────── 구하러 온 광석 ─────────
+  /** 스스로 하는 일: 그 광맥을 부서질 때까지 캐거나(vein), 내려가는 곳까지 걷거나(walk), 아래층으로 내려가거나, 다가온 몬스터를 잡는다(fight) */
+  private task: { vein?: MineNode; fight?: boolean; walk?: boolean; tries: number; from: string } | null = null;
+  /** 입구에서 층을 고를 때 알맞은 층을 골라 두려고 적어 둔다 */
+  wanted: string | null = null;
+  /** 내려갈 수 있는 때와, 그것을 잰 판 */
+  private readyAt = 0;
+  private timed: MineRun | null = null;
+  /** 이 층에서 부순 수(길을 다시 찾을 때) */
+  private broken = 0;
+  private reached: { key: string; cost: Float32Array; from: Int16Array } | null = null;
+
+  /** 가진 것과 가방에 든 것을 더한 수. 아직 받지 않았으면 undefined */
+  oreCount(id: string) {
+    if (!this.state) return undefined;
+    return (this.state.ores.find((ore) => ore.id === id)?.count ?? 0) + (current?.bag[id] ?? 0);
+  }
+
+  /** 이 층에서 그 광석을 구하려면 지금 할 일. 층을 넘는 중이면 없다 */
+  job({ id, label, count }: OreWant): MineJob | undefined {
+    const run = current;
+    if (!this.inside || !run || this.moving) return undefined;
+    const { floor, layout } = run;
+    const have = this.oreCount(id) ?? run.bag[id] ?? 0;
+    const busy = !!this.task;
+    const at = (x: number, y: number) => ({ x: x + MINE_AT.x, y: y + MINE_AT.y });
+    const out = (text: string): MineJob => ({ text, button: '나가기', lift: 0, busy: false, go: () => void this.out() });
+    if (this.task?.fight || (busy ? this.hooks.foe() : this.danger)) return { text: '몬스터가 다가옵니다 · 공격하기', button: '공격하기', lift: 0, busy, go: () => this.begin(undefined, true) };
+    if (have >= count) return out(`${label} ${have}/${count} · 다 캤습니다`);
+    const vein = this.task?.vein ?? this.nearestVein(id);
+    if (vein) {
+      const go = () => this.begin(vein);
+      return { text: `${label} ${have}/${count} · 광맥 캐기`, button: '캐기', spot: at(vein.x, vein.y), lift: 38, busy, go };
+    }
+    const { hp, max } = this.hooks.health();
+    if (layout.fire && !run.fireUsed && hp < max * 0.8) {
+      const [x, y] = layout.fire;
+      return { text: `체력 ${hp}/${max} · 모닥불 쓰기`, button: '모닥불 쓰기', spot: at(x, y), lift: 30, busy: !!this.goal, go: () => void this.tap(at(x, y), NaN, NaN) };
+    }
+    const [first, last] = ORE_FLOORS[id] ?? [1, run.top];
+    if (!layout.shaft || floor >= last) return out(`${josa(label, '은', '는')} ${first}~${last}층 · 나갔다가 다시 들어가기`);
+    const on = this.onTile(layout.shaft);
+    const wait = busy && on ? Math.ceil((this.readyAt - performance.now()) / 1000) : 0;
+    const what = floor < first ? `${josa(label, '은', '는')} ${first}층부터 · 지금 ${floor}층` : `${label} ${have}/${count} · 아래층으로 내려가기`;
+    const text = wait > 0 ? `${wait}초 뒤 아래층으로 내려갑니다` : what;
+    // 걸어가는 동안에도 화살표와 단추를 남긴다. 다시 눌러도 같은 일이다
+    return { text, button: on ? '내려가기' : '내려가는 곳으로 가기', spot: at(...layout.shaft), lift: 14, busy: false, go: () => this.begin(undefined, false, !on) };
+  }
+
+  private hurtAt = -HURT_MS;
+  private lookedAt = 0;
+  private dangerAt = -STAY_MS;
+  /** 몬스터가 가까이 있거나 방금 맞았다 */
+  private get danger() {
+    const now = performance.now();
+    if (now - this.lookedAt >= LOOK_MS) {
+      this.lookedAt = now;
+      if (this.hooks.foeNear(now - this.hurtAt < HURT_MS)) this.dangerAt = now;
+    }
+    return now - this.dangerAt < STAY_MS;
+  }
+
+  private begin(vein?: MineNode, fight = false, walk = false) {
+    this.goal = null;
+    this.task = { vein, fight, walk, tries: 0, from: '' };
+    this.hooks.changed();
+  }
+
+  /** 플레이어가 스스로 움직였다 */
+  rest() {
+    if (!this.task) return;
+    this.task = null;
+    this.target = null;
+    this.hooks.calm();
+    this.hooks.changed();
+  }
+
+  /** 여기서 층의 모든 칸까지 드는 품: 한 칸에 1, 바위는 치는 횟수만큼 더 든다. 서 있는 칸이나 바위가 바뀔 때만 다시 찾는다 */
+  private reach(run: MineRun) {
+    const { w, h } = run.layout;
+    const { x, y } = this.hooks.me().tile;
+    const start = x - MINE_AT.x + (y - MINE_AT.y) * w;
+    const key = `${this.runSeq}:${start}:${this.broken}`;
+    if (this.reached?.key === key) return this.reached;
+    const cost = new Float32Array(w * h).fill(Infinity);
+    const from = new Int16Array(w * h).fill(-1);
+    const rock = new Map(run.nodes.filter((n) => n.hp > 0).map((n) => [n.x + n.y * w, 3 + 2 * Math.ceil(n.hp / run.pick.power)]));
+    const open = [start];
+    cost[start] = 0;
+    while (open.length) {
+      let best = 0;
+      for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[best]]) best = i;
+      const [cell] = open.splice(best, 1);
+      const cx = cell % w;
+      const cy = (cell - cx) / w;
+      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const next = nx + ny * w;
+        const hard = rock.get(next);
+        if (hard === undefined && !this.hooks.walkable(nx + MINE_AT.x, ny + MINE_AT.y)) continue;
+        const sum = cost[cell] + 1 + (hard ?? 0);
+        if (sum >= cost[next]) continue;
+        if (cost[next] === Infinity) open.push(next);
+        cost[next] = sum;
+        from[next] = cell;
+      }
+    }
+    return (this.reached = { key, cost, from });
+  }
+
+  private nearest(nodes: MineNode[]) {
+    const run = current!;
+    if (!nodes.length) return undefined;
+    const { cost } = this.reach(run);
+    const far = (n: MineNode) => cost[n.x + n.y * run.layout.w];
+    const best = nodes.reduce((a, b) => (far(b) < far(a) ? b : a));
+    return far(best) < Infinity ? best : undefined;
+  }
+
+  private nearestVein(ore: string) {
+    return this.nearest(current!.nodes.filter((n) => n.hp > 0 && n.k === 'vein' && n.ore === ore));
+  }
+
+  /** 스스로 하는 일의 다음 한 토막: 길을 막은 바위부터 캐고, 닿으면 광맥을 캐거나 내려간다 */
+  private advance() {
+    const { task } = this;
+    const run = current;
+    if (!task || !run || this.moving) return;
+    // 다가온 몬스터부터 잡고 하던 일을 잇는다
+    if (this.hooks.foe()) {
+      this.target = null;
+      return this.hooks.fight();
+    }
+    if (task.fight) {
+      const near = this.hooks.foeNear(performance.now() - this.hurtAt < HURT_MS);
+      if (!near) return this.rest();
+      if (!this.hooks.walking()) this.approach(task, { x: Math.floor(near.x), y: Math.floor(near.y) });
+      return;
+    }
+    if (this.target || this.busy || this.hooks.walking()) return;
+    const { shaft, rest, w } = run.layout;
+    if (task.vein && task.vein.hp <= 0) return this.rest();
+    const seals = run.nodes.filter((n) => n.n <= SEALS);
+    const sealed = !task.vein && !rest && seals.length > 0 && seals.every((n) => n.hp > 0);
+    const goal = task.vein ?? (sealed ? this.nearest(seals) : undefined) ?? (shaft ? { x: shaft[0], y: shaft[1] } : undefined);
+    if (!goal) return this.rest();
+    if (!task.vein && !sealed && this.onTile(shaft)) {
+      if (task.walk) return this.rest();
+      if (performance.now() >= this.readyAt) void this.descend(true);
+      return;
+    }
+    const { cost, from } = this.reach(run);
+    let cell = goal.x + goal.y * w;
+    if (cost[cell] === Infinity) return this.rest();
+    // 거꾸로 짚어 오면서 내게서 첫째로 만나는 바위와 그 앞 칸을 고른다
+    let rock: MineNode | undefined;
+    let stand = cell;
+    for (; from[cell] >= 0; cell = from[cell]) {
+      const node = run.nodes.find((n) => n.hp > 0 && n.x + n.y * w === cell);
+      if (node) [rock, stand] = [node, from[cell]];
+    }
+    const me = this.hooks.me().tile;
+    if (rock && Math.max(Math.abs(rock.x + MINE_AT.x - me.x), Math.abs(rock.y + MINE_AT.y - me.y)) <= 1) return this.start(rock);
+    this.approach(task, { x: (stand % w) + MINE_AT.x, y: Math.floor(stand / w) + MINE_AT.y });
+  }
+
+  /** 그리로 걷는다. 같은 자리에서 거듭 막히면 그만둔다 */
+  private approach(task: NonNullable<Mine['task']>, to: { x: number; y: number }) {
+    const { x, y } = this.hooks.me().tile;
+    const here = `${x},${y}`;
+    task.tries = task.from === here ? task.tries + 1 : 0;
+    task.from = here;
+    if (task.tries >= TASK_TRIES) return this.rest();
+    this.hooks.walkTo(to);
+  }
+
   /** 맵을 올렸다(GameScene.showMap). 광산이면 지금 층의 그림을 세우고, 채석장이면 굴 입구를 세운다. */
   enter(id: string) {
     this.images.clear();
     this.target = null;
     this.goal = null;
+    this.task = null;
+    this.hooks.calm();
     this.moving = false;
+    this.state ??= resumed;
     if (id === 'quarry') {
       for (const door of MINE_DOOR) {
         const mark = this.hooks.art('mine-door', () => paintMark(0x0c0a08, 0x5e452f), door.x, door.y);
@@ -366,6 +590,11 @@ export class Mine {
       return;
     }
     const { layout } = run;
+    if (this.timed !== run) {
+      this.timed = run;
+      this.readyAt = performance.now() + run.wait;
+      this.reached = null;
+    }
     this.walls(run);
     const rock = toneOf(layout.tone).rock;
     for (const node of run.nodes) {
@@ -656,6 +885,11 @@ export class Mine {
     return Math.max(Math.abs(p[0] + MINE_AT.x - me.x), Math.abs(p[1] + MINE_AT.y - me.y)) <= reach;
   }
 
+  /** 바위 옆에 서 있어 캘 수 있다 */
+  get beside() {
+    return this.inside && !this.task && !this.target && !!this.near();
+  }
+
   /** 지금 F를 누르면 하는 일의 이름(GameScene.nextUse). key()와 같은 차례로 본다. 광산 안에서 할 일이 없으면 '', 광산 일이 아니면 undefined */
   hint(): string | undefined {
     if (this.hooks.mapId() === 'quarry') {
@@ -663,10 +897,12 @@ export class Mine {
       return MINE_DOOR.some((d) => d.x === me.x && d.y === me.y) ? '광산 들어가기' : undefined;
     }
     if (!this.inside || !current) return undefined;
+    if (this.task) return '';
     if (this.onTile(current.layout.shaft)) return '아래층으로 내려가기';
     if (this.onTile(current.layout.fire, 1)) return '모닥불 쓰기';
     if (this.onTile(current.layout.lift, 1)) return '승강기로 나가기';
-    return this.near() ? '캐기' : '';
+    if (this.danger) return '공격하기';
+    return this.beside ? '캐기' : '';
   }
 
   /** 느낌표를 붙일 곳(pressMarks.ts): 채석장의 굴 입구 */
@@ -686,7 +922,10 @@ export class Mine {
     }
     if (!this.inside || !current) return false;
     if (this.onTile(current.layout.shaft)) {
-      void this.descend();
+      // 내려가는 중이거나 스스로 기다리는 중이면 다시 묻지 않는다
+      if (this.moving || this.task) return true;
+      if (performance.now() < this.readyAt) this.hooks.toast(...FAILS['too fast']);
+      else void this.descend();
       return true;
     }
     if (this.onTile(current.layout.fire, 1)) {
@@ -697,14 +936,20 @@ export class Mine {
       this.hud.confirmLeave();
       return true;
     }
-    const node = this.near();
-    if (node) this.start(node);
+    if (this.danger) this.begin(undefined, true);
+    else this.dig();
     // 광산 안에서는 F가 다른 맵의 일(서서 캐기)로 넘어가지 않는다.
     return true;
   }
 
+  /** 옆의 바위나 광맥을 부서질 때까지 캔다 */
+  dig() {
+    const node = this.near();
+    if (node) this.start(node);
+  }
+
   /**
-   * 휴대폰: 누른 칸이나 그림(wx, wy). 맞닿은 바위나 광맥이면 치고(누르고 있는 동안 이어 침), 굴 입구·수직갱·모닥불·승강기면 F와 같은 일을 한다.
+   * 휴대폰: 누른 칸이나 그림(wx, wy). 맞닿은 바위나 광맥이면 캐고, 굴 입구·수직갱·모닥불·승강기면 F와 같은 일을 한다.
    * 멀면 그 앞까지 걸어가서 한다. 받았으면 true
    */
   tap(goal: { x: number; y: number }, wx: number, wy: number) {
@@ -767,8 +1012,8 @@ export class Mine {
   }
 
   /**
-   * 휴대폰: 손가락이 닿는 순간. 맞닿은 바위나 광맥(그림이 칸 위로 솟아 있어 누른 점과 그 조금 아래를 함께 봄)이면 치기 시작하고 true.
-   * 손을 떼면 update가 멈춘다. 맞닿지 않은 것은 false라 전처럼 그쪽으로 걷는다.
+   * 휴대폰: 손가락이 닿는 순간. 맞닿은 바위나 광맥(그림이 칸 위로 솟아 있어 누른 점과 그 조금 아래를 함께 봄)이면 캐기 시작하고 true.
+   * 맞닿지 않은 것은 false라 전처럼 그쪽으로 걷는다.
    */
   press(wx: number, wy: number, ground: (wx: number, wy: number) => { gx: number; gy: number }) {
     if (!this.inside || !current) return false;
@@ -790,25 +1035,22 @@ export class Mine {
     me.face(Math.sign(node.x + MINE_AT.x - me.tile.x), Math.sign(node.y + MINE_AT.y - me.tile.y));
     if (this.target === node) return;
     this.target = node;
-    this.struck = false;
   }
 
-  /** 누르고 있는 동안 HIT_MS마다 한 번 친다. 첫 번은 눌렀을 때 바로 치고, 손을 떼거나 멀어지면 멈춘다. */
-  update(delta: number) {
+  /** 한 번 누르면 부서질 때까지 HIT_MS마다 한 번 친다(2026-12-31, 꾹 눌러야 하는 줄 모르던 것). 걸으면 멈춘다. */
+  update() {
     this.follow();
+    this.advance();
     const node = this.target;
     this.sweep(node);
     if (!node) return;
     if (this.busy || performance.now() - this.hitAt < HIT_MS) return;
     const me = this.hooks.me().tile;
-    const gone = node.hp <= 0 || Math.max(Math.abs(node.x + MINE_AT.x - me.x), Math.abs(node.y + MINE_AT.y - me.y)) > 1;
-    if (gone || (this.struck && !this.hooks.held())) {
+    if (node.hp <= 0 || this.hooks.walking() || Math.max(Math.abs(node.x + MINE_AT.x - me.x), Math.abs(node.y + MINE_AT.y - me.y)) > 1) {
       this.target = null;
       return;
     }
-    void delta;
     this.hitAt = performance.now();
-    this.struck = true;
     void this.hit(node);
   }
   /** 치고 있는 광맥 위로 빛 한 줄을 지나가게 한다. 치는 것이 없으면(또는 바위면) 감춘다. */
@@ -851,8 +1093,6 @@ export class Mine {
     }
   }
 
-  /** 이번에 누른 뒤로 한 번이라도 쳤는지 */
-  private struck = false;
   /** 마지막으로 친 때 */
   private hitAt = 0;
 
@@ -879,6 +1119,8 @@ export class Mine {
     run.bag = result.hit.bag;
     this.crack(node);
     if (node.hp > 0) return;
+    this.broken++;
+    this.hooks.changed();
     this.hooks.shake();
     if (Object.keys(result.hit.got).length) sound.play('resource_get');
     this.hooks.setSolid(node.x + MINE_AT.x, node.y + MINE_AT.y, false);
@@ -919,7 +1161,10 @@ export class Mine {
     }
     const floors = [1, ...state.rests.filter((f) => f <= state.lifts)];
     if (state.run || floors.length === 1) void this.go(1);
-    else this.hud.pickFloor(floors);
+    else {
+      const [first] = ORE_FLOORS[this.wanted ?? ''] ?? [state.top];
+      this.hud.pickFloor(floors, Math.max(...floors.filter((f) => f <= first)));
+    }
   }
 
   private async go(floor: number) {
@@ -928,7 +1173,7 @@ export class Mine {
     const [result] = await Promise.all([mineEnter(floor), loadSheet()]);
     if (!result.ok) {
       this.moving = false;
-      this.hooks.toast(...(FAILS[result.reason] ?? ['들어갈 수 없습니다', '잠시 후 다시 시도해 주세요']));
+      this.hooks.toast(...(result.reason !== 'too fast' && FAILS[result.reason] || ['지금은 들어갈 수 없습니다', '잠시 후 다시 시도해 주세요']));
       return;
     }
     this.state ??= await mineState();
@@ -955,15 +1200,22 @@ export class Mine {
     else void this.out();
   }
 
-  private async descend() {
+  private async descend(alone = false) {
     if (this.moving) return;
     this.moving = true;
     const result = await mineDescend();
     if (!result.ok) {
       this.moving = false;
+      if (alone && result.reason === 'too fast') {
+        this.readyAt = performance.now() + 2000;
+        return;
+      }
+      this.rest();
       this.hooks.toast(...(FAILS[result.reason] ?? ['내려갈 수 없습니다', '잠시 후 다시 시도해 주세요']));
       return;
     }
+    // 쉬는 곳에 닿으면 가방에 든 것이 내 것이 된다
+    if (result.run.layout.rest) this.state = (await mineState()) ?? this.state;
     await this.show(result.run);
   }
 
@@ -975,14 +1227,22 @@ export class Mine {
     run.fireUsed = true;
     sound.play('adv_heal');
     this.hooks.hp(healed.hp);
+    this.hooks.changed();
+  }
+
+  /** 나갈지 묻는다. then은 나가기로 한 바로 뒤에 부른다 */
+  askLeave(then?: () => void) {
+    this.hud.confirmLeave(then);
   }
 
   /** 나간다: 가방이 내 것이 되고 채석장 입구에 선다. 쓰러진 뒤에도 이 길로 나온다(그때는 서버가 이미 판을 지웠다). */
-  async out() {
+  async out(then?: () => void) {
     if (this.moving) return;
     this.moving = true;
+    this.task = null;
     this.state = (await mineLeave()) ?? this.state;
     this.hudBox?.hide();
+    then?.();
     this.hooks.travel('quarry', MINE_OUT);
     current = null;
   }
@@ -1064,11 +1324,23 @@ export class Mine {
         onHitMe: (kind) => {
           const mob = next(kind.id);
           if (!mob || current !== run) return;
+          this.hurtAt = performance.now();
+          this.lookedAt = 0;
+          // 캐는 동안 맞으면 캐기를 멈춘다: 다음에 누를 것은 공격하기다
+          if (this.target && this.hooks.foeNear(true)) {
+            this.task = this.target = null;
+            this.hooks.changed();
+          }
           void mineMobHit(mob.n).then((hit) => {
             if (!hit || current !== run) return;
             run.shield = hit.shield;
             this.hud.setFood(run);
             // 쓰러지면 서버가 판을 지웠다. 장면이 일어날 때 out()으로 입구에 선다.
+            const { hp, max } = this.hooks.health();
+            if (this.task && hp * 2 >= max && hit.hp * 2 < max) {
+              this.rest();
+              this.hooks.toast('체력이 절반 아래입니다');
+            }
             this.hooks.hp(hit.hp);
           });
         },

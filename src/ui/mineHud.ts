@@ -20,7 +20,7 @@ export class MineHud {
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly on: { leave(): void; enter(floor: number): void },
+    private readonly on: { leave(then?: () => void): void; enter(floor: number): void },
   ) {
     this.box = element('adv-hud mine-hud', root);
     this.box.hidden = true;
@@ -74,20 +74,20 @@ export class MineHud {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
-  confirmLeave() {
+  confirmLeave(then?: () => void) {
     this.modal?.close();
     const modal = new Modal(this.root, 'adv-confirm', '광산에서 나갈까요?');
     modal.button('취소', () => undefined);
-    modal.button('나가기', () => this.on.leave(), true);
+    modal.button('나가기', () => this.on.leave(then), true);
     this.modal = modal;
   }
 
-  /** 입구에서 승강기가 열려 있을 때: 내릴 층을 고른다 */
-  pickFloor(floors: number[]) {
+  /** 입구에서 승강기가 열려 있을 때: 내릴 층을 고른다. best는 골라 두는 층 */
+  pickFloor(floors: number[], best: number) {
     this.modal?.close();
     const modal = new Modal(this.root, 'adv-confirm mine-lift', '몇 층으로 갈까요?');
     modal.button('취소', () => undefined);
-    for (const floor of floors) modal.button(`${floor}층`, () => this.on.enter(floor), floor === floors[floors.length - 1]);
+    for (const floor of floors) modal.button(`${floor}층`, () => this.on.enter(floor), floor === best);
     this.modal = modal;
   }
 }

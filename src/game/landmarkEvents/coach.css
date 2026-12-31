@@ -105,6 +105,26 @@
   cursor: default;
 }
 
+#hud .modal-backdrop .act-end {
+  z-index: 5;
+  animation: act-end 0.9s ease-out;
+}
+
+#hud .modal-backdrop .act-end:disabled {
+  filter: none;
+}
+
+@keyframes act-end {
+  from, 45% { opacity: 0; }
+}
+
+/* 결과 글은 그 단추 위에 선다 */
+#hud .modal-backdrop :is(.lm-painting:not(.lm-text-top), .lm-bench) .act-tale:has(~ .act-end),
+#hud .modal-backdrop.lm-bench .act-tale:has(~ .act-end) {
+  top: auto;
+  bottom: 86px;
+}
+
 .act-do.glow {
   animation: act-glow 1.6s ease-out;
 }
@@ -128,5 +148,10 @@
   #hud .modal-backdrop .act-do {
     bottom: 6px;
     height: 46px;
+  }
+
+  #hud .modal-backdrop :is(.lm-painting:not(.lm-text-top), .lm-bench) .act-tale:has(~ .act-end),
+  #hud .modal-backdrop.lm-bench .act-tale:has(~ .act-end) {
+    bottom: 60px;
   }
 }

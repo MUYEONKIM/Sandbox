@@ -1,4 +1,5 @@
 import './painting.css';
+import { endButton } from './coach';
 import { reveal, type Reveal } from './reveal';
 import type { Hand, Point } from '../../net/landmarkEvents';
 import { element } from '../../ui/dom';
@@ -110,6 +111,7 @@ export function openPainting(site: string, event: number, scene: Painting, verb:
     box.classList.add('lm-ended');
     if ('do' in scene && scene.textTop) box.classList.add('lm-text-top');
     finish(box, life.signal, auto);
+    endButton(box, false, () => modal.close());
     // 끝낸 손짓에서 이어지는 click은 흘려보낸다. 글이 뜬 뒤에도 끌어서 볼 수 있다.
     let start: PointerEvent | undefined;
     // 차례로 누르기의 마지막 pointerdown은 손짓을 마친 뒤에 상자로 올라온다.

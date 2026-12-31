@@ -5,10 +5,32 @@ import type { Kit } from './viewer';
 export interface Guide {
   /** 큰 단추의 글 */
   verb: string;
+  /** 손을 댈 물건이 눈에 띄지 않는 장면: 고리 대신 손가락이 큰 단추를 가리킨다 */
+  press?: boolean;
   /** 지금 손을 댈 자리. 손짓하는 중이면 null */
   spot(): Vector3 | null;
   /** 장면이 스스로 손짓한다. 끝에는 kit.acted가 불린다 */
   act(): void;
+}
+
+/** 뒷산의 전경(사건 0)에서 손으로 할 일 하나. 안내는 task.ts가 얹는다 */
+export interface Task {
+  /** 할 일 한 줄과 큰 단추의 글 */
+  how: string;
+  verb: string;
+  /** 시범 손의 손짓. to는 끌고 갈 거리(화면 높이의 몇 배) 또는 화면 가운데, r은 문지르는 폭 */
+  kind: 'rub' | 'drag' | 'tap' | 'hold';
+  to?: readonly [number, number] | 'middle';
+  r?: number;
+  /** 여러 번 해야 하면 그 수 */
+  steps?: number;
+  begin?(): void;
+  /** 지금 손을 댈 자리. 손댄 것에 장면이 답하는 중이면 null */
+  spot(): Vector3 | null;
+  /** 장면이 스스로 한다 */
+  act(): void;
+  /** 0에서 1까지. 1이면 다 했고, 그 모습은 그대로 남는다 */
+  far(): number;
 }
 
 export interface World {
@@ -18,6 +40,7 @@ export interface World {
   pause?(): void;
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
+  task?: Task;
   guide?: Guide;
   shadow?(visible: boolean): void;
   dispose(): void;

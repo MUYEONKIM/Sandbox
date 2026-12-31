@@ -107,6 +107,13 @@ export const guestTasks = Object.assign(new EventTarget(), {
     guestTasks.now = now;
     guestTasks.dispatchEvent(new Event('change'));
   },
+  /** 막 끝낸 줄은 서버의 새 목록을 기다리지 않고 지운다. 끝난 일이 잠깐 다시 나오지 않게 */
+  drop(line?: string) {
+    if (!line || !guestTasks.lines.includes(line)) return;
+    guestTasks.lines = guestTasks.lines.filter(each => each !== line);
+    guestTasks.journeys = guestTasks.journeys.filter(step => step.line !== line);
+    guestTasks.dispatchEvent(new Event('change'));
+  },
   aim(line: string) {
     guestTasks.dispatchEvent(new CustomEvent('aim', { detail: line }));
   },

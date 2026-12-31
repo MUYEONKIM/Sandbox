@@ -1,7 +1,7 @@
 import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
 import { mechanism, playActivity, type Move } from './activities';
-import { Coach } from './coach';
+import { Coach, endButton } from './coach';
 import { ending, prepareOpening } from './ending';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
@@ -203,13 +203,14 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     const open = prepareOpening(site, view, asset('open/'+site));
     const solved = open ? undefined : ending(site, ctx, asset(site + '-lock'), asset(site));
     let solvedAt = 0;
-    const device = mechanism(site, { ...board, finish: () => {
+    const showResult = () => {
+      if (!modal.isOpen) return;
       solvedAt = performance.now();
       tale?.(layer);
       complete();
-      coach.progress(1);
       coach.done();
-      canvas.style.pointerEvents = 'none';
+      // 글이 없으면 이야기의 장치라, 닫으면 다음 장면이 이어진다
+      endButton(layer, !tale, () => modal.close());
       sound.play('box_open');
       box.classList.add('lm-solved');
       if (open) {
@@ -230,7 +231,16 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       layer.addEventListener('click', e => {
         if (modal.isOpen && (ready || (e.detail===0 && performance.now()-solvedAt >= OPENING))) modal.close();
       });
-    } });
+    };
+    const device = mechanism(site, { ...board, finish: () => {
+      coach.progress(1);
+      canvas.style.pointerEvents = 'none';
+      if (site !== 'wind') return showResult();
+      // 세 번째 불이 켜지고 저울이 수평이 된 다음 곡물통을 연다.
+      complete();
+      coach.button.hidden = true;
+      window.setTimeout(showResult, 360);
+    } }, view);
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
     const coach = new Coach(layer, line4.how, line4.verb, 3, () => {
       auto = performance.now();
@@ -296,7 +306,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
             auto = now;
           }
         }
-        if (device.steps() !== helpedStep && !solvedAt) {
+        if (device.steps() !== helpedStep && !coach.button.hidden) {
           auto = 0;
           touchedAt = now;
           canvas.style.pointerEvents = '';

@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { clamp, ease, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const horses = [0, 1, 2, 3, 4, 5].map(i => 'horse' + i);
@@ -171,6 +172,10 @@ export function build(kit: Kit) {
   place.grab(tug, { down() { held = 1; whistle(); }, up() { held = 0; } });
   const rumble = place.noise('lowpass', 130, .8), air = place.noise('bandpass', 800, .5), hiss = place.noise('highpass', 1900), hoof = place.noise('bandpass', 210, 2);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number, o = 0) { time = v * loop; goal = open = o; stopAt = v > .5 && v < .62 ? 0 : 70; }, whistle, gallop(v: number) { gallop = 16 - v; run = v; } } });
+  // 뒷산에서 할 일은 창문을 여는 것이다. 조금만 내려도 끝까지 열리고 그대로 있다
+  const edge = new V();
+  let opened = false;
+  if (!kit.acted) { grip.scale.y = tallPane * 1.1; grip.position.y = -tallPane * .45; }
   // 스스로 줄을 당긴다: 줄이 먼저 내려오고 기적이 운다
   let self = -1;
   const mark = new V();
@@ -222,7 +227,9 @@ export function build(kit: Kit) {
 
       // 창
       const was = open;
-      open = ease(open, goal, 9, dt);
+      if (!kit.acted && !opened && !place.holding && goal > .2) goal = 1;
+      open = ease(open, goal, goal === 1 && !place.holding ? 4 : 9, dt);
+      if (!kit.acted && open > .96 && !place.holding) { opened = true; grip.visible = false; }
       sash.position.set(0, top - open * (tallPane - .1), -.03);
       const idle = goal < .02 && !place.holding ? .2 + .2 * Math.sin(t * 2.4) : 0;
       for (const m of bar) (m.material as ReturnType<typeof place.skin>).uniforms.lit.value = 1 + idle;
@@ -273,6 +280,12 @@ export function build(kit: Kit) {
       click += speed * dt;
       if (click > 11) { click = 0; for (const d of [0, .13]) place.note(118, { to: 62, long: .07, gain: .05 + open * .06, wave: 'square', delay: d }); }
     },
+    task: {
+      how: '창틀을 아래로 끌어 창문을 여세요', verb: '창문 열기', kind: 'drag', to: [0, .26],
+      spot: () => goal === 1 && !place.holding ? null : sash.localToWorld(edge.set(0, -tallPane * .32, 0)),
+      act() { place.touch(); place.face(); goal = 1; place.note(170, { to: 120, long: .08, gain: .06, wave: 'square' }); },
+      far: () => opened ? 1 : open * .95,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

@@ -17,7 +17,7 @@ export interface QuestPlace {
 }
 
 /** 낚시터에서 나오지 않는 물고기 */
-const FISH_MAPS: Record<string, MapId> = { horse_mackerel: 'cape' };
+const FISH_MAPS: Record<string, MapId> = { horse_mackerel: 'cape', octopus: 'cape', sea: 'cape' };
 /** 부탁에 나오는 몬스터가 사는 원정 지역. 서버는 이름만 준다 */
 const FOE_LANDS: Record<string, string> = {
   '독 슬라임': '평원',
@@ -30,13 +30,17 @@ const FOE_LANDS: Record<string, string> = {
 
 const at = (map: MapId, work?: WorkId): QuestPlace => ({ name: MAPS[map].name, map, work });
 
-function placeOf({ kind, id = '', what, map, label }: Goal, economy: Economy): QuestPlace | undefined {
+function placeOf({ kind, id = '', what = '', map, label }: Goal, economy: Economy): QuestPlace | undefined {
   if (kind === 'visit') return isMapId(map) ? at(map) : undefined;
   if (kind === 'hunt' || kind === 'run') {
     const land = kind === 'run' ? label.replace(/ (층|군주)$/, '') : FOE_LANDS[label];
     return { name: land ? `${land} 원정` : '원정', map: DEFAULT_MAP, trip: true };
   }
-  if (kind !== 'item') return undefined;
+  return kind === 'item' ? itemPlace(what, id, economy) : undefined;
+}
+
+/** 그 물건을 구하거나 만드는 곳 */
+export function itemPlace(what: string, id: string, economy: Economy): QuestPlace | undefined {
   if (what === 'crop') return at('farm');
   if (what === 'fish') return { ...(Object.hasOwn(FISH_MAPS, id) ? at(FISH_MAPS[id]) : at('fishing', 'fishing')), fish: true };
   if (what === 'food') return at(cookBook.foods.find((food) => food.id === id)?.station === 'campfire' ? 'campfire' : 'kitchen');

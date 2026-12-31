@@ -3,6 +3,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'glaze', 'kettle', 'branch', 'hut', 'steam'].map(n => 'tea-' + n), 'train-table', 'cliff-wicker', 'wind-loft', 'wind-beam', 'train-ceiling', 'ice-lantern', 'mist-rock']);
@@ -120,6 +121,9 @@ export function build(kit: Kit) {
     up(tapped) { held = false; if (tapped) { gone = 1.6; want = 1; } else want = 0; },
   });
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } });
+  // 조금만 기울여도 잔이 찰 때까지 마저 따른다
+  const belly = new V();
+  let pouring = false;
   const water = place.noise('bandpass', 1400, 1.4), falls = place.noise('lowpass', 620, .5);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { pour(v: number) { want = v; held = v > 0; }, fill(v: number) { fill = v; still = v; } } });
   return {
@@ -128,6 +132,8 @@ export function build(kit: Kit) {
       const t = u.time.value, narrow = camera.aspect < .85;
       rest = place.touched ? 0 : rest + dt;
       if (gone > 0) { gone -= dt; if (gone <= 0) want = 0; }
+      if ((want > .35 || fill > .06) && fill < 1) pouring = true;
+      if (pouring) { want = fill < 1 ? 1 : 0; pouring = fill < 1; }
       tilt = ease(tilt, want, held ? 8 : 4, dt);
       const up = smooth(0, .45, tilt), flow = smooth(.62, .86, tilt);
       kettle.position.lerpVectors(home, lift, up);
@@ -161,10 +167,16 @@ export function build(kit: Kit) {
       // 다 따르면 찻잔 쪽으로 몸을 조금 숙인다
       const lean = still * smooth(.6, 1, fill);
       camera.position.set((narrow ? .1 : -.02) - lean * (narrow ? .3 : .12), 1.5 + lean * .05, (narrow ? .62 : .22) - lean * .34);
-      place.look([-1.05, 1.05], [-.45, .4], 60, 44, lean * .06, -.17 - lean * .2);
+      place.look([-1.05, 1.05], [-.45, .4], 60, 44, lean * .06, -.17 - lean * (narrow ? .2 : .36));
       water(flow * .06, 1100 + fill * 900);
       falls(.035, 560);
     },
+    task: {
+      how: '다관을 왼쪽으로 기울여 차를 따르세요', verb: '차 따르기', kind: 'drag', to: [-.24, -.04],
+      spot: () => held || pouring || gone > 0 || fill >= 1 ? null : belly.copy(kettle.position).setY(kettle.position.y + .12),
+      act() { place.touch(); place.face(); pouring = true; },
+      far: () => fill >= 1 && still > .6 ? 1 : fill * .95,
+    } satisfies Task,
     dispose: place.dispose,
   };
 }

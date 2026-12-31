@@ -4,6 +4,7 @@ import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { ease, hill, smooth, Solid } from '../kit/hill';
 import { seed } from '../kit/model';
+import type { Task } from '../scenes';
 
 export const view = 'seat', leave = '그만 보기';
 const art = pictures('hill', [...['far', 'rose', 'cap', 'blue', 'under', 'fern', 'fall'].map(n => 'mush-' + n), 'moss', 'mist-rock']);
@@ -116,8 +117,14 @@ export function build(kit: Kit) {
     const near = buds.filter(b => b.goal < 1 && b.wait < 0).sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z)).slice(0, 2);
     near.forEach((b, k) => { b.wait = 1.3 + k * .4; });
   };
-  caps.forEach((o, i) => place.grab(o.grip, { down() { tap(i); } }));
+  const press = (i: number) => {
+    tap(i);
+    if (++pressed === 3) buds.filter(b => b.goal < 1 && b.wait < 0).forEach((b, k) => { b.wait = 1.4 + k * .14; });
+  };
+  caps.forEach((o, i) => place.grab(o.grip, { down() { press(i); } }));
   place.grab(null, { move(dx, dy) { kit.yaw += dx * 1.9; kit.pitch += dy * 1.7; } });
+  // 셋을 누르면 남은 싹도 마저 자란다
+  let pressed = 0, self = -1;
   const night = place.noise('bandpass', 3600, 5), breeze = place.noise('lowpass', 380, .5);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { tap(i: number) { tap(i); } } });
   return {
@@ -134,6 +141,12 @@ export function build(kit: Kit) {
         o.m.material.uniforms.glow.value = .05 + o.lit * .4;
         o.halo.power.value = (dark ? .26 : .14) + o.lit * .6 + (rest > 1 && i < 3 ? .12 * Math.max(0, Math.sin(t * 2.2 - i * 1.2)) : 0);
       });
+      if (self >= 0) {
+        const n = Math.floor(self / .5);
+        self += dt;
+        if (Math.floor(self / .5) > n && pressed < 3) press(pressed);
+        if (pressed > 2) self = -1;
+      }
       let grown = 0;
       for (const b of buds) {
         if (b.wait >= 0) { b.wait -= dt; if (b.wait < 0) { b.goal = 1; place.note(900 + b.i * 70, { to: 1300 + b.i * 90, long: .35, gain: .03, wave: 'triangle' }); } }
@@ -159,6 +172,12 @@ export function build(kit: Kit) {
       breeze(.03 + .012 * Math.sin(t * .4), 340);
       night(dark ? .006 + .006 * smooth(.2, .9, Math.sin(t * 5) * Math.sin(t * .7)) : 0, 3500);
     },
+    task: {
+      how: '버섯 세 송이를 누르세요', verb: '버섯 누르기', kind: 'tap', steps: 3,
+      spot: () => pressed > 2 || self >= 0 ? null : caps[pressed].grip.position,
+      act() { place.touch(); place.face(); self = .4; },
+      far: () => bloom ? 1 : Math.min(.95, pressed / 3),
+    } satisfies Task,
     dispose() { cloud.dispose(); place.dispose(); },
   };
 }

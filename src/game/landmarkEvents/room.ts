@@ -67,6 +67,8 @@ interface Host {
   story(): boolean;
   journey(): JourneyStep | undefined;
   start(step: JourneyStep): void;
+  /** 한 걸음을 마치고 다음 걸음을 받는 중이다 */
+  passing(): boolean;
 }
 
 // 큰 물건은 느낌표를 단 칸 외에 나머지 칸과 그 옆에서도 쓸 수 있다.
@@ -182,7 +184,7 @@ export class EventRoom {
   get nextRoom() { return this.visit?.door?.room; }
 
   /** 이야기가 넘어가는 중이다: 다음 자리는 다 넘어간 뒤에 보인다 */
-  get turning() { return this.busy; }
+  get turning() { return this.busy || this.host.passing(); }
 
   /** 이 방에 하던 이야기의 다음 자리가 있다. 그동안 낮에 들른 사람은 보이지 않는다 */
   private get inStory() {
@@ -987,6 +989,8 @@ export class EventRoom {
   }
 
   key() {
+    // 넘어가는 동안에는 끝난 일을 다시 열지 않는다
+    if (this.turning) return true;
     const a = this.beside();
     if (this.walker?.key() || (!this.ready && this.guests?.key())) return true;
     if (a) this.open(a);
@@ -996,6 +1000,7 @@ export class EventRoom {
   tap(tile: Tile, x: number, y: number): boolean {
     this.goal = undefined;
     this.guestGoal = undefined;
+    if (this.turning) return true;
     // 말을 다 들은 뒤에는 그 사람을 눌러도 다음 할 일로 간다. 같은 말을 되풀이하지 않는다
     if (this.walker?.hit(tile,x,y)) {
       const step = this.host.journey();
@@ -1039,10 +1044,10 @@ export class EventRoom {
     this.walking?.abort();
     const goal = this.goal;
     this.goal = undefined;
-    if (goal && at(goal.stand,tile)) this.open(goal);
+    if (goal && !this.turning && at(goal.stand,tile)) this.open(goal);
     const met = this.guestGoal;
     this.guestGoal = undefined;
-    if (met && at(met,tile)) this.guests?.key();
+    if (met && !this.turning && at(met,tile)) this.guests?.key();
   }
 
   private open(a: Action) {

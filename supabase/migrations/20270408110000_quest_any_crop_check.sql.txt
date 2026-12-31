@@ -1,0 +1,9 @@
+select
+ (select md5(prosrc)='50e3c79547d0900f6aecb2b4111ec97d' and prosecdef=false and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=false
+  from pg_proc where oid='public.quest_goals(public.player_quests)'::regprocedure) as quest_goals,
+ (select md5(prosrc)='8ca1d687144c92dac225d28f89422793' and prosecdef=true and 'search_path=""'=any(proconfig)
+  and not has_function_privilege('anon',oid,'execute') and has_function_privilege('authenticated',oid,'execute')=true
+  from pg_proc where oid='public.quest_next(text,jsonb)'::regprocedure) as quest_next,
+ (select md5(prosrc)='02377227a444be7b2d7190bb82a2f473' and not prosecdef and not has_function_privilege('anon',oid,'execute') and not has_function_privilege('authenticated',oid,'execute')
+  from pg_proc where oid='public.quest_crop_take(uuid,text,integer)'::regprocedure) as quest_crop_take;
