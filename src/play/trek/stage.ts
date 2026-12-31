@@ -27,6 +27,8 @@ export interface Stage {
   readonly signal: AbortSignal;
   /** 서버에 부탁하는 동안 누르기를 막는다. 거절되면 알리고 false(판이 바뀌었으면 창이 새로 그린다) */
   ask(work: () => Promise<unknown>): Promise<boolean>;
+  /** 이만큼 동안 이 화면의 누르기를 받지 않는다. 앞의 화면에서 연달아 누르던 것이 새 단추에 닿지 않게 한다 */
+  hold(ms: number): void;
   /** 지금 판의 화면으로 */
   next(): void;
   close(): void;

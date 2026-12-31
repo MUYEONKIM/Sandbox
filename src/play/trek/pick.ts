@@ -15,6 +15,8 @@ import { teamHtml } from './team';
 
 /** 고른 카드만 남고 나머지가 물러나는 때 */
 const GONE_MS = 190;
+/** 싸움이 끝나고 카드가 놓인 뒤 누르기를 받기까지 */
+const HOLD_MS = 600;
 
 /** 하나를 고르는 화면 셋(2026-12-31): 떠나기 전(동료 셋), 이긴 뒤와 보물(셋 중 하나), 쉼터(모두 회복이나 별 하나). 카드 그림 전체가 단추다 */
 export function pickPage(stage: Stage): Page {
@@ -74,6 +76,7 @@ export function pickPage(stage: Stage): Page {
     el,
     ready: Promise.all([back, ...pictures, ...run.team.map(artOf), 'marks', 'marks-more', 'marks-forks', 'states'].map(load)),
     shown() {
+      if (run.fought && !start) stage.hold(HOLD_MS);
       cards.forEach((b, i) => {
         rise(b.querySelector('.tk-pic')!.firstElementChild!, 300, 30 + i * 60);
         paint(b.querySelector('.tk-word')!, 240, 90 + i * 60);

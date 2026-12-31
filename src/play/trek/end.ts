@@ -26,6 +26,8 @@ const MARK = { fight: 0, elite: 1, boss: 2, rest: 3, chest: 4, odd: 5 } as const
 /** 한 땅의 자리 일곱: 여섯 층과 군주 */
 const SLOTS = 7;
 /** 길이 오르내리는 높이(띠 높이의 비율) */
+/** 결과가 열린 뒤 누르기를 받기까지. 단추도 그때 나온다 */
+const HOLD_MS = 1500;
 const WAVE = [0.63, 0.72, 0.66, 0.52, 0.47, 0.58, 0.5];
 const slotOf = (floor: number) => (floor >= 8 ? SLOTS - 1 : floor - 1);
 
@@ -160,15 +162,17 @@ export function endPage(stage: Stage): Page {
     size,
     async shown() {
       sound.play(run.status === 'won' ? 'trip_win' : 'paper');
-      await meet(stage, el);
+      stage.hold(HOLD_MS);
+      // 만나는 장면을 넘긴 누름도 결과의 단추에 닿지 않는다
+      if (await meet(stage, el)) stage.hold(HOLD_MS);
       if (signal.aborted) return;
       el.classList.add('told');
       const here = strip.querySelector('.here > b');
       if (here) stamp(here, 240, 200);
       ['.tk-title', '.tk-fresh'].forEach((q, i) => el.querySelector(q) && paint(el.querySelector(q)!, 240, 80 + i * 160));
-      paint(again, 260, 260);
+      el.querySelectorAll('.tk-acts > button').forEach((b, i) => paint(b, 240, HOLD_MS - 200 + i * 60));
       el.querySelectorAll('.tk-plus').forEach((x, i) => stamp(x, 200, 420 + i * 110));
-      window.setTimeout(() => !signal.aborted && offers(), 1100);
+      window.setTimeout(() => !signal.aborted && offers(), HOLD_MS);
     },
   };
 }

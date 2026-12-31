@@ -27,6 +27,24 @@ const LATE_MS = 400;
 
 const PAGES: Record<string, (stage: Stage) => Page> = { start: pickPage, gift: pickPage, rest: pickPage, road: wayPage, fight: fightPage, odd: oddPage, lord: campPage, end: endPage };
 
+/** 이 화면에서 시작한 누름만 받는다: 앞의 화면에서 누르다 만 것, 꾹 누르고 있던 자판은 버린다. 돌려주는 것은 잠시 아무것도 받지 않게 하는 함수다 */
+function steady(el: HTMLElement) {
+  let until = 0;
+  let mine = false;
+  const early = () => performance.now() < until;
+  el.addEventListener('pointerdown', () => void (mine = !early()), true);
+  el.addEventListener('click', (e) => {
+    // 자판으로 누른 것은 detail이 0이다
+    const ok = !early() && (mine || !e.detail);
+    mine = false;
+    if (ok) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  el.addEventListener('keydown', (e) => (e.repeat || early()) && (e.key === 'Enter' || e.key === ' ') && e.preventDefault(), true);
+  return (ms: number) => void (until = performance.now() + ms);
+}
+
 /**
  * 깊은 원정의 창(2026-12-31). 떠나기 전부터 결과까지 이 창 하나에서 화면만 바뀐다. 무엇을 그릴지는 늘 서버의 run.stage가 정하므로, 닫았다 열거나 새로 고쳐도 그 자리부터다.
  * 앞의 화면은 다음 화면의 그림이 읽힌 뒤에 치운다. opening은 문(door.ts)이 먼저 물어 둔 판이다.
@@ -72,8 +90,10 @@ export function openTrek(host: { parent: HTMLElement; cover(on: boolean): void }
     const run = trek!.run;
     const mark = (ends = new AbortController());
     const R = bookOf(trek!);
-    const stage: Stage = { trek: trek!, shell, R, kit: tripKit(R), signal: mark.signal, ask: (work) => ask(work, mark.signal), next: () => void show(), close: () => modal.close() };
+    const holder = { hold: (_ms: number) => undefined as void };
+    const stage: Stage = { trek: trek!, shell, R, kit: tripKit(R), signal: mark.signal, hold: (ms) => holder.hold(ms), ask: (work) => ask(work, mark.signal), next: () => void show(), close: () => modal.close() };
     const next = PAGES[run.stage](stage);
+    holder.hold = steady(next.el);
     leave.hidden = ['start', 'lord', 'end'].includes(run.stage);
     if (leave.hidden) quitAsk?.close();
     if (gone) gone.el.inert = true;
