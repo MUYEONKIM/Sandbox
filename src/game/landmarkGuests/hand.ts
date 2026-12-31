@@ -185,9 +185,8 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
   const at = hand.pairs?.length ? hand.pairs.flat() : SPOTS[hand.art ?? ''] ?? (hand.at?.length ? hand.at : defaults[kind] ?? [center]);
   // 화면에 보이는 변화와 막대가 함께 끝나도록, 따로 움직일 조각이 없으면 방 그림과 같은 방식으로 연다.
   let direction = painting?.direction;
-  if (!painting && !parts.length && at.length === 2 && (kind === 'page' || kind === 'pull')) {
-    const dx = at[1][0]-at[0][0], dy = at[1][1]-at[0][1];
-    direction = Math.abs(dx)*1.6 > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+  if (!painting && !parts.length && (kind === 'page' || kind === 'pull' || kind === 'turn')) {
+    direction = 'fade';
   }
   const field = element('lm-field', box, painting || direction ? 'div' : 'canvas');
   const ctx = field instanceof HTMLCanvasElement ? field.getContext('2d')! : undefined;
@@ -421,29 +420,26 @@ export function handle(hand: Gesture, pictures: ReturnType<typeof images>, after
     gleam.hidden = goal.hidden = true;
     demo.hide();
     coach.done();
-    if (layers && typeof after !== 'function') {
-      clearInterval(timer);
+    clearInterval(timer);
+    if (typeof after === 'function') close.hidden = true;
+    if (layers) {
       layers.draw(1);
-      void layers.finish(420).then(() => {
-        if (!modal.isOpen) return;
-        view.style.backgroundImage = 'url(' + picture + ')';
-        view.classList.add('act-changed');
-        field.hidden = true;
-        after.done(!!autoAt);
-      });
-      return;
-    }
+      void layers.finish(420).then(() => finish(picture));
+    } else finish(picture);
+  };
+  const finish = (picture: string) => {
+    if (!modal.isOpen) return;
     view.style.backgroundImage = 'url(' + picture + ')';
     // 달라진 그림을 한 번 크게 보인다
     view.classList.add('act-changed');
-    if (hand.text?.length) layout();
     field.hidden = true;
-    close.hidden = true;
+    if (typeof after !== 'function') return after.done(!!autoAt);
+    if (hand.text?.length) layout();
     window.setTimeout(() => {
       if (!modal.isOpen) return;
       unhook?.();
       unhook = undefined;
-      if (typeof after === 'function') void after(picture).finally(() => modal.close());
+      void after(picture).finally(() => modal.close());
     }, hand.text?.length ? 3200 : 1250);
   };
   const point = (e: PointerEvent): Point => {
