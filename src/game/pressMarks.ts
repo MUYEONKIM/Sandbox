@@ -15,6 +15,8 @@ export interface Press extends Tile {
   lift: number;
   /** 서버가 해 본 것을 아는 일(명소의 사건)과 한 번 쓰면 없어지는 것. 없으면 이 브라우저의 기억을 본다 */
   seen?: boolean;
+  /** 다른 안내가 있어도 또렷이 표시할 사람 */
+  attention?: boolean;
   /** 하던 이야기의 다음 자리(storyGuide.ts): 이것이 있는 동안 다른 느낌표는 모두 옅다. 바닥의 빛이 깔리는 칸이다 */
   next?: Tile & { lift: number };
   /** 가서 설 칸. 없으면 그 자리 */
@@ -78,7 +80,7 @@ export class PressMarks {
     const placed: { x: number; y: number }[] = [];
     const name = this.name();
     const guided = this.list.some((p) => p.next);
-    const marks = this.list.map(({ id, x, y, lift, seen, next }): TodoMark => {
+    const marks = this.list.map(({ id, x, y, lift, seen, attention, next }): TodoMark => {
       const at = tileCenter(x, y);
       let up = Math.round(lift);
       while (placed.some((p) => Math.abs(p.x - at.x) < WIDE && Math.abs(p.y - (at.y - up)) < TALL)) up += 6;
@@ -86,7 +88,7 @@ export class PressMarks {
       if (name && Math.abs(at.x - name.x) < name.half + WIDE / 2 && at.y - up > name.top && at.y - up - TALL < name.bottom) up = Math.ceil(at.y - name.top) + 2;
       placed.push({ x: at.x, y: at.y - up });
       if (next) return { id, x, y, lift: up, bang: 'next', glow: next };
-      return { id, x, y, lift: up, bang: guided || (seen ?? pressed.has(id)) ? 'seen' : 'new' };
+      return { id, x, y, lift: up, bang: (guided && !attention) || (seen ?? pressed.has(id)) ? 'seen' : 'new' };
     });
     this.marks.set(marks);
     const fresh = marks.filter((m) => m.bang === 'new' || m.bang === 'next');

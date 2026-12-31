@@ -55,6 +55,7 @@ interface Host {
   texture(name: SpriteName): string;
   art(tile: Tile): readonly Strip[];
   walkable(tile: Tile): boolean;
+  obscured(tile: Tile): number;
   /** 문과 나가는 칸에서 가까운가 */
   door(tile: Tile): boolean;
   meet(guest: Guest, background?: string): Promise<boolean | undefined>;
@@ -149,7 +150,7 @@ export class EventRoom {
     const { GuestRoom } = await import('../landmarkGuests/room');
     if (this.stopped || this.host.journey()?.line !== step.line) return;
     this.walker ??= new GuestRoom({
-      scene: this.host.scene, here: this.host.here, walkable: this.host.walkable, art: this.host.art,
+      scene: this.host.scene, here: this.host.here, walkable: this.host.walkable, obscured: this.host.obscured, art: this.host.art,
       kept: tile => this.host.door(tile) || this.spots.some(s => at(this.journeySpot(s.id)!.foot, tile)),
       watching: () => !anyModalOpen(), meet: () => {},
     });
@@ -348,6 +349,7 @@ export class EventRoom {
       scene: this.host.scene,
       here: this.host.here,
       walkable: this.host.walkable,
+      obscured: this.host.obscured,
       art: this.host.art,
       kept: tile => this.host.door(tile) || this.spots.some(s => at(place(s),tile) || at(place({ x: s.stand[0], y: s.stand[1] }),tile)),
       watching: () => !anyModalOpen(),
@@ -831,6 +833,15 @@ export class EventRoom {
     if (!a || !(covers(tile,a,1) || at(a.stand,tile))) this.peeked = false;
   }
 
+  get waitingGuest() {
+    const guest = this.ready ? undefined : this.guests?.press();
+    return guest && !guest.seen ? guest : undefined;
+  }
+
+  get greeting() {
+    return this.waitingGuest && this.guests?.hint();
+  }
+
   /** 느낌표를 붙일 곳(pressMarks.ts): 지금 할 수 있는 일 모두 */
   presses(): Press[] {
     const seen = this.visit?.seen;
@@ -839,10 +850,12 @@ export class EventRoom {
     const guest = this.ready ? undefined : this.guests?.press();
     // 낮은 가로 화면에서는 아주 큰 소품의 표지만 화면 안으로 내린다.
     const limit = Math.max(60, this.host.scene.cameras.main.worldView.height / 2 - 36);
-    return [...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), ...markAt(a), lift: Math.min(limit,this.topOf(a)),
+    return [
+      ...(guest ? [{ ...guest, attention: !guest.seen, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : []),
+      ...this.live.filter(a => a !== this.prop || this.ready).map(a => ({ id: this.pressId(a), ...markAt(a), lift: Math.min(limit,this.topOf(a)),
       // 살펴본 것은 서버가 모른다: 이 브라우저의 기억을 본다
       seen: a.wait ? undefined : seen.includes(a.event), press: () => void this.tap(a,NaN,NaN) })),
-      ...(guest ? [{ ...guest, id: `${this.map}:guest`, press: () => void this.tap(guest,NaN,NaN) }] : [])];
+    ];
   }
 
   private pressId(a: Action) {
@@ -895,6 +908,20 @@ export class EventRoom {
     return live.find(a => at(a.stand,me)) ?? live.find(a => covers(me,a,1));
   }
 
+  /** 작은 단추에서는 곁에 있는 사람 대신 귀띔만 연다. */
+  private nearbyHint() {
+    const a = this.beside();
+    if (a && a === this.prop) return !this.ready && !this.next() ? a : undefined;
+    return a && this.peek(a) ? a : undefined;
+  }
+
+  canLook() { return !!this.nearbyHint(); }
+
+  look() {
+    const a = this.nearbyHint();
+    if (a) this.open(a);
+  }
+
   closeView() {
     this.modal?.close();
   }
@@ -911,7 +938,7 @@ export class EventRoom {
         warmPlace(place);
       }
     }
-    if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? (this.next() ? '말걸기' : LOOK);
+    if (a === this.prop && a) return this.ready ? a.verb : this.guests?.hint() ?? (this.next() ? '말 걸기' : LOOK);
     const met = this.walker?.hint() ?? (this.ready ? undefined : this.guests?.hint());
     if (met) return met;
     if (a && this.peek(a)) return LOOK;

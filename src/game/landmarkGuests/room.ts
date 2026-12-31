@@ -15,6 +15,7 @@ interface Host {
   scene: Phaser.Scene;
   here(): Tile;
   walkable(tile: Tile): boolean;
+  obscured(tile: Tile): number;
   /** 그 칸에 놓인 물건의 그림 조각들 */
   art(tile: Tile): readonly Phaser.GameObjects.Image[];
   /** 비워 둘 칸인가: 문 앞, 앉는 자리, 물건을 만지는 자리 */
@@ -94,7 +95,7 @@ export class GuestRoom {
       scene.tweens.add({ targets: this.outline, alpha: (1 - guest.clear/100) * .42, duration: 550 });
       this.body.setVisible(true).setAlpha(0);
       // 막마다 또렷해지지만, 가장 옅을 때도 어디 있는지는 보인다
-      scene.tweens.add({ targets: this.body, alpha: 0.45 + (guest.clear / 100) * 0.55, duration: 550 });
+      scene.tweens.add({ targets: this.body, alpha: 0.6 + (guest.clear / 100) * 0.4, duration: 550 });
     } else if (guest.state === 'home' || !this.look) {
       this.shown = true;
       this.dress(0);
@@ -217,7 +218,18 @@ export class GuestRoom {
         if (free(tile)) choices.push(tile);
       }
       const cost = (tile: Tile) => Math.hypot(tile.x-want.x, tile.y-want.y);
-      return choices.sort((a,b) => cost(a)-cost(b))[0] ?? spot;
+      choices.sort((a,b) => cost(a)-cost(b));
+      // 처음 자리를 잡을 때만 잰다. 보기를 돌려도 걸어가던 사람이 자리를 바꾸지 않는다.
+      let best = choices[0] ?? spot;
+      let hidden = this.host.obscured(best);
+      if (hidden >= .5) {
+        for (const tile of choices.slice(1)) {
+          const n = this.host.obscured(tile);
+          if (n < hidden) { best = tile; hidden = n; }
+          if (hidden <= .2) break;
+        }
+      }
+      return best;
     }
     if (free(want)) return want;
     const around: Tile[] = [];
@@ -259,7 +271,7 @@ export class GuestRoom {
   /** 지금 F를 누르면 하는 일 */
   hint() {
     if (!this.open || !near(this.host.here(), this.seat)) return undefined;
-    return this.guest?.state === 'home' ? `말걸기 · ${this.guest.name}` : '말걸기';
+    return this.guest?.state === 'home' ? `말걸기 · ${this.guest.name}` : '말 걸기';
   }
 
   key() {
