@@ -2192,7 +2192,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     prop(what, color, { x, y, w, wait: late = 0, cut: top0 = 0, back }, ms, steps) {
       if (gone()) return;
       const next = Art.nextProps.indexOf(what);
-      const p = next < 0 ? maskAt(Art.guestProps.indexOf(what), 3, 3) : maskAt(next, 5, 4) + ';--img-props-guests:var(--img-props-next7);mask-size:500% 400%;-webkit-mask-size:500% 400%';
+      const p = what === 'thread' ? 'mask:none;-webkit-mask:none;top:47%;height:6%' :
+        what === 'send' ? maskAt(Art.nextSigns.send, 12, 6) + ';--img-props-guests:var(--img-marks-next7);mask-size:1200% 600%;-webkit-mask-size:1200% 600%' :
+        next < 0 ? maskAt(Art.guestProps.indexOf(what), 3, 3) :
+        maskAt(next, 5, 4) + ';--img-props-guests:var(--img-props-next7);mask-size:500% 400%;-webkit-mask-size:500% 400%';
       const clip = top0 ? `;clip-path:inset(${(top0 * 100).toFixed(1)}% 0 0 0)` : '';
       const e = put(`${top0 ? '' : `<i class="gs-prop back" style="${p}"></i>`}<i class="gs-prop" style="${p}${clip};background:${color}"></i>`, x, y, w, w);
       if (back) foes[0].before(e);
@@ -3297,6 +3300,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             glassy = seen?.e === 'mirror';
             id = seen?.e === 'mirror' ? likeOf(seen.id, !!R.fight!.fx?.[e.who]?.facet) : likeOf(e.id, turned?.e === 'form' && !turned.n);
             const g = R.forkOf(e.id);
+            if (g && id.startsWith('g7_')) {
+              const move = R.skill(e.id);
+              if (move.to === 'ally' && move.send) id = 'g7_star';
+              if (move.to === 'ally' && move.join) id = 'g7_cups';
+              if (move.to === 'foe' && move.pull) id = 'g7_grab';
+              if (move.to === 'foe' && move.pin) id = 'g7_hold';
+              if (move.to === 'foe' && move.pass) id = 'g7_gull';
+            }
             fork = g && { id: g.fork!, sign: g.sign!, fine: !!g.fine, other: turned?.e === 'form' && !turned.n };
             drawSword = nest && (id === 'cut' || id === 'flurry') && (!fork || !hasTool(e.id));
           }
@@ -3329,7 +3340,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             const at = [...new Set(ev.filter((x) => x.e === 'foeHit').slice(0, all + (redraws ? 1 : 0)).flatMap((x) => (x.e === 'foeHit' ? [x.i] : [])))];
             const whom = [...new Set(ev.flatMap((x) => (x.e === 'shield' || x.e === 'heal' || x.e === 'boost' || x.e === 'join' || x.e === 'bud' || x.e === 'send' ? [x.who] : [])))];
             if (id.startsWith('g7_')) {
-              for (const x of ev) if (x.e === 'pin' && !at.includes(x.i)) at.push(x.i);
+              for (const x of ev) if ((x.e === 'pin' || x.e === 'pull') && !at.includes(x.i)) at.push(x.i);
               if (calm.matches) {
                 const seat = at.length ? foes[at[0]] : mates.find(m => m.dataset.hero === (whom[0] ?? e.who));
                 const badge = document.createElement('span');
@@ -3351,7 +3362,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
             if (drawSword) to.lair.drawSword(mateBox(e.who), artBox(at[0]), id === 'flurry');
             else to.reflect(axis, () => to.cast(id, mateBox(e.who), at.length ? at.map(artBox) : whom.map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             await wait(CAST[id] ?? 120);
-            if (all || id === 'g7_hold') break;
+            if (all || id === 'g7_hold' || id === 'g7_grab') break;
             helped = true;
             stage()?.reflect(axis, () => stage()?.help(id, (whom.length ? whom : [e.who]).map(mateBox), glassy ? undefined : fork), glassy && !!fork);
             if (heavy) quake('mid');
