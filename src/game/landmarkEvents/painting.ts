@@ -112,7 +112,9 @@ export function openPainting(site: string, event: number, scene: Painting, verb:
     finish(box, life.signal, auto);
     // 끝낸 손짓에서 이어지는 click은 흘려보낸다. 글이 뜬 뒤에도 끌어서 볼 수 있다.
     let start: PointerEvent | undefined;
-    box.onpointerdown = e => { start = e; };
+    // 차례로 누르기의 마지막 pointerdown은 손짓을 마친 뒤에 상자로 올라온다.
+    // 캡처 단계에서 받아야 이 누름이 아닌 다음 누름부터 닫을 수 있다.
+    box.addEventListener('pointerdown', e => { start = e; }, { capture:true, signal:life.signal });
     box.onclick = e => {
       if (e.detail === 0 || (start && Math.hypot(e.clientX-start.clientX, e.clientY-start.clientY) < 8)) modal.close();
       start = undefined;
