@@ -8,6 +8,7 @@ import { TripError } from '../net/trip';
 import type { BgmKey } from '../sound/catalog';
 import { sound } from '../sound/engine';
 import { trekOn } from '../net/trek';
+import { helpDeep } from '../ui/helpText';
 import type { PlainWindow, PlainWindowHost } from '../play/trip/plain';
 import { dropVeil, type Veil } from '../play/trip/veil';
 import { showNewVersion } from '../ui/newVersion';
@@ -223,6 +224,7 @@ export class PlainTrip {
     sound.needTrip();
     try {
       const [road, book, w, deep] = await Promise.all([roads, this.load(), this.windows(), trekOn()]);
+      helpDeep(deep);
       if (road === true) return true;
       if (!book) return false;
       if (this.host.map() !== 'plains') return true;
