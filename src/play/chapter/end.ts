@@ -18,6 +18,8 @@ const HOLD_MS = 1300;
 /** 막대가 차는 때와 레벨이 찍히는 때 */
 const FILL_MS = 520;
 const RISE_MS = 760;
+/** 평균이 권장보다 이만큼까지 낮으면 다시 해 볼 만하다 */
+const NEAR = 2;
 
 /**
  * 결과(2026-12-31): 위에 온 길, 아래에 다섯의 경험치와 레벨. 오른 사람은 뒤의 획이 불빛으로 솟고, 오른 공격, 방어, 체력이 적힌다.
@@ -39,6 +41,10 @@ export function endPage(stage: Stage): Page {
   const next = end.won ? (opened ? saga.episode(opened) : saga.after(at)) : null;
   const go = next && saga.chapter(next.chapter)?.ready ? next : null;
   const again = run.again > 0;
+  // 진 화면: 오른 뒤의 평균으로 다시 해 볼 만한지 본다
+  const rose = end.heroes.some((h) => h.now.level > h.was.level);
+  const mean = Math.floor(end.heroes.reduce((n, h) => n + h.now.level, 0) / Math.max(1, end.heroes.length));
+  const near = mean >= end.level - NEAR;
 
   const one = (h: ChapterGain, i: number) => {
     const up = h.now.level > h.was.level;
@@ -56,8 +62,8 @@ export function endPage(stage: Stage): Page {
   const count = again ? `<span class="ch-count">${end.wins}번 이김</span>` : '';
   const el = pageOf(
     'ch-end',
-    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${end.mean < end.level ? 'low' : ''}">Lv. ${end.mean}</b></span><p class="ch-word">${end.heroes.some((h) => h.now.level > h.was.level) ? '<b>레벨이 올랐습니다. 다시 해 볼 만합니다.</b>' : ''}${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p>`}${count}</header>
-    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : '<span class="ch-lost"></span>'}</div></section>`,
+    `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${mean < end.level ? 'low' : ''}">Lv. ${mean}</b></span>${rose ? `<p class="ch-word">레벨이 올랐습니다.${near ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}</header>
+    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${end.won ? `${go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
   el.classList.toggle('lost', !end.won);
@@ -67,14 +73,14 @@ export function endPage(stage: Stage): Page {
   const ready = saga.team.find((id) => saga.hero(id));
   const doable = () => saga.team.find((id) => saga.todo(id).any);
   const hungry = () => saga.book.foods.some((f) => f.count > 0) && saga.team.some((id) => { const h = saga.hero(id); return !!h && h.meals < h.mealMax && h.level < h.cap; });
-  /** 진 뒤의 단추들. 큰 것은 하나: 오른 사람이 있으면 다시 도전, 할 일이나 요리가 있으면 동료 키우기, 권장보다 낮고 되풀이가 남았으면 앞 에피소드 */
+  /** 진 뒤의 단추들. 큰 것은 하나: 올라서 해 볼 만하면 다시 도전, 할 일이나 요리가 있으면 동료 키우기, 권장보다 낮고 되풀이가 남았으면 앞 에피소드 */
   function lostWays() {
     const box = el.querySelector<HTMLElement>('.ch-lost');
     if (!box) return;
     const redo = before && saga.book.again.n < saga.book.again.max;
-    const best = end.heroes.some((h) => h.now.level > h.was.level) ? 're' : doable() || hungry() ? 'raise' : redo && end.mean < end.level ? 'redo' : 're';
+    const best = rose && near ? 're' : doable() || hungry() ? 'raise' : redo && mean < end.level ? 'redo' : 're';
     const ways = [['re', '다시 도전'], ['raise', '동료 키우기'], ...(redo ? [['redo', `${before!.chapter}-${before!.no} 되풀이`]] : [])];
-    box.innerHTML = ways.sort((a, b) => Number(b[0] === best) - Number(a[0] === best)).map(([cls, text], i) => push(`${cls} ${i ? '' : 'red'}`, text, i ? 2 + i : 5)).join('');
+    box.innerHTML = `${push(`${best} red`, ways.find(([cls]) => cls === best)![1], 5)}<span>${ways.filter(([cls]) => cls !== best).map(([cls, text], i) => push(cls, text, 3 + i)).join('')}</span>`;
     bind();
   }
   const strip = el.querySelector<HTMLElement>('.ch-strip')!;
