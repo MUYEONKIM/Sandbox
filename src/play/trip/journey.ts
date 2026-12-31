@@ -1,3 +1,4 @@
+import { refreshHunt } from '../../game/landmarkGuests/route';
 import { TripError, type TripWords } from '../../net/trip';
 import {
   runChest, runDone, runGo, runMeet, runMoves, runOdd, runOpen, runPack, runPal, runQuit, runRest, runStart, runSwap, runTake, runTalk,
@@ -171,6 +172,7 @@ export class Journey {
     const trip = TripRun.along({ rules: this.rules, words: this.words, run: fight.run, teams: [] }, land, {
       send: async (id, after, picks) => {
         const { row, run } = await runMoves(id, after, picks);
+        if (run && row.status === 'won') refreshHunt();
         ended = run ?? ended;
         return row;
       },

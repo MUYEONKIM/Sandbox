@@ -2124,7 +2124,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const from = `${this.mapId}:${x},${y}`;
     trail.tries = trail.from === from ? trail.tries + 1 : 0;
     trail.from = from;
-    if (this.trailStory) return this.walkStory(trail);
+    const trip = trail.journey && destination(trail.journey, this.escort).gate === 'trip';
+    if (this.trailStory && !trip) return this.walkStory(trail);
     const person = trail.next ? undefined : this.trailPerson();
     if (person) {
       const { npc, resident, at } = person;
@@ -2136,8 +2137,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.restTrail();
       return this.lookAt({ ...at, lift: HEAD_HEIGHT });
     }
-    if (trail.place && !trail.desk && !trail.next) {
-      if (!trail.place.trip) return this.reachPlace(trail);
+    if ((trail.place || trip) && !trail.desk && !trail.next) {
+      if (!trip && !trail.place?.trip) return this.reachPlace(trail);
       // 야영지가 서는 중이면 돌문이 설 때까지 조금 기다린다
       if (this.campComing && this.campGate?.world !== this.world && trail.tries < TRAIL_TRIES) return;
       const gate = this.tripGate();

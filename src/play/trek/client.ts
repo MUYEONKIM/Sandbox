@@ -1,3 +1,4 @@
+import { refreshHunt } from '../../game/landmarkGuests/route';
 import { TripError, type TripWords } from '../../net/trip';
 import { heroOpen, heroPromote, type RunOdd } from '../../net/run';
 import {
@@ -201,6 +202,7 @@ export class Trek {
     const trip = TripRun.along({ rules: this.rules, words: this.words, run: fight.run, teams: [] }, land, {
       send: async (id, after, picks) => {
         const { row, run, rules } = await trekMoves(id, after, picks);
+        if (run && row.status === 'won') refreshHunt();
         ended = run ?? ended;
         fresh = rules ?? fresh;
         return row;

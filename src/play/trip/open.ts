@@ -1,4 +1,3 @@
-import { guestTasks, guestTodos } from '../../net/landmarkEvents';
 import type { PlayContext, PlayWindow } from '../../game/plays';
 import { sound } from '../../sound/engine';
 import { Modal } from '../../ui/modal';
@@ -57,10 +56,7 @@ export function openTripWindow(ctx: PlayContext): PlayWindow {
     quitAsk?.close();
     document.removeEventListener('visibilitychange', onHide);
     screen?.destroy();
-    const saved = run?.close();
-    if (guestTasks.journeys.some(step => step.goals.some(g => g.kind === 'hunt'))) {
-      void saved?.then(() => guestTodos());
-    }
+    run?.close();
     sound.overlay(null);
   });
 
