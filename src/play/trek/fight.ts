@@ -1,5 +1,5 @@
 import './window.css';
-import { botNext, botTurn, tripDecided } from '../../game/tripBot';
+import { botTurn, tripDecided } from '../../game/tripBot';
 import { sound } from '../../sound/engine';
 import { TRIP_AUTO } from '../trip/fight';
 import { guided } from '../trip/guide';
@@ -7,6 +7,7 @@ import { load } from '../trip/kit';
 import { warmRunFight } from '../trip/plain';
 import { runBack } from '../trip/runBack';
 import { tripScreen, type TripScreen } from '../trip/ui';
+import { autoNext, sparing } from './auto';
 import { greatBust } from './parts';
 import type { Page, Stage } from './stage';
 
@@ -73,14 +74,14 @@ export function fightPage(stage: Stage): Page {
     if (s.fight.turn !== turn) {
       turn = s.fight.turn;
       plan = null;
-      if (!on && !sure && !refused && guided('fight') && tripDecided(rules, s)) {
+      if (!on && !sure && !refused && guided('fight') && tripDecided(sparing(rules), s)) {
         sure = true;
         lit();
       }
     }
     if (!on && !sure) return null;
-    plan ??= botTurn(rules, s, TRIES);
-    return botNext(rules, s, plan);
+    plan ??= botTurn(sparing(rules), s, TRIES);
+    return autoNext(rules, s, plan);
   }
 
   let screen: TripScreen | null = null;
