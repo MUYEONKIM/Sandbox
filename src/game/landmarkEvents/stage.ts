@@ -137,11 +137,11 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
-  if (event === 11 && ['tea','train','old'].includes(site)) {
+  if (event === 11 && ['tea','train','old','geode','pagoda','bone','castle','sky'].includes(site)) {
     const life = new AbortController();
     const back = closeOnBack(() => modal.close());
     modal.whenClosed(() => { life.abort(); back(); closed(); });
-    playActivity(site, modal, life.signal, result => { tale?.(box, result); finish(); });
+    playActivity(site, modal, life.signal, storage, sky ? constellation(storage) : [], result => { tale?.(box, result); finish(); });
     return modal;
   }
   if (puzzle) box.classList.add('lm-'+site);
@@ -256,38 +256,6 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     };
   } else if (event !== 0 && site !== 'sky' && site !== 'wreck') {
     paint = activity(site, { ...board, finish: complete });
-  } else if (event === 11 && sky) {
-    const stars: Point[] = Array.from({length: 22}, (_, i) => [Math.sin(i*17)*56, (i*67%211)-105] as Point)
-      .filter((_,i)=>![1,13,18].includes(i));
-    const links = constellation(storage);
-    let from: Point | undefined, cursor: Point | undefined;
-    const closest = ([x,y]: Point) => stars.find(([a,b]) => Math.hypot(x-a,y-b)<11);
-    paint = t => {
-      for (const [a,b] of links) {
-        const dx=b[0]-a[0],dy=b[1]-a[1],gap=Math.min(.44,6/Math.hypot(dx,dy));
-        line([a[0]+dx*gap,a[1]+dy*gap],[b[0]-dx*gap,b[1]-dy*gap]);
-      }
-      if (from && cursor) line(from,cursor,'#ccefff');
-      stars.forEach((p,i) => icon(0,p,16+2*Math.sin(i+t*2)));
-    };
-    canvas.onpointerdown = e => {
-      from = closest(point(e));
-      if (from) canvas.setPointerCapture(e.pointerId);
-    };
-    canvas.onpointermove = e => { if (from) cursor=point(e); };
-    canvas.onpointercancel = () => { from=cursor=undefined; };
-    canvas.onpointerup = e => {
-      const a = from, b = closest(point(e));
-      from=cursor=undefined;
-      if (!a || !b || a===b) return;
-      const same = (x: Point,y: Point) => Math.hypot(x[0]-y[0],x[1]-y[1]) < .01;
-      const i = links.findIndex(([p,q]) => same(p,a)&&same(q,b) || same(p,b)&&same(q,a));
-      if (i>=0) links.splice(i,1);
-      else if (links.length<79) links.push([a,b]);
-      sound.play('pickup');
-      try { localStorage.setItem(storage,JSON.stringify(links)); } catch { /* 이 창에서만 */ }
-      if (links.length>=3) complete();
-    };
   } else if (event === 11) {
     let hook: Point = [0,-120], target = -120, caught = -1, lastCatch = -5;
     const fish = ['horse_mackerel','mackerel','hairtail','moon_carp','sweetfish'].map(fishIcon);

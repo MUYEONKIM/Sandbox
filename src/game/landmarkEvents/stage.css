@@ -59,7 +59,7 @@
 .lm-play .play-fill { filter:blur(12px) brightness(.6); transform:scale(1.1) }
 .lm-play .play-table {
   inset:50% auto auto 50%;
-  width:max(100%,min(160dvh,130vw)); height:auto; aspect-ratio:1.6;
+  width:max(100%,min(160dvh,var(--fit,130vw))); height:auto; aspect-ratio:1.6;
   transform:translate(-50%,-50%);
 }
 @media (max-aspect-ratio: 4/5) {
@@ -122,3 +122,32 @@
   .lm-play .act-how { padding-inline:11px; max-width:calc(100% - 120px) }
   .lm-play .act-how-text { font-size:min(4.25vw,17px) }
 }
+
+#hud .lm-play .play-key, #hud .lm-play .play-star {
+  position:absolute; transform:translate(-50%,-50%); padding:0;
+  border:0; border-radius:42%; background:none; touch-action:none;
+}
+#hud .lm-play .play-key.played {
+  background:radial-gradient(ellipse closest-side,#fff4af88,transparent);
+  box-shadow:0 0 20px #ffe985a1,inset 0 0 16px #ffde768c;
+}
+.lm-ended .play-key.played::after {
+  content:""; position:absolute; inset:-62% 6% 40%; pointer-events:none;
+  background:radial-gradient(ellipse closest-side,#ffe49acf,transparent);
+  animation:play-chime 2.2s ease-in-out infinite alternate;
+}
+@keyframes play-chime { to { transform:translateY(-24%); opacity:.32 } }
+.play-sky {
+  position:absolute; width:min(73vw,74dvh); height:calc(100% - 230px);
+  touch-action:none;
+}
+.play-sky svg { position:absolute; width:100%; height:100%; overflow:visible; stroke:#ffd98d; stroke-width:3px; filter:drop-shadow(0 0 3px #ffa94e) }
+#hud .lm-play .play-star {
+  width:44px; height:44px;
+  background:radial-gradient(closest-side,white 15%,#fff9b8 23%,#ffde7373 36%,transparent);
+}
+.play-star::before {
+  content:""; position:absolute; inset:12%; background:#fffae0;
+  clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
+}
+.lm-ended .play-sky svg { stroke:#fffcd4; filter:drop-shadow(0 0 8px #ffcc75) }
