@@ -24,13 +24,13 @@ const VOICE: Record<SignKind, SfxKey> = { beam: 'run_glint', bell: 'trip_ring', 
  * beam은 빛이 새는 틈, bell은 고리의 가운데와 층마다의 [x, y, 너비], window는 굴뚝과 창의 네 귀, ghost는 바닥과 틈의 [x, y, 너비, 높이], spring은 물자리, breath는 입 [x, y, 방향]과 지붕
  */
 const PLACE: Record<SignKind, { from: readonly [number, number]; marks: readonly (readonly (readonly number[])[])[] }> = {
-  v07: { from: [0, 0], marks: [[[0, -17]], [[-5, -17]], [[0, -17]], [[5, -17]]] },
-  v08: { from: [0, 0], marks: [[[0, -16]], [[-5, -16]], [[0, -16]], [[5, -16]]] },
-  v09: { from: [0, 0], marks: [[[0, -22]], [[-5, -22]], [[0, -22]], [[5, -22]]] },
-  v10: { from: [0, 0], marks: [[[0, -38]], [[-5, -38]], [[0, -38]], [[5, -38]]] },
-  v11: { from: [0, 0], marks: [[[0, -31]], [[-5, -31]], [[0, -31]], [[5, -31]]] },
-  v12: { from: [0, 0], marks: [[[0, -4]], [[-5, -4]], [[0, -4]], [[5, -4]]] },
-  v13: { from: [0, 0], marks: [[[0, -22]], [[-5, -22]], [[0, -22]], [[5, -22]]] },
+  v07: { from: [0, 0], marks: [[[30, -34]], [[-18, -24]], [[18, -24]], [[-18, -34]]] },
+  v08: { from: [0, 0], marks: [[[1, -18]], [[-13, -17]], [[12, -17]], [[0, -18]]] },
+  v09: { from: [0, 0], marks: [[[14, -27]], [[-14, -26]], [[14, -26]], [[-16, -27]]] },
+  v10: { from: [0, 0], marks: [[[6, -40]], [[-12, -37]], [[12, -37]], [[-8, -40]]] },
+  v11: { from: [0, 0], marks: [[[-7, -30]], [[-20, -26]], [[20, -26]], [[5, -30]]] },
+  v12: { from: [0, 0], marks: [[[-8, 2]], [[-8, 1]], [[8, 1]], [[8, 2]]] },
+  v13: { from: [0, 0], marks: [[[4, -24]], [[-9, -21]], [[9, -21]], [[-6, -24]]] },
   beam: { from: [-1, -3], marks: [
     [[0, -3]],
     [[-32, -19]],
@@ -191,7 +191,12 @@ export class GuestSigns {
         }
       } else {
         const made = await sheet(sign.kind, 48, 40, LOOP, [sign.kind]);
-        if (made) add(made, marks[0], 24, 20);
+        if (made) {
+          const part = add(made, marks[0], 24, 20);
+          const front = this.host.over(tx, ty - 1) ?? this.host.over(tx - 1, ty);
+          if (front !== undefined) part.depth = Math.max(part.depth, front + .05);
+          part.image.setScale(sign.kind === 'v08' ? .65 : .8);
+        }
       }
       if (!alive()) return;
     }
