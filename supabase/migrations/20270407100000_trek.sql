@@ -192,7 +192,7 @@ begin
 end $$;
 
 
-create or replace function public.trek_road()
+create or replace function public.trek_road(previous jsonb)
 returns jsonb language plpgsql set search_path='' as $$
 declare
  z public.content_trek_stops; options text[]; picks text[]; k text; i int; f int;
@@ -211,12 +211,18 @@ begin
    if k in ('fight','elite','boss') then
     select x.foes into strict enemies from public.content_run_packs x
      where x.enabled and x.region=z.land and x.kind=k and (k<>'fight' or f between x.low and x.high)
-     order by exists(select from jsonb_array_elements(road) n where n->>'land'=z.land and n->'foes'=to_jsonb(x.foes)),random() limit 1;
+     order by exists(select from jsonb_array_elements(road) n where n->>'land'=z.land and n->'foes'=to_jsonb(x.foes)),
+      -- 강적이 둘 다 나왔어도 첫 강적만큼은 바뀐다.
+      case when k='elite' then to_jsonb(x.foes)=(select n->'foes' from jsonb_array_elements(previous) n
+        where n->>'land'=z.land and n->>'kind'='elite' order by (n->>'id')::int limit 1)
+       else exists(select from jsonb_array_elements(previous) n where n->>'land'=z.land and n->'foes'=to_jsonb(x.foes)) end,
+      random() limit 1;
     node:=node||jsonb_build_object('foes',enemies,'part',case when k='elite' then z.elite_part else z.part end,
      'hp',case when k='elite' then z.elite_hp else z.hp end);
    elsif k='odd' then
     select x.id into strict event_id from public.content_trip_events x
-     where x.enabled and x.region in (z.land,'plain') order by x.region<>z.land,random() limit 1;
+     where x.enabled and x.region in (z.land,'plain') order by x.region<>z.land,
+      exists(select from jsonb_array_elements(previous) n where n->>'land'=z.land and n->>'event'=x.id),random() limit 1;
     node:=node||jsonb_build_object('event',event_id);
    end if;
    road:=road||jsonb_build_array(node);
@@ -228,6 +234,11 @@ begin
  from stops s left join links l on l.land=s.land and l.f=case when s.f=6 then 8 else s.f+1 end;
  return road;
 end $$;
+
+create or replace function public.trek_road()
+returns jsonb language sql set search_path='' as $$
+ select public.trek_road('[]'::jsonb);
+$$;
 
 create or replace function public.trek_mate(who text)
 returns jsonb language sql immutable set search_path='' as $$
@@ -327,6 +338,34 @@ begin
  return public.run_fight(q,r,dice,null);
 end $$;
 
+-- 미리 보기와 실제 선택에서 같은 갈래를 적용한다.
+create or replace function public.trek_upgrade(team jsonb,card jsonb)
+returns jsonb language sql immutable set search_path='' as $$
+ select jsonb_agg(case when m->>'id'=card->>'who' then m||jsonb_build_object('tier',card->'tier','fork',substr(card->>'gift',3))
+  else m end order by i) from jsonb_array_elements(team) with ordinality x(m,i);
+$$;
+
+-- 체력 물건은 나의 힘에 따라 달라진다. 기술과 물건도 각각 반올림하므로 합계에 비율을 곱하지 않는다.
+create or replace function public.trek_preview(p public.player_treks,card jsonb,r jsonb)
+returns jsonb language plpgsql stable set search_path='' as $$
+declare
+ who text:=card->>'who';
+ before_pow jsonb:=public.trek_pow(p,array[who])->who;
+ after_pow jsonb;
+begin
+ p.team:=public.trek_upgrade(p.team,card);
+ after_pow:=public.trek_pow(p,array[who])->who;
+ if r is null or before_pow<>after_pow then r:=public.trek_rules(p,null); end if;
+ p:=public.trek_fit(p,r);
+ return card||jsonb_build_object(
+  'atk',jsonb_build_array(before_pow->'atk',after_pow->'atk'),
+  'hp',jsonb_build_array(before_pow->'hp',after_pow->'hp'),
+  'after',jsonb_build_object('hp',p.hp->who->'hp','max',p.hp->who->'max','hero',r->'heroes'->who,
+   'skills',(select jsonb_object_agg(k,v) from jsonb_each(r->'skills') s(k,v) where v->>'who'=who),
+   'gifts',(select jsonb_agg(g) from jsonb_array_elements(r->'gifts') g where g->>'id'=card->>'gift' or g->>'id'=any(p.bag)),
+   'gear',case when r->'gear' ? who then jsonb_build_object(who,r->'gear'->who) else '{}'::jsonb end));
+end $$;
+
 -- 후보를 종류마다 섞은 뒤 사람별로 한 장씩만 뽑는다.
 create or replace function public.trek_bonus(p public.player_treks,k text)
 returns int language plpgsql stable set search_path='' as $$
@@ -339,7 +378,7 @@ end $$;
 create or replace function public.trek_offer(p public.player_treks, mode text)
 returns jsonb language plpgsql set search_path='' as $$
 declare
- r jsonb:=public.trek_rules(p,null); pow jsonb:=public.trek_pow(p,array(select m->>'id' from jsonb_array_elements(p.team) m));
+ r jsonb:=public.trek_rules(p,null); prior jsonb:=p.pow0->'prior'; priority jsonb;
  crew text[]:=array(select m->>'id' from jsonb_array_elements(p.team) m);
  old_ids text[]:=array(select m->>'id' from jsonb_array_elements(p.offer) m);
  fine boolean:=mode in ('elite','chest'); burn boolean; mark boolean;
@@ -352,11 +391,9 @@ begin
  end if;
  if mode not in ('start','chest','odd') then
   select cards||coalesce(jsonb_agg(jsonb_build_object('kind','tier','id','t:'||who||':'||(g->>'id'),
-    'who',who,'tier',tier+1,'gift',g->>'id',
-    'atk',jsonb_build_array(pow->who->'atk',((p.pow0->who->>'atk')::int*pct+50)/100),
-    'hp',jsonb_build_array(pow->who->'hp',((p.pow0->who->>'hp')::int*pct+50)/100))),'[]')
+    'who',who,'tier',tier+1,'gift',g->>'id')),'[]')
    into cards from (select m->>'id' who,(m->>'tier')::int tier,m->>'fork' fork from jsonb_array_elements(p.team) m) t,
-   lateral (select public.trek_setting('tier'||(tier+1)||'_pct',100) pct) z,jsonb_array_elements(r->'gifts') g
+   jsonb_array_elements(r->'gifts') g
    where g->>'who'=who and g ? 'fork' and r#>array['heroes',who,'skills'] ? (g->>'skill')
    and case tier when 1 then left(g->>'id',2)='u_' when 2 then g->>'id'='r_'||fork else false end;
  end if;
@@ -370,13 +407,31 @@ begin
  end if;
  preferred:=case when cardinality(crew)<public.trek_setting('eager',3) then 'hero' else 'tier' end;
  for i in 1..3 loop
+  -- 마지막 셋 중 첫 자리는 만났거나 승급한 사람, 나머지는 앞 판의 팀과 첫 세 장을 각각 확인한다.
+  priority:=null;
+  if mode='start' and prior is not null and cardinality(crew)=1 then
+   if i=1 then priority:=prior->'recent';
+   elsif i=2 and not exists(select from jsonb_array_elements(picked) c where not prior->'team' ? (c->>'who')) then
+    select jsonb_agg(v->'who') into priority from jsonb_array_elements(cards) v where not prior->'team' ? (v->>'who');
+   elsif i=3 and not exists(select from jsonb_array_elements(picked) c where not prior->'start' ? (c->>'who')) then
+    select jsonb_agg(v->'who') into priority from jsonb_array_elements(cards) v where not prior->'start' ? (v->>'who');
+   end if;
+  end if;
   -- 종류마다 한 장을 추린 다음 가중치로 고른다.
   select v into card from (
    select distinct on (v->>'kind') v from jsonb_array_elements(cards) v
-   order by v->>'kind',v->>'id'=any(old_ids),random()
+   order by v->>'kind',v->>'id'=any(old_ids),coalesce(priority ? (v->>'who'),false) desc,random()
   ) x order by (i=1 and v->>'kind'=preferred) desc,v->>'id'=any(old_ids),
    -ln(1-random())/nullif((weights->>(v->>'kind'))::int,0),random() limit 1;
   exit when not found;
+  if card->>'kind'='tier' then
+   -- 사람과 카드 종류를 뽑은 뒤에만 같은 사람의 갈래 순서를 바꾼다.
+   if card->>'tier'='2' and card->>'gift'=prior->'forks'->>(card->>'who') then
+    select v into card from jsonb_array_elements(cards) v where v->>'who'=card->>'who'
+     order by v->>'id'=card->>'id',v->>'id'=any(old_ids),random() limit 1;
+   end if;
+   card:=public.trek_preview(p,card,r);
+  end if;
   picked:=picked||card;
   select coalesce(jsonb_agg(v),'[]') into cards from jsonb_array_elements(cards) v
    where v->>'id'<>card->>'id' and (card->>'who' is null or v->>'who' is distinct from card->>'who');
@@ -480,7 +535,10 @@ begin
   'at',p.at,'next',public.trek_next(p),
   'path',array(select i from unnest(p.path) i where p.road->i->>'land'=p.land order by i),
   'trail',coalesce((select jsonb_agg(jsonb_build_object('land',p.road->i->'land','floor',p.road->i->'floor','kind',p.road->i->'kind') order by i) from unnest(p.path) i),'[]'),
-  'team',mates,'front',p.front,'bag',p.bag,'items',p.items,'offer',p.offer,'odd',odd,
+  'team',mates,'front',p.front,'bag',p.bag,'items',p.items,
+  'offer',case when exists(select from jsonb_array_elements(p.offer) v where v->>'kind'='tier' and not v ? 'after')
+    then (select jsonb_agg(case when v->>'kind'='tier' then public.trek_preview(p,v,null) else v end order by i)
+          from jsonb_array_elements(p.offer) with ordinality x(v,i)) else p.offer end,'odd',odd,
   'reroll',p.stage='gift' and p.land<>all(p.rolled),
   'fight',case when p.stage='fight' then jsonb_build_object('run',public.trek_row(p),'absent',public.trek_seat(p)) end,
   'fought',case when p.fight_status in ('won','lost') and p.stage in ('gift','lord','end')
@@ -607,6 +665,7 @@ end $$;
 create or replace function public.trek_start()
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare uid uuid:=public.trek_me(); p public.player_treks; roster jsonb; health int;
+ previous public.player_treks; snapshot jsonb;
 begin
  perform pg_advisory_xact_lock(hashtextextended(uid::text,701));
  select hp into health from public.profiles where id=uid;
@@ -619,13 +678,27 @@ begin
  if health<=0 then raise exception 'player is down'; end if;
  roster:=public.trek_roster(uid);
  if (select count(*) from jsonb_object_keys(roster))<3 then raise exception 'no companion'; end if;
+ -- 출발 전 닫은 판은 건너뛴다. 직전 판의 전체 기록을 복사하지 않고 뽑기에 필요한 값만 남긴다.
+ select * into previous from public.player_treks x where x.player=uid and x.stage='end'
+  order by x.created_at desc limit 1;
+ snapshot:=public.trek_snapshot(uid,roster);
+ if previous.id is not null then
+  snapshot:=snapshot||jsonb_build_object('prior',jsonb_build_object(
+   'start',coalesce(previous.pow0->'start','[]'::jsonb),
+   'team',array(select h->>'id' from jsonb_array_elements(previous.team) h),
+   'forks',coalesce((select jsonb_object_agg(h->>'id','u_'||(h->>'fork')) from jsonb_array_elements(previous.team) h
+     where h->>'fork' is not null),'{}'),
+   'recent',array(select k from jsonb_each(roster) h(k,v) where k<>'me' and
+     (k=any(previous.joined) or (v->>'level')::int>(previous.pow0->'loadout'->k->>'level')::int))));
+ end if;
  update public.player_treks set seen=true where player=uid and not seen;
  insert into public.player_treks(player,seed,land,road,team,hp,pow0,items)
- values(uid,1+floor(random()*2147483645)::bigint,'plain',public.trek_road(),jsonb_build_array(public.trek_mate('me')),
-  '{}',public.trek_snapshot(uid,roster),public.plain_items()) returning * into p;
+ values(uid,1+floor(random()*2147483645)::bigint,'plain',public.trek_road(previous.road),jsonb_build_array(public.trek_mate('me')),
+  '{}',snapshot,public.plain_items()) returning * into p;
  p:=public.trek_fit(p,public.trek_rules(p,null));
  p.offer:=public.trek_offer(p,'start');
- update public.player_treks set hp=p.hp,offer=p.offer where id=p.id;
+ p.pow0:=p.pow0||jsonb_build_object('start',array(select v->>'who' from jsonb_array_elements(p.offer) v));
+ update public.player_treks set hp=p.hp,offer=p.offer,pow0=p.pow0 where id=p.id;
  return public.trek_answer(p);
 end $$;
 
@@ -644,8 +717,7 @@ begin
   p.team:=p.team||public.trek_mate(who);
   if cardinality(p.front)<2 then p.front:=array(select x from unnest(p.front||who) x order by x); end if;
  when 'tier' then
-  select jsonb_agg(case when m->>'id'=who then m||jsonb_build_object('tier',card->'tier','fork',substr(card->>'gift',3))
-   else m end order by i) into p.team from jsonb_array_elements(p.team) with ordinality x(m,i);
+  p.team:=public.trek_upgrade(p.team,card);
  when 'item' then p.bag:=array_append(p.bag,card->>'gift');
  when 'heal' then p.hp:=public.trek_heal(p.hp,(card->>'n')::int);
  end case;
@@ -845,6 +917,9 @@ revoke all on function public.trek_owned(uid uuid, roster jsonb) from public,ano
 revoke all on function public.trek_heal(hp jsonb, pct integer, skip_ids text[]) from public,anon,authenticated;
 revoke all on function public.trek_drop(p public.player_treks) from public,anon,authenticated;
 revoke all on function public.trek_road() from public,anon,authenticated;
+revoke all on function public.trek_road(jsonb) from public,anon,authenticated;
+revoke all on function public.trek_upgrade(jsonb,jsonb) from public,anon,authenticated;
+revoke all on function public.trek_preview(public.player_treks,jsonb,jsonb) from public,anon,authenticated;
 revoke all on function public.trek_mate(who text) from public,anon,authenticated;
 revoke all on function public.trek_fit(p public.player_treks, r jsonb) from public,anon,authenticated;
 revoke all on function public.trek_pct(team jsonb, who text) from public,anon,authenticated;
