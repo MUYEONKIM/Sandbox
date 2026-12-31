@@ -23,12 +23,12 @@ export const script: Script = {
 };
 
 export const cues: Cues = {
-  1: ['ruin/st-gear', 'roll'],
-  2: ['ruin/v-char', 'fall'],
-  3: ['ruin/v-lava-a', 'light'],
-  5: ['ruin/f-puff', 'rise'],
-  6: ['ruin/v-lava-b', 'light'],
-  10: ['ruin/b-tea', 'tilt', '잡기'],
-  13: ['ruin/v-cinder', 'rise'],
-  14: ['ruin/o-peg', 'slide', '열기'],
+  1: ['ruin/st-gear', 'roll', undefined, { do:'turn', direction:'out', how:'가운데 손잡이를 돌려 바늘을 옮기세요', at:[[.5,.41]] }],
+  2: ['ruin/v-char', 'fall', undefined, { do:'rub', direction:'out', how:'재받이의 재를 문질러 터세요', at:[[.5,.53]] }],
+  3: ['ruin/v-lava-a', 'light', undefined, { do:'pull', direction:'up', how:'풀무 손잡이를 위로 미세요', at:[[.5,.74],[.5,.56]] }],
+  5: ['ruin/f-puff', 'rise', undefined, { watch:[['haze',.43,.28],['light',.7,.18]], grow:[[.45,.23]], focus:[.55,.33] }],
+  6: ['ruin/v-lava-b', 'light', undefined, { watch:[['flicker',.46,.61],['flicker',.48,.39]], focus:[.47,.5] }],
+  10: ['ruin/b-tea', 'tilt', '잡기', { do:'pull', direction:'left', how:'잔을 받침 위로 옮기세요', at:[[.5,.58],[.35,.63]] }],
+  13: ['ruin/v-cinder', 'rise', undefined, { watch:[['haze',.45,.2]], grow:[[.46,.23]], focus:[.46,.26] }],
+  14: ['ruin/o-peg', 'slide', '열기', { do:'pull', direction:'right', how:'환기창을 오른쪽으로 여세요', at:[[.46,.47],[.65,.47]] }],
 };
