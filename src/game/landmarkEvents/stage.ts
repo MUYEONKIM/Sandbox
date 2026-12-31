@@ -2,7 +2,7 @@ import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
 import { mechanism, playActivity, type Move } from './activities';
 import { Coach } from './coach';
-import { ending } from './ending';
+import { ending, prepareOpening } from './ending';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { createVnScreen } from '../../ui/vnScreen';
@@ -167,6 +167,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   let paint: (t: number) => void;
   const draw = (now: number) => {
     if (!modal.isOpen) return;
+    frame = requestAnimationFrame(draw);
     if (now - last >= 48) {
       last = now;
       const width = Math.max(120, Math.round(320 * box.clientWidth / box.clientHeight));
@@ -179,7 +180,6 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       ctx.imageSmoothingEnabled = false;
       paint((now - start) / 1000);
     }
-    frame = requestAnimationFrame(draw);
   };
   const point = (e: PointerEvent): Point => {
     const r = canvas.getBoundingClientRect();
@@ -201,7 +201,8 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     layer.classList.add('lm-bench');
     backdrop(layer, site + '-lock');
     let auto = 0, touchedAt = -HAND_REST, glow: CanvasGradient | undefined;
-    const solved = ending(site, ctx, asset(site + '-lock'));
+    const open = prepareOpening(site, view, asset('open/'+site));
+    const solved = open ? undefined : ending(site, ctx, asset(site + '-lock'));
     let solvedAt = 0;
     const device = mechanism(site, { ...board, finish: () => {
       solvedAt = performance.now();
@@ -212,6 +213,12 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       canvas.style.pointerEvents = 'none';
       sound.play('box_open');
       box.classList.add('lm-solved');
+      if (open) {
+        // 도움 단추로 그리던 도중 끝나는 경우에도 다음 프레임은 그리지 않는다.
+        cancelAnimationFrame(frame);
+        canvas.hidden = true;
+        open(OPENING);
+      }
       const shut = () => { if (modal.isOpen) modal.close(); };
       window.setTimeout(shut, OPENING + SHOWN);
       // 끝낸 손짓에서 이어지는 누름은 흘려보낸다
@@ -231,12 +238,12 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     });
     paint = t => {
       const now = performance.now(), move = device.next();
-      if (solvedAt) {
+      if (solvedAt && solved) {
         if (solved.keep) device.paint(t);
         solved.open(1 - (1 - Math.min(1,(now - solvedAt) / OPENING))**3, t);
         return;
       }
-      solved.shut?.();
+      solved?.shut?.();
       if (move) {
         // 다음에 만질 것이 빛난다
         const [x,y] = move.to ?? move.at;
