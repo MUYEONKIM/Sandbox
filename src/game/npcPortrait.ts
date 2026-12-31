@@ -60,6 +60,11 @@ export function storyPortrait(id: string): NpcTalkPortrait | undefined {
   return tripPortrait(id);
 }
 
+/** 챕터의 이야기에서 말하는 사람. 말하는 적은 싸움의 그림을 쓴다 */
+export function chapterPortrait(id: string): NpcTalkPortrait | undefined {
+  return storyPortrait(id) ?? (id in TRIP_ART.foes ? portrait(`trip/foe-${id}`) : undefined);
+}
+
 function tripPortrait(id: string) {
   return portrait(`trip/${id}`, `trip/mood-${id}`);
 }

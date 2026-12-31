@@ -38,7 +38,7 @@ export interface ChapterHost {
   tell(scene: HeartScene): Promise<Record<string, string> | null>;
   /** 갈림길 원정의 창을 연다 */
   crossroads(): PlainWindow;
-  /** 남아 있는 사냥 부탁의 적(id) */
+  /** 남아 있는 사냥 부탁의 적(id나 이름) */
   hunted?(): readonly string[];
 }
 
@@ -90,7 +90,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   function asked(): At[] {
     const want = new Set(host.hunted?.() ?? []);
     if (!want.size || !saga) return [];
-    return saga.book.episodes.filter((e) => e.fights.some((f) => f.some((id) => want.has(id)))).map(({ chapter, no }) => ({ chapter, no }));
+    return saga.book.episodes.filter((e) => e.fights.some((f) => f.some((id) => want.has(id) || want.has(saga!.book.foes[id])))).map(({ chapter, no }) => ({ chapter, no }));
   }
   const pageFor = (stage: Stage): Page => {
     const run = saga!.run;
