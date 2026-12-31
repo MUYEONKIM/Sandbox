@@ -1,3 +1,4 @@
+import { TRIP_ART } from './art';
 import type { Brush, Hue } from './forkScenes';
 import type { GuestCast, GuestHost, PropStep } from './guestScenes';
 
@@ -54,7 +55,6 @@ export const forkTints: Record<string, Hue> = {
   '칼': [0xffe6ce, 0xd8492a], '별': [0xfff8b4, 0xc77a16], '시계': [0xf2daff, 0x846bd8],
   '하트': [0xffdfef, 0xd1427c], '방패': [0xd9f2ff, 0x3172ae], '바람': [0xccffe7, 0x318664],
 };
-const ratios: Record<string, number> = { hill: 720/505, spring: 1.5, beacon: 810/543, galaxy: 510/840, organ: 900/634, giant: 900/652, moonbow: 900/676 };
 const bits = [11, 18, 10, 1, 0, 4, 16];
 
 export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
@@ -66,25 +66,25 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
     casts[id] = (c, targets, ms) => {
       const us = current(), slot = Number(us.skill?.split('_').at(-1));
       const tint = ink((us.fork && forkTints[us.fork] || main)[0]);
-      const { W, H, floor } = k.view();
+      const { W, floor } = k.view();
       const friends = name === 'spring' || name === 'organ' || name === 'jar';
       const list = friends ? us.all : targets.length ? targets : [c];
       const middle = list.reduce((x, b) => x + b.x, 0) / list.length;
-      if (ratios[name]) {
-        const ratio = ratios[name];
-        const w = Math.min(W * .42, H * .5 * ratio, floor * (friends ? .34 : .52) * ratio, 540) * k.lens();
+      const ratio = TRIP_ART.guestUlts[id]?.[5];
+      if (ratio) {
+        const w = Math.min(W * .72, floor * .76 * ratio, 570, 510 * ratio) * k.lens();
         const h = w / ratio;
-        // 적과 겹쳐도 윤곽이 남도록 빈 쪽 위로 올린다.
-        const x = friends ? middle : name === 'moonbow' ? w * .6 : middle < W * .54 ? W * .69 : W * .31;
-        const y = friends ? floor - h * .56 : h * .54 + 4;
+        const x = name === 'moonbow' ? W * .38 : W * .5;
+        const y = Math.min(floor - h * .51, Math.max(h * .52, floor * .47));
         const turn = name === 'hill' || name === 'galaxy' ? -180 : 0;
         const flight = name === 'beacon', fall = name === 'giant';
-        const up = fall ? -h * .6 : h * .26;
-        const duration = ms + 370, at = ms / duration;
-        host.pic(id, { x, y, w, back: true }, duration, [
+        const up = fall ? -h * .4 : h * .17;
+        const duration = ms + 420, at = ms / duration;
+        host.pic(id, { x, y, w, ours: true }, duration, [
           [0, flight ? -w * .65 : 0, up, .56, turn, 0, friends ? .25 : 1],
           [.22, flight ? -w * .35 : 0, up * .68, .88, turn * .87, 1, friends ? .6 : 1],
-          [at, 0, 0, 1, 0, 1], [at + .07, 0, 0, .98, 0, 1, name === 'moonbow' ? .86 : 1],
+          [at - .16, 0, 0, 1, 0, 1], [at, 0, 0, 1, 0, 1],
+          [at + .1, flight ? w * .27 : 0, fall ? h * .15 : -h * .06, .87, 0, .62, name === 'moonbow' ? .76 : 1],
           [1, flight ? w * .55 : 0, flight || fall ? -h * .5 : -h * .1, .84, fall ? 30 : 0, 0],
         ]);
         if (name === 'organ') for (const sign of [-1, 1]) host.prop('goblet', tint, { x: x + sign * w * .46, y: c.y, w: c.h * .55 }, ms + 180,
@@ -92,7 +92,7 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
       }
       for (const [i, b] of list.entries()) {
         const friend = friends || Math.abs(b.y - c.y) < c.h * .5;
-        const w = friend ? Math.min(b.h * .81, b.w, 86) : Math.min(b.w * .62, b.h * .62, 220) * k.lens();
+        const w = friend ? Math.min(b.h * .87, b.w, 112) : Math.min(b.w * .62, b.h * .62, 220) * k.lens();
         const x = b.x, y = b.y, dx = c.x - x, dy = c.y - y, foot = b.h * .32;
         const wait = i * (GAP7[id] ?? 55);
         const paint = (steps: PropStep[], tool = tools[name], scale = 1, late = wait, duration = ms + 130, color = tint) =>
@@ -116,7 +116,10 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
           case 'hill': k.line(main, x - w * .6, y + foot, x + w * .6, y - foot, 14, { wait: ms + wait - 150, ms: 260 }); break;
           case 'pod': paint([[0, dx, dy, .5, -720, 1], [.37, dx * .5, -w * .3, .85, -360, 1], [.68, 0, 0, 1, 0, 1], [1, 0, 0, .4, 0, 0]], 'pod', .64); break;
           case 'spring':
-          case 'seed': stroke(dx, 0, -320, w * .35, 0, 0, 'pod', .52, i * 80); break;
+          case 'seed':
+            stroke(dx, 0, -320, w * .24, 0, 0, 'pod', .79, i * 80);
+            paint([[0, 0, 0, .12, -40, 0], [.42, 0, 0, 1, 0, 1], [1, 0, 0, .82, 12, 0]], 'leaf', .7, ms - 85, 340, ink(side[0]));
+            break;
           case 'leaf':
           case 'rib':
             for (const d of [-1, 1]) paint([[0, d * w, 0, .6, 45 * d, 0, d], [.58, d * w * .22, 0, 1, 12 * d, 1, d], [1, d * w * .16, 0, 1, 0, 0, d]], tools[name], .77);
@@ -129,11 +132,17 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
           case 'reef':
             k.spray(6, [4, 5], side, x, y, { wait: 115 }); stroke(0, foot, 24, 0, -w * .32, -22); break;
           case 'thread':
+            paint([[0, 0, 0, .2, -38, 0], [.32, 0, 0, 1, -38, 1], [.68, 0, 0, 1, -38, 1], [1, 0, 0, .2, -38, 0]], 'thread', 1, 0, 325, '#ffe076');
+            for (const d of [-1, 1]) paint([[0, 0, 0, .3, -25, 0],
+              [.34, w * .39 * d, -w * .31 * d, 1, 0, 1],
+              [.73, w * .39 * d, -w * .31 * d, 1, 18, 1], [1, w * .5 * d, -w * .4 * d, .4, 40, 0]], 'send', .39, 0, 320, '#fff0ac');
             k.line(side, x - w * .48, y + foot, x + w * .48, y - foot, 6, { ms });
             for (const d of [-1, 1]) k.flare(side, x + w * .48 * d, y - foot * d, w * .26, { ms });
             break;
           case 'star': {
             const a = slot === 6 ? x : c.x, z = slot === 6 ? y - b.h * .45 : c.y;
+            paint([[0, a - x, z - y, .42, -28, 1], [.42, (a - x) * .47, -w * .16, 1, 0, 1],
+              [.74, 0, 0, .9, 14, 1], [1, 0, 0, .28, 20, 0]], 'send', .79, 0, ms + 110, '#ffe583');
             k.line(side, a, z, x, y, 4, { ms });
             k.put('comet', side, { x: a, y: z, to: [x, y], w: 40, h: 28, ms, along: true });
             break;
@@ -152,8 +161,9 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
               stroke(a + d * w * .33, 0, 20 * d, a, 0, friend ? 0 : -20 * d, 'goblet', .68);
             }
             break;
-          case 'tray': stroke(0, w * .32, 65, 0, 0, 16); break;
-          case 'chair': stroke(w * 1.3, 0, -12); break;
+          case 'tray': stroke(0, w * .32, 65, 0, 0, 16, 'tray', 1, 0);
+            paint([[0, 0, 0, .4, 0, 0], [.4, 0, 0, 1, 0, 1], [1, 0, 0, .8, 0, 0]], 'goblet', .54, 30, 285, '#fff5e5'); break;
+          case 'chair': stroke(w, 0, -12, 0, 0, 0, 'chair', 1, 0); break;
           case 'staff': stroke(-w * .44, -w * .58, -55, 0, foot, 10); break;
           case 'grab': paint([[0, dx, dy, .32, -35, 0], [.46, 0, 0, 1, 10, 1], [.63, 0, 0, .86, 0, 1, .66], [1, dx, dy, .33, -12, 0]], 'claws', slot === 6 ? 1 : .8, wait, ms + 220); break;
           case 'print':
@@ -170,7 +180,7 @@ export function scenes7(k: Brush, host: GuestHost, current: () => GuestCast) {
             const end = pin ? -b.w * .35 : 0, down = pin ? -b.h * .02 : slot === 5 ? foot : 0;
             if (!pin) k.line(side, c.x, c.y, x, y + down, 5, { ms });
             const turn = pin ? 0 : angle;
-            const size = pin ? Math.min(1, Math.max(36, Math.min(W * .05, 80)) / (w * .76)) : 1;
+            const size = pin ? Math.min(1, Math.max(52, Math.min(W * .11, 104)) / (w * .76)) : 1;
             paint([[0, dx, dy, .65, angle, 1], [fly / (fly + 70), end, down, size, turn, 1], [1, end, down, size, turn, pin ? 1 : 0]], 'arrow', .76, late, fly + 70);
             break;
           }
