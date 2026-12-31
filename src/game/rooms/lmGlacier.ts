@@ -35,6 +35,9 @@ export const GLACIER_ROOMS = {
       ['ruin/i-lamp', 24, 7, 1, 1], ['ruin/i-lamp', 19, 18, 1, 1], ['ruin/i-ski', 6, 6, 1, 1],
       ['ruin/ice-b', 1, 9, 1, 1], ['ruin/ice-a', 6, 19, 1, 1], ['land/i-seat', 16, 15, 2, 1],
       ['land/i-seat', 4, 8, 2, 1], ['land/i-deck', 6, 12, 3, 2],
+      ['city/dr-pane', 16, 0, 2, 1],
+      ['land/dr-frostblock', 9, 20, 1, 1],
+      ['ruin/o-slab', 11, 4, 1, 1],
     ],
     spots: [
       { id: 'frost', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -52,6 +55,11 @@ export const GLACIER_ROOMS = {
       { id: 'find-1', x: 20, y: 7, stand: [20, 8], face: 'NE' },
       { id: 'find-2', x: 10, y: 15, stand: [11, 15], face: 'NW' },
       { id: 'find-3', x: 11, y: 5, stand: [11, 6], face: 'NE' },
+      { id: 'event-frost', x: 17, y: 0, stand: [17, 1], face: 'NE' }, // 얼음창
+      { id: 'event-sample', x: 9, y: 20, stand: [10, 20], face: 'NW' }, // 결빙석
+      { id: 'event-crate', x: 11, y: 4, stand: [12, 4], face: 'NW' }, // 얼음 속의 돌판
+      { id: 'event-ski', x: 2, y: 6, stand: [3, 6], face: 'NW' }, // 따뜻한 숨결
+      { id: 'event-platform', x: 6, y: 19, stand: [7, 19], face: 'NW' }, // 금 간 빙판
     ],
   },
   lm_floe: {
@@ -85,12 +93,17 @@ export const GLACIER_ROOMS = {
       ['ruin/ice-b', 16, 5, 1, 1], ['ruin/ice-b', 13, 13, 1, 1], ['ruin/ice-b', 16, 10, 1, 1],
       ['ruin/ice-a', 7, 9, 1, 1], ['ruin/ice-a', 13, 8, 1, 1], ['ruin/ice-a', 4, 7, 1, 1],
       ['ruin/ice-a', 5, 12, 1, 1], ['ruin/ice-a', 10, 2, 1, 1], ['ruin/i-tusk', 10, 11, 1, 1],
+      ['land/dr-frostblock', 7, 10, 1, 1],
     ],
     spots: [
       { id: 'bridge', x: 9, y: 7, stand: [9, 8], face: 'NE' },
       { id: 'core', x: 13, y: 4, stand: [13, 5], face: 'NE' },
       { id: 'ledge', x: 8, y: 10, stand: [8, 11], face: 'NE' },
       { id: 'tusk', x: 10, y: 11, stand: [10, 10], face: 'SW' },
+      { id: 'event-core', x: 13, y: 10, stand: [13, 9], face: 'SW' }, // 빙벽
+      { id: 'event-tusk', x: 11, y: 11, stand: [11, 10], face: 'SW' }, // 고드름
+      { id: 'event-ledge', x: 7, y: 10, stand: [7, 11], face: 'NE' }, // 빙판
+      { id: 'event-bridge', x: 5, y: 3, stand: [5, 4], face: 'NE' }, // 기포 행렬
     ],
   },
   lm_camp: {
@@ -123,12 +136,18 @@ export const GLACIER_ROOMS = {
       ['ruin/ice-a', 14, 5, 1, 1], ['ruin/ice-a', 15, 7, 1, 1], ['ruin/ice-a', 4, 5, 1, 1],
       ['ruin/ice-a', 9, 1, 1, 1], ['ruin/ice-b', 12, 12, 1, 1], ['ruin/ice-b', 7, 11, 1, 1],
       ['ruin/ice-b', 0, 9, 1, 1],
+      ['land/dr-gold-chest', 13, 7, 1, 1],
+      ['ruin/i-spike', 6, 6, 1, 1],
     ],
     spots: [
       { id: 'tent', x: 8, y: 6, stand: [8, 7], face: 'NE' },
       { id: 'sled', x: 13, y: 9, stand: [13, 8], face: 'SW' },
       { id: 'drill', x: 5, y: 10, stand: [5, 9], face: 'SW' },
       { id: 'campseat', x: 8, y: 9, stand: [9, 9], face: 'NW' },
+      { id: 'event-drill', x: 5, y: 12, stand: [5, 11], face: 'SW' }, // 얼음 조각
+      { id: 'event-sled', x: 13, y: 7, stand: [14, 7], face: 'NW' }, // 얼음에 갇힌 금화
+      { id: 'event-campseat', x: 7, y: 11, stand: [8, 11], face: 'NW' }, // 포개진 손
+      { id: 'event-tent', x: 6, y: 6, stand: [6, 7], face: 'NE' }, // 자라는 얼음
     ],
   },
 } satisfies Record<string, RoomDef>;

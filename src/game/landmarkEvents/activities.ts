@@ -1,5 +1,10 @@
+import { element } from '../../ui/dom';
+import type { Modal } from '../../ui/modal';
+import type { Hand } from '../../net/landmarkEvents';
+import type { Reveal } from './reveal';
+import { Coach, HandShow } from './coach';
+
 import { spriteUrl } from '../../art/sprites';
-import { fishIcon } from '../../art/fishArt';
 import { sound } from '../../sound/engine';
 import { supabase } from '../../net/supabase';
 
@@ -448,175 +453,496 @@ export function mechanism(site: string, b: Board): Device {
   };
 }
 
-export function activity(site:string,b:Board): Painter {
-  const {ctx,canvas,icon,line,finish}=b;
-  const {draw,tap,drag}=mechanics(site,b);
-  let t=0, progress=0;
-  const mark=()=>{ if(++progress===4) finish(); };
-  let update: Painter;
-  if (site==='old') {
-    const sheet=art(import.meta.env.BASE_URL+'landmark-events/hands.webp');
-    const colors=['#ba543c','#e6ab64','#f1d6b6','#765537','#5e7681','#463338'];
-    const imprint=document.createElement('canvas');
-    imprint.width=imprint.height=96;
-    const pen=imprint.getContext('2d')!;
-    let wall: number[][]=[], shape=0, pigment=0, busy=false;
-    const stamp=async(write=false)=>{
-      if(busy)return;
-      busy=true;
-      const {data,error}=await supabase.rpc('landmark_wall',write?{p_shape:shape,p_pigment:pigment}:{});
-      busy=false;
-      if(error||!Array.isArray(data))return;
-      wall=data;
-      if(write){sound.play('strike_gather');finish();}
-    };
-    void stamp();
-    const hand=(i:number,color:number,x:number,y:number,w:number)=>{
-      if(!sheet.naturalWidth)return;
-      pen.clearRect(0,0,96,96);
-      pen.drawImage(sheet,i%2*96,Math.floor(i/2)*96,96,96,0,0,96,96);
-      pen.globalCompositeOperation='source-in';
-      pen.fillStyle=colors[color];
-      pen.fillRect(0,0,96,96);
-      pen.globalCompositeOperation='source-over';
-      ctx.drawImage(imprint,x-w/2,y-w/2,w,w);
-    };
-    tap((x,y)=>{
-      if(y>100) pigment=Math.max(0,Math.min(5,Math.floor((x+60)/20)));
-      else if(y>57)shape=(shape+1)%4;
-      else void stamp(true);
-    });
-    update=()=>{
-      wall.forEach(([i,c],j)=>hand(i,c,(j%4-1.5)*30,Math.floor(j/4)*29-115,32));
-      hand(shape,pigment,0,80,42);
-      colors.forEach((_,i)=>hand(shape,i,(i-2.5)*20,124,i===pigment?30:18));
-    };
-  } else if (['geode','castle','pagoda','bone'].includes(site)) {
-    const keys = site==='castle'?7:site==='geode'?5:3;
-    const strikes = Array(keys).fill(-10) as number[];
-    const voice = site==='pagoda' ? 'trip_drum' : site==='bone' ? 'sk_ray' : site==='geode' ? 'level_tick' : 'sk_cup';
-    const pitches = [0,2,4,5,7,9,11];
-    tap(x=>{
-      const i=Math.min(keys-1,Math.max(0,Math.floor((x/canvas.width+.5)*keys)));
-      strikes[i]=t;
-      sound.play(voice,{ rate: 2 ** ((pitches[i] - 5) / 12) });
-      mark();
-    });
-    update=()=>{
-      strikes.forEach((time,i)=>{
-        const x=((i+.5)/keys-.5)*canvas.width, age=t-time;
-        if(site!=='castle')draw(i,x,28+Math.sin(i)*14,Math.min(canvas.width/keys,52),age<1?Math.sin(age*15)*.25:0);
-        if(age<1.7){
-          ctx.globalAlpha=1-age/1.7;
-          icon(0,[x,42-age*74],52);
-          ctx.globalAlpha=1;
-        }
-      });
-    };
-  } else if (['hill','cape','snow','cliff','mist'].includes(site)) {
-    let x=site==='cape' ? -52 : 0,y=85;
-    const guide:XY[] = site==='cape' ? [[-46,46],[-20,14],[40,-13],[37,-87]] :
-      site==='cliff' ? [[-52,18],[-30,-65],[15,-78],[49,-45]] : [[38,52],[-43,12],[18,-32],[-12,-91]];
-    const boat=art(spriteUrl('land/k-boat'));
-    let aim:XY=[x,y];
-    drag((u,v)=>{aim=[u,v];});
-    update=()=>{
-      const dx=aim[0]-x,dy=aim[1]-y;
-      const speed=site==='cape' ? .62 : site==='snow' ? 2.5 : 1.1;
-      const fraction=Math.min(.21,speed / Math.max(1,Math.hypot(dx,dy)));
-      x+=dx*fraction;
-      y+=dy*fraction;
-      if (site==='cape'){
-        ctx.fillStyle='#ffe6a858';ctx.beginPath();ctx.moveTo(canvas.width*.31,-124);ctx.lineTo(aim[0]-19,aim[1]);ctx.lineTo(aim[0]+19,aim[1]);ctx.fill();
-        if(boat.naturalWidth)ctx.drawImage(boat,x-20,y-12,40,24);
-      } else {
-        if (site==='cliff') line([0,-160],[x,y]);
-        draw(0,x,y,39,(aim[0]-x)*.01);
-      }
-      const [a,c]=guide[progress%4];
-      icon(0,[a,c],32+Math.sin(t*3)*4);
-      if(Math.hypot(x-a,y-c)<15){mark();sound.play('pickup');}
-    };
-  } else if (site==='train') {
-    let seat=0;
-    tap(x=>{ seat=x<0?-1:1;sound.play('sit'); });
-    const scenes=['lake','maple','snow'].map(id=>art(import.meta.env.BASE_URL+'landmark-events/'+id+'.webp'));
-    update=()=>{
-      const n=Math.floor(t/11)%3;
-      const img=scenes[n];
-      if(img.naturalWidth){
-        ctx.globalAlpha=Math.min(1,(t%11)*2,(11-t%11)*2);
-        const edge=(img.width-img.height*.7)*(seat>0?1-t%11/11:t%11/11);
-        ctx.drawImage(img,edge,img.height*.26,img.height*.7,img.height*.46,-canvas.width*.37,-74,canvas.width*.74,128);
-        ctx.globalAlpha=1;
-      }
-      if(t>=32 && progress===0){progress++;finish();}
-    };
-  } else if (['tree','mush','tea','volcano','wind'].includes(site)) {
-    let heat=0, action=-2, tended=false;
-    tap(x=>{
-      tended=true;
-      heat=Math.max(-50,Math.min(50,heat+(x>0?14:-14)));
-      sound.play(x<0?'sk_pour':'plant');
-    });
-    update=()=>{
-      const target=32*Math.sin(t*.45);
-      heat*=.989;
-      icon(2,[target,90],36);
-      icon(0,[heat,90],23);
-      draw(Math.min(4,progress),0,-5,38+Math.min(60,progress*12),Math.sin(t)*.15);
-      if(tended && Math.abs(heat-target)<8 && t-action>6) {
-        action=t;
-        mark();
-        tended=false;
-        sound.play('plant');
-      }
-    };
-  } else if (site==='ice') {
-    let cut=0;
-    const facets:XY[]=[[-34,28],[-43,-12],[-21,-60],[24,-55],[48,1],[26,45],[-11,64]];
-    const polish=(x:number,y:number)=>{
-      const p=facets[cut%facets.length];
-      if (Math.hypot(x-p[0],y-p[1])>20) return;
-      sound.play('strike_stone');
-      if (++cut===facets.length) finish();
-    };
-    drag(polish);
-    update=()=>{
-      for(let i=0;i<Math.min(cut,facets.length);i++){
-        const p=facets[i];
-        icon(0,p,18);
-        if (i) line(facets[i-1],p,'#9cf4ff');
-      }
-      if (cut>=facets.length){
-        line(facets[0],facets[facets.length-1],'#9cf4ff');
-        icon(0,[0,0],64+14*Math.sin(t*3));
-      } else icon(2,facets[cut],31+4*Math.sin(t*4));
-    };
-  } else if (['coral','lake'].includes(site)) {
-    const fish=fishIcon(site==='coral'?'sweetfish':'mandarin_fish');
-    let hook:XY=[0,122], last=-3;
-    drag((x,y)=>{hook=[x,y];});
-    update=()=>{
-      const x=Math.sin(t*.8)*54,y=Math.sin(t*1.7)*73;
-      if(t-last>1){
-        ctx.drawImage(fish,x-21,y-12,42,24);
-        if(Math.hypot(hook[0]-x,hook[1]-y)<17){last=t;sound.play('fish_bite');mark();}
-      }
-      if(site==='lake')line([0,-155],hook);
-      icon(3,hook,site==='lake'?15:40);
-    };
-  } else {
-    const placed:XY[]=[];
-    tap((x,y)=>{
-      placed.push([x,y]); if(placed.length>24)placed.shift();
-      mark();sound.play('strike_gather');
-    });
-    update=()=>placed.forEach(([x,y],i)=>{
-      const float=site==='white'?Math.sin(t+i)*5:0;
-      draw(i,x+float,y,site==='buried'?27:42,i*.61+float*.1);
+const results: Record<string,string> = {
+  old:'벽에 손자국이 남는다. 다른 사람에게도 보인다.',
+  sky:'별들이 이어져 별자리가 된다.',
+  castle:'오르간 소리가 성 안에 울린다.',
+  bone:'피리 소리가 골짜기에 울린다.',
+  pagoda:'대나무 사이로 장단이 울린다.',
+  geode:'수정이 울리며 빛난다.',
+};
 
-    });
+type Stroke = [Hand['do'], Reveal, string, string, ...XY[]];
+type Play = {
+  box: HTMLElement;
+  signal: AbortSignal;
+  done: () => void;
+};
+
+/** 한 걸음마다 그림과 함께 그 걸음의 손, 입력, 시계를 걷는다. */
+function guide(parent: HTMLElement, signal: AbortSignal) {
+  const hand = new HandShow(parent);
+  let help: () => void;
+  const coach = new Coach(parent, '', '', 0, () => help());
+  const title = parent.querySelector<HTMLElement>('.act-how-text')!;
+  const timer = window.setInterval(() => coach.tick(performance.now()), 500);
+  const stop = () => {
+    clearInterval(timer);
+    window.removeEventListener('resize', point);
+    hand.hide();
+    coach.done();
+  };
+  signal.addEventListener('abort', stop, { once:true });
+  let next: HTMLElement, end: HTMLElement | undefined;
+  const center = (el: HTMLElement): XY => {
+    const r = el.getBoundingClientRect(), p = parent.getBoundingClientRect();
+    return [r.left-p.left+r.width/2,r.top-p.top+r.height/2];
+  };
+  const point = () => {
+    hand.play({ kind:end ? 'drag' : 'tap', at:center(next), to:end && center(end) });
+  };
+  const step = (how: string, verb: string, target: HTMLElement, action = () => target.click(), to?: HTMLElement) => {
+    title.textContent = how;
+    coach.button.disabled = false;
+    coach.button.textContent = verb;
+    help = action;
+    next = target;
+    end = to;
+    point();
+  };
+  window.addEventListener('resize', point);
+  return { coach, step, stop };
+}
+
+/** 모든 그림은 놀이를 열 때만 불러온다. 한 화면에 동시에 쓰는 것은 앞뒤 두 장이다. */
+export function playActivity(site: string, modal: Modal, signal: AbortSignal, storage: string, links: [XY,XY][], finish: (result: string) => void) {
+  const { box } = modal;
+  box.classList.add('lm-painting','lm-play');
+  const close = element('lm-close', box, 'button');
+  close.textContent = '×';
+  close.setAttribute('aria-label','닫기');
+  close.onclick = () => modal.close();
+  const base = import.meta.env.BASE_URL + 'landmark-events/';
+  const loading = element('lm-view lm-loading', box);
+  loading.style.backgroundImage = 'url(' + base + site + '-play.webp)';
+  const round = new AbortController();
+  signal.addEventListener('abort', () => round.abort(), { once:true });
+  const toy = site in instruments || site === 'sky' || site === 'old';
+  const choice = picks[site], sequence = sequences[site];
+  let result = results[site] ?? sequence?.result;
+  const done = () => {
+    if (signal.aborted || box.classList.contains('lm-ended')) return;
+    box.classList.add('lm-ended');
+    finish(result);
+    box.querySelector<HTMLElement>('.act-tale')?.addEventListener('click', () => modal.close());
+    if (!toy) {
+      box.addEventListener('pointerdown', () => {
+        box.onclick = () => modal.close();
+      }, { once:true, signal });
+    }
+  };
+  const load = async (name: string) => {
+    const image = new Image();
+    image.src = base + 'play/' + site + '-' + name + '.webp';
+    await image.decode();
+    return image;
+  };
+  const begin = async () => {
+    // 안개와 등대는 그림의 먼 곳을 먼저 밝히고 가까운 곳을 마저 드러낸다.
+    const horizon = site === 'mist' ? 45 : site === 'cape' ? 24 : 0;
+    const names = toy ? ['0'] : site === 'tea' ? ['0','green','rose'] :
+      choice || horizon ? ['0','1'] : ['0','1','2'];
+    const [front, ...backs] = await Promise.all(names.map(load));
+    if (signal.aborted) return;
+    const photo = element('lm-view play-photo', box);
+    photo.style.backgroundImage = 'url(' + front.src + ')';
+    loading.remove();
+    const play = { box, signal:round.signal, done };
+    if (site === 'old') return wall(play);
+    if (site === 'sky') return stars(play,storage,links);
+    if (site in instruments) return instrument(play,photo,site as keyof typeof instruments);
+    const { handle } = await import('../landmarkGuests/hand');
+    if (signal.aborted) return;
+    let stroke: AbortController | undefined;
+    const perform = (before: HTMLImageElement, after: HTMLImageElement, [kind,direction,how,button,...at]: Stroke, next = done) => {
+      round.abort();
+      stroke?.abort();
+      stroke = new AbortController();
+      box.replaceChildren(close);
+      box.classList.toggle('play-last',next === done);
+      box.classList.add('play-pair');
+      handle({ do:kind, spot:'', button, how, at }, { front:before, back:after, parts:[] },
+        { modal, signal:stroke.signal, direction, done:() => { if (!signal.aborted) next(); } });
+    };
+    signal.addEventListener('abort', () => stroke?.abort(), { once:true });
+    if (choice) {
+      pick(play,photo,choice,i => {
+        result = typeof choice.result === 'string' ? choice.result : choice.result[i];
+        perform(front,backs[i] ?? backs[0],choice.last(i));
+      });
+    } else {
+      if (horizon) {
+        box.style.setProperty('--horizon',horizon+'%');
+        box.style.setProperty('--far','url('+backs[0].src+')');
+        box.classList.add('play-distance');
+      }
+      perform(front,backs[0],sequence.first,() => {
+        if (horizon) perform(front,backs[0],sequence.last);
+        else perform(backs[0],backs[1],sequence.last);
+      });
+    }
+  };
+  void begin().catch(() => {
+    if (signal.aborted) return;
+    loading.remove();
+    element('lm-line',box).textContent = '그림을 불러오지 못했습니다.';
+  });
+}
+
+function table(photo: HTMLElement) {
+  const backdrop = photo.cloneNode(false) as HTMLElement;
+  backdrop.classList.add('play-fill');
+  photo.before(backdrop);
+  photo.classList.add('play-table');
+}
+
+/** 두 장면을 잇는 손짓. 첫 손짓이 끝난 그림에서 다음 손짓을 시작한다. */
+type Sequence = { first: Stroke; last: Stroke; result: string };
+const sequences: Record<string,Sequence> = {
+  mist: {
+    first:['rub','out','안개를 문질러 걷으세요','안개 걷기',[.5,.28]],
+    last:['pull','right','종이에 산을 그리세요','산 그리기',[.39,.65],[.6,.65]],
+    result:'두루마리에 산봉우리가 그려진다.',
+  },
+  cape: {
+    first:['hold','out','등대를 꾹 누르세요','등대 켜기',[.71,.15]],
+    last:['pull','up','배를 항구로 올리세요','항구로 안내하기',[.5,.76],[.54,.29]],
+    result:'불빛을 따라 배가 항구에 닿는다.',
+  },
+  train: {
+    first:['page','left','창밖을 왼쪽으로 미세요','다음 역으로',[.6,.48],[.4,.48]],
+    last:['page','right','창밖을 오른쪽으로 미세요','마지막 역으로',[.4,.48],[.6,.48]],
+    result:'눈 덮인 마지막 역에 닿는다.',
+  },
+  hill: {
+    first:['pull','right','왼쪽 문을 안으로 미세요','왼쪽 문 닫기',[.31,.72],[.47,.68]],
+    last:['pull','left','오른쪽 문을 안으로 미세요','오른쪽 문 닫기',[.66,.71],[.5,.66]],
+    result:'양들이 울타리 안에 모인다.',
+  },
+  wind: {
+    first:['rub','down','가루를 문질러 거르세요','가루 거르기',[.5,.49]],
+    last:['hold','out','가루를 꾹 눌러 반죽하세요','반죽하기',[.5,.57]],
+    result:'반죽이 봉긋하게 부풀어 오른다.',
+  },
+  tree: {
+    first:['pull','down','씨앗에 물을 떨어뜨리세요','물 주기',[.51,.46],[.51,.63]],
+    last:['pull','up','새싹을 빛 쪽으로 당기세요','새싹 키우기',[.51,.58],[.62,.27]],
+    result:'햇빛을 받은 새싹이 묘목으로 자란다.',
+  },
+  mush: {
+    first:['pour','right','버섯을 솥에 쏟으세요','버섯 넣기',[.29,.5],[.49,.51]],
+    last:['pull','left','장작을 왼쪽으로 빼세요','불 줄이기',[.49,.76],[.31,.77]],
+    result:'약한 불에 버섯 수프가 익는다.',
+  },
+  volcano: {
+    first:['hold','out','관을 꾹 누르세요','유리 불기',[.5,.67]],
+    last:['turn','up','유리를 둥글게 돌리세요','병 빚기',[.5,.46]],
+    result:'유리병에 나선 무늬가 생긴다.',
+  },
+};
+
+type Target = [string,number,number,number,number?];
+type Pick = {
+  how: string;
+  verb: string;
+  fit?: number;
+  targets: Target[];
+  last: (index: number) => Stroke;
+  result: string | string[];
+};
+/** 고르는 물건은 원화 위의 해당 자리 전체가 단추다. 폭과 높이도 원화에 대한 비율이다. */
+const picks: Record<string,Pick> = {
+  tea: {
+    how:'찻잎이나 꽃잎을 고르세요', verb:'찻잎 고르기',
+    targets:[['찻잎',.327,.67,.28,.28],['장미꽃잎',.675,.67,.28,.28]],
+    last:i => ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]],
+    result:['맑은 초록빛 찻물이 우러난다.','찻물이 장밋빛으로 물든다.'],
+  },
+  maple: {
+    how:'천에 찍을 잎을 고르세요', verb:'잎 고르기', fit:204,
+    targets:[['은행잎',.39,.71,.11],['단풍잎',.505,.71,.11],['참나무 잎',.618,.71,.11]],
+    last:i => ['pull','up','잎을 천 위로 올리세요','잎 찍기',[.39+.114*i,.7],[.5,.4]],
+    result:['노란 은행잎 무늬가 찍힌다.','붉은 단풍잎 무늬가 찍힌다.','주황빛 참나무 잎 무늬가 찍힌다.'],
+  },
+  buried: {
+    how:'모래 색을 고르세요', verb:'모래 고르기', fit:102,
+    targets:[['청록색 모래',.105,.69,.18,.21],['보라색 모래',.877,.68,.19,.22]],
+    last:i => ['pour','up','모래를 병 안에 부으세요','모래 붓기',[i ? .65:.35,.68],[.5,.23]],
+    result:['청록색 모래가 다른 빛깔과 층을 이룬다.','보라색 모래가 다른 빛깔과 층을 이룬다.'],
+  },
+  snow: {
+    how:'썰매가 갈 길을 고르세요', verb:'왼쪽 길 고르기', fit:145,
+    targets:[['왼쪽 길',.3,.59,.21,.22],['오른쪽 길',.7,.59,.21,.22]],
+    last:i => ['pull','up',i ? '오른쪽 길로 미세요' : '왼쪽 길로 미세요','썰매 타기',[i ? .63:.37,.8],[i ? .75:.25,.5]],
+    result:['왼쪽 길 끝에 얼어붙은 호수가 보인다.','오른쪽 길 끝에 호숫가 오두막이 보인다.'],
+  },
+  white: {
+    how:'연꽃을 고르세요', verb:'꽃 고르기', fit:118,
+    targets:[['왼쪽 연꽃',.23,.16,.15],['오른쪽 연꽃',.76,.79,.15]],
+    last:i => ['pull',i ? 'left':'right','연꽃을 가운데로 미세요','꽃 모으기',[i ? .71:.29,i ? .75:.23],[.5,.5]],
+    result:'연꽃과 꽃잎이 둥글게 모인다.',
+  },
+  coral: {
+    how:'뜰채 속 새우를 누르세요', verb:'새우 살피기', fit:165,
+    targets:[['줄무늬 새우',.5,.5,.26,.33]],
+    last:() => ['pour','right','뜰채를 오른쪽으로 미세요','새우 놓아주기',[.46,.66],[.65,.51]],
+    result:'줄무늬 새우가 산호 사이로 헤엄친다.',
+  },
+  ice: {
+    how:'얼음 위의 끌을 집으세요', verb:'끌 집기', fit:170,
+    targets:[['끌',.44,.27,.2,.15]],
+    last:() => ['pull','down','끌로 얼음을 깎아 내리세요','얼음 깎기',[.48,.29],[.53,.74]],
+    result:'얼음 돌고래를 통과한 빛이 무지개로 퍼진다.',
+  },
+  cliff: {
+    how:'매달린 바구니를 잡으세요', verb:'바구니 잡기',
+    targets:[['짐바구니',.5,.55,.27,.34]],
+    last:() => ['pull','right','짐을 오른쪽으로 미세요','짐 건네기',[.5,.54],[.68,.55]],
+    result:'짐이 건너편 발판에 무사히 닿는다.',
+  },
+  lake: {
+    how:'낚시찌를 잡으세요', verb:'찌 잡기', fit:175,
+    targets:[['낚시찌',.49,.47,.13]],
+    last:() => ['pull','up','줄을 왼쪽 위로 채세요','낚아채기',[.49,.47],[.36,.22]],
+    result:'금빛 비늘을 번뜩이며 물고기가 뛰어오른다.',
+  },
+  wreck: {
+    how:'물고기를 누르세요', verb:'바늘 내리기', fit:155,
+    targets:[['물고기',.48,.59,.49,.25]],
+    last:() => ['pull','up','바늘을 위로 당기세요','건져 올리기',[.51,.55],[.51,.22]],
+    result:'물고기가 줄에 매달려 물 위로 올라온다.',
+  },
+};
+
+function pick({ box, signal }: Play, photo: HTMLElement, choice: Pick, choose: (index: number) => void) {
+  table(photo);
+  photo.style.setProperty('--fit',(choice.fit ?? 130)+'vw');
+  const buttons = choice.targets.map(([label,x,y,w,h],i) => {
+    const button = element('play-dish',photo,'button');
+    button.style.left = x*100+'%';
+    button.style.top = y*100+'%';
+    button.style.width = w*100+'%';
+    button.style.height = (h ?? w*1.6)*100+'%';
+    button.setAttribute('aria-label',label);
+    button.onclick = () => { sound.play('pickup'); choose(i); };
+    return button;
+  });
+  const { step } = guide(box,signal);
+  step(choice.how,choice.verb,buttons[0]);
+}
+
+const pigments = ['#ab3523','#ffb742','#ffe5b8','#784424','#73b6c8','#37232b'];
+function imprint(parent: HTMLElement, shape: number, color: number) {
+  const mark = element('play-print',parent);
+  mark.style.maskPosition = (shape%2)*100 + '% ' + Math.floor(shape/2)*100 + '%';
+  mark.style.backgroundColor = pigments[color];
+  return mark;
+}
+
+function wall({ box, signal, done }: Play) {
+  const field = element('play-wall',box);
+  const marks = element('play-others',field);
+  const slot = element('play-slot',field,'button') as HTMLButtonElement;
+  slot.setAttribute('aria-label','손도장 찍을 자리');
+  const palette = element('play-palette',box);
+  const shapes = element('play-shapes',palette);
+  const colors = element('play-colors',palette);
+  const { coach, step, stop } = guide(box,signal);
+  let shape = 0, pigment = 2, phase = 0, busy = false;
+  const show = (prints: number[][]) => {
+    marks.replaceChildren();
+    for (const [i,[s,c]] of prints.entries()) {
+      const mark = imprint(marks,s,c);
+      mark.style.transform = 'rotate(' + (i*37%35-17) + 'deg)';
+    }
+  };
+  void supabase.rpc('landmark_wall').then(({data}) => {
+    if (!signal.aborted && !busy && Array.isArray(data)) show(data);
+  });
+  const select = () => {
+    slot.replaceChildren();
+    imprint(slot,shape,pigment);
+    [...shapes.children].forEach((el,i) => el.setAttribute('aria-pressed',String(shape===i)));
+    [...colors.children].forEach((el,i) => el.setAttribute('aria-pressed',String(pigment===i)));
+    coach.progress(phase/3);
+    if (!phase) step('손 모양을 고르세요','모양 고르기',shapes.children[shape] as HTMLElement);
+    else if (phase===1) step('물감 색을 고르세요','색 고르기',colors.children[pigment] as HTMLElement);
+    else step('점선 안에 찍으세요','손도장 찍기',slot);
+  };
+  for (let i=0;i<4;i++) {
+    const button = element('play-shape',shapes,'button');
+    button.setAttribute('aria-label','손 모양 ' + (i+1));
+    imprint(button,i,2);
+    button.onclick = () => {
+      if (busy) return;
+      sound.play('switch_on');
+      shape=i;
+      phase=Math.max(phase,1);
+      select();
+    };
   }
-  return time=>{t=time;update(t);};
+  ['빨강','노랑','상아','갈색','하늘','먹색'].forEach((label,i) => {
+    const button = element('play-color',colors,'button');
+    button.setAttribute('aria-label',label);
+    button.style.setProperty('--pigment',pigments[i]);
+    button.onclick = () => {
+      if (busy) return;
+      sound.play('switch_on');
+      pigment=i;
+      phase=2;
+      select();
+    };
+  });
+  slot.onclick = async () => {
+    if (busy) return;
+    busy = true;
+    coach.button.disabled = true;
+    const {data,error} = await supabase.rpc('landmark_wall',{ p_shape:shape,p_pigment:pigment });
+    if (signal.aborted) return;
+    if (error || !Array.isArray(data) || !data.length) {
+      busy=false;
+      step('점선 안에 다시 찍어 주세요','다시 찍기',slot);
+      return;
+    }
+    // 서버가 보낸 첫 도장이 내 것이다. 서버에는 자리 정보가 없다.
+    show(data.slice(1));
+    slot.replaceChildren();
+    imprint(slot,data[0][0],data[0][1]);
+    slot.disabled=true;
+    palette.remove();
+    sound.play('strike_gather');
+    coach.progress(1);
+    stop();
+    done();
+  };
+  select();
+}
+
+/** 그림의 건반, 구멍, 종 위에 투명한 타건 영역을 놓는다. 네 번을 채워도 계속 칠 수 있다. */
+const instruments = {
+  castle: { name:'건반', voice:'sk_cup', count:7, gap:8.25, y:68, height:34 },
+  bone:   { name:'구멍', voice:'sk_ray', count:5, gap:7.9, y:46, height:16 },
+  geode:  { name:'수정', voice:'level_tick', count:5, gap:10, y:46, height:35 },
+  pagoda: { name:'통과 종', voice:'trip_drum', count:3, gap:17, y:51, height:43 },
+} as const;
+
+function instrument({ box, signal, done }: Play, photo: HTMLElement, site: keyof typeof instruments) {
+  const { name, voice, count, gap, y, height } = instruments[site];
+  table(photo);
+  photo.style.setProperty('--fit', Math.min(175, 96/(count*gap)*100) + 'vw');
+  const { coach, step, stop } = guide(box, signal);
+  const pitches = [0,2,4,5,7,9,11];
+  let hits = 0;
+  const keys = Array.from({ length:count }, (_,i) => {
+    const key = element('play-key', photo, 'button');
+    key.setAttribute('aria-label', name+' '+(i+1));
+    key.style.left = 50+(i-(count-1)/2)*gap+'%';
+    key.style.top = y+'%';
+    key.style.width = gap+'%';
+    key.style.height = height+'%';
+    const hit = () => {
+      sound.play(voice, { rate:2 ** ((pitches[i]-5)/12) });
+      key.classList.add('played');
+      key.getAnimations().forEach(a => a.cancel());
+      key.animate([{ opacity:1, backgroundColor:'#fff4bcbe' },{ opacity:1, backgroundColor:'transparent' }], { duration:540 });
+      if (hits >= 4) return;
+      coach.progress(++hits/4);
+      if (hits < 4) hint();
+      else { stop(); done(); }
+    };
+    key.onpointerdown = hit;
+    key.onclick = e => { if (!e.detail) hit(); };
+    return key;
+  });
+  const hint = () => {
+    const target = keys[hits % count];
+    step(name + (site === 'bone' ? '을 누르세요' : '을 치세요') + ' · ' + (4-hits) + '번',
+      site === 'bone' ? '피리 불기' : '소리 내기', target);
+  };
+  hint();
+}
+
+/** 방의 천장에 다시 그릴 수 있게 예전 별 좌표를 그대로 저장한다. */
+function stars({ box, signal, done }: Play, storage: string, links: [XY,XY][]) {
+  const sky = element('play-sky', box);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','-56 -105 112 210');
+  svg.setAttribute('preserveAspectRatio','none');
+  sky.append(svg);
+  const points = Array.from({length:22}, (_,i): XY => [Math.sin(i*17)*56, (i*67%211)-105])
+    .filter((_,i) => ![1,13,18].includes(i));
+  const buttons = points.map(([x,y],i) => {
+    const button = element('play-star', sky, 'button');
+    button.style.left = 50+x/1.12+'%';
+    button.style.top = 50+y/2.1+'%';
+    button.setAttribute('aria-label','별 '+(i+1));
+    return button;
+  });
+  const { coach, step, stop } = guide(box,signal);
+  const same = (a: XY,b: XY) => Math.hypot(a[0]-b[0],a[1]-b[1]) < .01;
+  const find = (a: XY,b: XY) => links.findIndex(([p,q]) => same(p,a)&&same(q,b) || same(p,b)&&same(q,a));
+  const line = (a: XY,b: XY) => {
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d','M'+a+'L'+b);
+    path.setAttribute('vector-effect','non-scaling-stroke');
+    svg.append(path);
+    return path;
+  };
+  let finished = false;
+  const draw = () => {
+    svg.replaceChildren();
+    links.forEach(([a,b]) => line(a,b));
+    if (finished) return;
+    coach.progress(Math.min(links.length,3)/3);
+    const route = [3,9,17,1,4,6];
+    const i = route.findIndex((n,i) => i>0 && find(points[route[i-1]],points[n])<0);
+    const a = route[i>0 ? i-1 : 0], b = route[i>0 ? i : 1];
+    step('별을 이으세요 · '+Math.max(1,3-links.length)+'번','별 잇기',buttons[a],() => connect(a,b),buttons[b]);
+  };
+  const connect = (start: number, end: number) => {
+    const a = points[start], b = points[end];
+    const i = find(a,b);
+    if (i >= 0) links.splice(i,1);
+    else if (links.length < 79) links.push([a,b]);
+    sound.play('pickup');
+    try { localStorage.setItem(storage,JSON.stringify(links)); } catch { /* 이 창에서만 */ }
+    if (!finished && links.length >= 3) {
+      finished = true;
+      stop();
+      done();
+    }
+    draw();
+  };
+  let drag: { id:number; start:number; trail:Element } | undefined;
+  const point = (e: PointerEvent): XY => {
+    const r = sky.getBoundingClientRect();
+    return [(e.clientX-r.left)/r.width*112-56,(e.clientY-r.top)/r.height*210-105];
+  };
+  const closest = (e: PointerEvent) => {
+    let near = -1, best = 34;
+    buttons.forEach((button,i) => {
+      const r = button.getBoundingClientRect();
+      const d = Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+      if (d < best) { best = d; near = i; }
+    });
+    return near;
+  };
+  sky.onpointerdown = e => {
+    const start = closest(e);
+    if (drag || start < 0) return;
+    sky.setPointerCapture(e.pointerId);
+    drag = { id:e.pointerId, start, trail:line(points[start],point(e)) };
+  };
+  sky.onpointermove = e => {
+    if (drag?.id === e.pointerId) drag.trail.setAttribute('d','M'+points[drag.start]+'L'+point(e));
+  };
+  sky.onlostpointercapture = sky.onpointerup = e => {
+    if (drag?.id !== e.pointerId) return;
+    const { start, trail } = drag;
+    drag = undefined;
+    trail.remove();
+    const end = closest(e);
+    if (e.type === 'pointerup' && end >= 0 && start !== end) connect(start,end);
+  };
+  draw();
 }

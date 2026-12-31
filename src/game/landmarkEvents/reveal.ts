@@ -44,7 +44,8 @@ export function reveal(parent: HTMLElement, url: string, direction?: Reveal) {
     mask.style.maskImage = 'linear-gradient(to ' + (direction === 'up' ? 'top' : direction === 'down' ? 'bottom' : direction) + ',black 96%,transparent)';
     // 처음과 마지막에 바깥 여백을 걷어 내고, 그 사이에는 손짓을 따라간다.
     frames = t => {
-      const at = t > 1 ? last+(size-last)*(t-1) : t < .16 ? first+(from-first)*t/.16 : t > .84 ? to+(last-to)*(t-.84)/.16 : from+(to-from)*(t-.16)/.68;
+      const at = t > 1 ? last+(size-last)*(t-1) : to <= from ? first+(last-first)*t :
+        t < .16 ? first+(from-first)*t/.16 : t > .84 ? to+(last-to)*(t-.84)/.16 : from+(to-from)*(t-.16)/.68;
       const offset = sign*(at-size);
       return [shift + offset + 'px)', shift + -offset + 'px)'];
     };

@@ -36,6 +36,10 @@ export const LAKESIDE_ROOMS = {
       ['kroom/barrel', 17, 13, 1, 1], ['kroom/barrel', 17, 14, 1, 1], ['kroom/barrel', 16, 14, 1, 1],
       ['kroom/barrel', 10, 1, 1, 1], ['land/n-dory', 12, 0, 2, 1], ['city/ln-r-bookpile', 4, 13, 1, 1],
       ['city/lm-shelf-0', 1, 10, 2, 1], ['city/lm-shelf-0', 1, 14, 2, 1], ['land/k-net', 4, 1, 3, 1],
+      ['city/dr-glass', 0, 0, 2, 1],
+      ['city/dr-windowseat', 9, 15, 2, 1],
+      ['city/rg-r-lens', 10, 8, 1, 1],
+      ['ruin/w-reel', 0, 12, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_1', 11, 6], ['rd_chair_wood_1', 13, 6], ['rd_chair_wood_1', 12, 10],
@@ -57,6 +61,11 @@ export const LAKESIDE_ROOMS = {
       { id: 'find-1', x: 15, y: 6, stand: [15, 7], face: 'NE' },
       { id: 'find-2', x: 8, y: 11, stand: [8, 12], face: 'NE' },
       { id: 'find-3', x: 9, y: 4, stand: [9, 3], face: 'SW' },
+      { id: 'event-cooler', x: 0, y: 0, stand: [0, 1], face: 'NE' }, // 물안개
+      { id: 'event-npc-2', x: 10, y: 15, stand: [11, 15], face: 'NW' }, // 창가의 물새
+      { id: 'event-chart', x: 10, y: 8, stand: [10, 9], face: 'NE' }, // 물안경
+      { id: 'event-work', x: 0, y: 12, stand: [0, 13], face: 'NE' }, // 릴
+      { id: 'event-bench', x: 13, y: 1, stand: [13, 2], face: 'NE' }, // 나란한 두 찌
     ],
   },
   lm_fishing: {
@@ -92,6 +101,8 @@ export const LAKESIDE_ROOMS = {
       ['city/pk-r-buoys', 14, 8, 1, 1], ['city/pk-r-cooler', 3, 10, 1, 1], ['kroom/barrel', 14, 3, 1, 1],
       ['kroom/barrel', 15, 3, 1, 1], ['kroom/barrel', 14, 4, 1, 1], ['ruin/n-bollard', 7, 6, 1, 1],
       ['ruin/n-bollard', 12, 7, 1, 1],
+      ['ruin/hl-books-open', 3, 12, 1, 1],
+      ['city/rv-rod', 9, 0, 1, 1],
     ],
     spots: [
       { id: 'skiff', x: 9, y: 7, stand: [9, 8], face: 'NE' },
@@ -99,6 +110,9 @@ export const LAKESIDE_ROOMS = {
       { id: 'net', x: 6, y: 10, stand: [6, 11], face: 'NE' },
       { id: 'paddle', x: 9, y: 2, stand: [9, 3], face: 'NE' },
       { id: 'box', x: 3, y: 10, stand: [3, 11], face: 'NE' },
+      { id: 'event-pots', x: 4, y: 6, stand: [5, 6], face: 'NW' }, // 부표
+      { id: 'event-box', x: 3, y: 12, stand: [4, 12], face: 'NW' }, // 낚시 수첩
+      { id: 'event-paddle', x: 9, y: 0, stand: [9, 1], face: 'NE' }, // 찌낚시
     ],
   },
 } satisfies Record<string, RoomDef>;

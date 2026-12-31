@@ -50,6 +50,8 @@ export const SKYISLE_ROOMS = {
       ['ruin/y-star', 20, 7, 1, 1], ['ruin/y-star', 17, 3, 1, 1], ['ruin/y-star', 4, 11, 1, 1],
       ['ruin/y-star', 9, 19, 1, 1], ['ruin/y-star', 10, 6, 1, 1], ['land/y-desk', 2, 14, 2, 1],
       ['land/y-desk', 22, 19, 2, 1], ['land/y-desk', 9, 2, 2, 1], ['land/y-dial', 15, 18, 2, 2],
+      ['land/st-dome', 17, 16, 3, 3],
+      ['land/y-scope', 2, 12, 2, 2],
     ],
     furniture: [
       ['rd_lamp_floor', 2, 9], ['rd_lamp_floor', 21, 18], ['rd_chair_wood_3', 2, 15],
@@ -73,6 +75,9 @@ export const SKYISLE_ROOMS = {
       { id: 'find-1', x: 20, y: 9, stand: [20, 10], face: 'NE' },
       { id: 'find-2', x: 10, y: 15, stand: [11, 15], face: 'NW' },
       { id: 'find-3', x: 12, y: 5, stand: [12, 6], face: 'NE' },
+      { id: 'event-dial', x: 17, y: 18, stand: [17, 19], face: 'NE' }, // 돔
+      { id: 'event-desk', x: 3, y: 13, stand: [4, 13], face: 'NW' }, // 긴 꼬리 혜성
+      { id: 'event-npc-4', x: 0, y: 14, stand: [0, 15], face: 'NE' }, // 멈춘 천구
     ],
   },
   sky_archive: {
@@ -155,12 +160,15 @@ export const SKYISLE_ROOMS = {
       ['ruin/y-star', 11, 4, 1, 1], ['ruin/y-star', 11, 8, 1, 1], ['ruin/y-star', 7, 8, 1, 1],
       ['ruin/y-star', 15, 11, 1, 1], ['ruin/y-star', 2, 8, 1, 1], ['ruin/y-globe', 5, 11, 1, 1],
       ['ruin/y-books', 10, 11, 1, 1], ['ruin/y-books', 12, 2, 1, 1], ['land/y-weep', 0, 5, 3, 3],
+      ['land/hl-rail', 12, 12, 2, 1],
     ],
     spots: [
       { id: 'sundial', x: 9, y: 6, stand: [9, 7], face: 'NE' },
       { id: 'spyglass', x: 14, y: 3, stand: [14, 4], face: 'NE' },
       { id: 'stargaze', x: 13, y: 10, stand: [13, 11], face: 'NE' },
       { id: 'moon', x: 5, y: 11, stand: [5, 12], face: 'NE' },
+      { id: 'event-stargaze', x: 13, y: 12, stand: [13, 13], face: 'NE' }, // 난간의 은하
+      { id: 'event-sundial', x: 7, y: 8, stand: [8, 8], face: 'NW' }, // 샛별
     ],
   },
 } satisfies Record<string, RoomDef>;

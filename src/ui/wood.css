@@ -996,6 +996,28 @@
   animation: act-pop 0.25s ease-out;
 }
 
+/* 문 앞에 겹친 귀띔: 큰 단추 오른쪽의 작은 단추. 휴대폰은 큰 단추 위(phoneMenu.css) */
+.look-hint {
+  position: absolute;
+  z-index: 6;
+  left: calc(50% + var(--beside, 80px));
+  top: min(calc(50% + 32px), calc(100% - var(--bar-top) - 54px));
+  height: 34px;
+  padding: 0 10px;
+  color: var(--paper-light);
+  background: var(--wood);
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 2px var(--wood-edge);
+  font: var(--t-body);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.look-hint[hidden] {
+  display: none;
+}
+
 @keyframes act-pop {
   0% {
     scale: 0.7;
@@ -1326,6 +1348,10 @@
 @media (pointer: coarse) {
   #hud .toasts {
     bottom: calc(var(--bar-top) + 74px);
+  }
+
+  #hud:has(> .look-hint:not([hidden])) .toasts {
+    bottom: calc(var(--bar-top) + 124px);
   }
 }
 

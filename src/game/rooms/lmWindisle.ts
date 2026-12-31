@@ -42,6 +42,12 @@ export const WINDISLE_ROOMS = {
       ['kroom/bread', 5, 4, 1, 1], ['kroom/bread', 17, 6, 1, 1], ['kroom/prep', 4, 3, 2, 1],
       ['kroom/prep', 12, 14, 2, 1], ['land/w-bench', 1, 7, 2, 1], ['land/w-bench', 14, 5, 2, 1],
       ['land/w-bench', 14, 13, 2, 1],
+      ['city/lm-mill', 0, 8, 3, 3],
+      ['land/w-mini', 11, 0, 2, 2],
+      ['land/w-mini', 16, 16, 2, 2],
+      ['land/w-mini', 20, 11, 2, 2],
+      ['ruin/fm-sacks', 1, 14, 1, 1],
+      ['ruin/st-gears', 9, 0, 1, 1],
     ],
     furniture: [
       ['rd_stool_round', 6, 3], ['rd_stool_round', 11, 8], ['rd_stool_round', 17, 10],
@@ -62,6 +68,13 @@ export const WINDISLE_ROOMS = {
       { id: 'find-1', x: 19, y: 6, stand: [20, 6], face: 'NW' },
       { id: 'find-2', x: 9, y: 13, stand: [10, 13], face: 'NW' },
       { id: 'find-3', x: 10, y: 4, stand: [10, 5], face: 'NE' },
+      { id: 'event-board', x: 2, y: 8, stand: [3, 8], face: 'NW' }, // 제분기에 붙은 종이
+      { id: 'event-vane', x: 12, y: 1, stand: [12, 2], face: 'NE' }, // 풍차 날개
+      { id: 'event-reel', x: 17, y: 16, stand: [18, 16], face: 'NW' }, // 날개 축의 새김
+      { id: 'event-npc-3', x: 20, y: 12, stand: [20, 13], face: 'NE' }, // 멎은 날개
+      { id: 'event-wheat', x: 1, y: 14, stand: [1, 15], face: 'NE' }, // 자루
+      { id: 'event-pulley', x: 9, y: 0, stand: [9, 1], face: 'NE' }, // 톱니
+      { id: 'event-npc-2', x: 7, y: 11, stand: [8, 11], face: 'NW' }, // 황금 이삭
     ],
   },
   lm_bake: {
@@ -97,6 +110,10 @@ export const WINDISLE_ROOMS = {
       ['kroom/shelf', 10, 0, 2, 1], ['city/rv-r-pastry', 11, 10, 2, 1], ['city/mk-r-spice', 1, 10, 2, 1],
       ['ruin/b-basket', 5, 10, 1, 1], ['ruin/b-basket', 12, 7, 1, 1], ['ruin/w-ear', 4, 8, 1, 1],
       ['ruin/w-ear', 3, 10, 1, 1],
+      ['land/w-mini', 4, 1, 2, 2],
+      ['ruin/fm-sacks', 9, 8, 1, 1],
+      ['ruin/fm-sacks', 4, 6, 1, 1],
+      ['ruin/fm-sacks', 0, 10, 1, 1],
     ],
     furniture: [
       ['rd_chair_wood_3', 7, 9], ['rd_chair_wood_3', 9, 7],
@@ -107,6 +124,11 @@ export const WINDISLE_ROOMS = {
       { id: 'loaf', x: 5, y: 6, stand: [5, 7], face: 'NE' },
       { id: 'pastry', x: 11, y: 10, stand: [11, 11], face: 'NE' },
       { id: 'spice', x: 1, y: 10, stand: [1, 11], face: 'NE' },
+      { id: 'event-oven', x: 5, y: 1, stand: [6, 1], face: 'NW' }, // 날개 그림자
+      { id: 'event-dough', x: 9, y: 8, stand: [9, 9], face: 'NE' }, // 햇살 속 밀가루
+      { id: 'event-loaf', x: 4, y: 6, stand: [4, 7], face: 'NE' }, // 자루 속 들쥐
+      { id: 'event-pastry', x: 12, y: 3, stand: [12, 4], face: 'NE' }, // 빵 반죽
+      { id: 'event-spice', x: 0, y: 10, stand: [0, 11], face: 'NE' }, // 밀가루 묻은 뺨
     ],
   },
 } satisfies Record<string, RoomDef>;

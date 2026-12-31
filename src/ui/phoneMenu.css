@@ -426,6 +426,15 @@
   font: 400 20px/26px var(--font-head);
 }
 
+#hud.phone-menu .look-hint {
+  left: 50%;
+  top: auto;
+  bottom: calc(var(--bar-top) + 74px);
+  height: 44px;
+  padding: 0 18px;
+  translate: -50% 0;
+}
+
 #hud .pickup-text {
   overflow: hidden;
   text-overflow: ellipsis;

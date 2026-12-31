@@ -46,6 +46,9 @@ export const BAMBOO_ROOMS = {
       ['land/b-sheaves', 2, 13, 3, 1], ['land/b-sheaves', 11, 19, 3, 1], ['city/lm-shelf-1', 0, 3, 2, 1],
       ['city/lm-shelf-1', 2, 1, 2, 1], ['city/lm-shelf-0', 14, 1, 2, 1], ['city/lm-shelf-0', 12, 17, 2, 1],
       ['ruin/y-books', 14, 2, 1, 1], ['ruin/y-books', 6, 6, 1, 1], ['ruin/y-books', 17, 8, 1, 1],
+      ['city/dr-bell', 0, 16, 1, 1],
+      ['ruin/fm-sign', 17, 21, 1, 1],
+      ['ruin/b-bamboo-a', 3, 5, 1, 1],
     ],
     spots: [
       { id: 'teapot', x: 17, y: 12, stand: [17, 13], face: 'NE' },
@@ -62,6 +65,13 @@ export const BAMBOO_ROOMS = {
       { id: 'find-1', x: 21, y: 8, stand: [21, 9], face: 'NE' },
       { id: 'find-2', x: 10, y: 17, stand: [10, 18], face: 'NE' },
       { id: 'find-3', x: 10, y: 6, stand: [10, 7], face: 'NE' },
+      { id: 'event-scrolls', x: 15, y: 18, stand: [15, 19], face: 'NE' }, // 댓잎 그림자
+      { id: 'event-teapot', x: 17, y: 14, stand: [17, 15], face: 'NE' }, // 층층 등불
+      { id: 'event-basket', x: 10, y: 4, stand: [10, 5], face: 'NE' }, // 계단의 댓잎
+      { id: 'event-jars', x: 0, y: 16, stand: [0, 17], face: 'NE' }, // 대숲 장단
+      { id: 'event-bench', x: 17, y: 21, stand: [18, 21], face: 'NW' }, // 바꿔 단 목패
+      { id: 'event-cup', x: 3, y: 5, stand: [3, 6], face: 'NE' }, // 눈 털기
+      { id: 'event-npc-1', x: 11, y: 11, stand: [11, 12], face: 'NE' }, // 대화
     ],
   },
   lm_sutra: {
@@ -99,12 +109,17 @@ export const BAMBOO_ROOMS = {
       ['ruin/b-jar', 4, 11, 1, 1], ['ruin/b-jar', 15, 13, 1, 1], ['land/b-seat', 7, 8, 2, 1],
       ['land/b-seat', 13, 8, 2, 1], ['ruin/b-tea', 9, 8, 1, 1], ['ruin/b-basket', 2, 12, 1, 1],
       ['ruin/b-basket', 12, 2, 1, 1], ['ruin/b-shoot', 4, 6, 1, 1], ['ruin/b-shoot', 16, 11, 1, 1],
+      ['ruin/d-cloth', 13, 0, 1, 1],
+      ['ruin/fm-sign', 5, 8, 1, 1],
     ],
     spots: [
       { id: 'script', x: 9, y: 6, stand: [9, 5], face: 'SW' },
       { id: 'roll', x: 13, y: 11, stand: [13, 12], face: 'NE' },
       { id: 'seat', x: 7, y: 8, stand: [7, 9], face: 'NE' },
       { id: 'ink', x: 9, y: 8, stand: [9, 9], face: 'NE' },
+      { id: 'event-roll', x: 13, y: 0, stand: [14, 0], face: 'NW' }, // 발
+      { id: 'event-script', x: 5, y: 8, stand: [5, 9], face: 'NE' }, // 종루의 이름표
+      { id: 'event-ink', x: 11, y: 7, stand: [11, 8], face: 'NE' }, // 탑지기의 글
     ],
   },
   lm_belfry: {
@@ -137,6 +152,9 @@ export const BAMBOO_ROOMS = {
       ['ruin/b-shoot', 2, 10, 1, 1], ['ruin/b-shoot', 13, 4, 1, 1], ['ruin/b-shoot', 6, 1, 1, 1],
       ['ruin/b-tea', 11, 11, 1, 1], ['ruin/b-jar', 2, 8, 1, 1], ['ruin/b-jar', 15, 7, 1, 1],
       ['ruin/mp-drum', 5, 7, 1, 1], ['land/mp-bell', 11, 6, 2, 2],
+      ['ruin/fm-sign', 14, 7, 1, 1],
+      ['ruin/o-brazier', 7, 11, 1, 1],
+      ['ruin/mp-cairn', 1, 7, 1, 1],
     ],
     spots: [
       { id: 'bell', x: 8, y: 7, stand: [8, 8], face: 'NE' },
@@ -144,6 +162,9 @@ export const BAMBOO_ROOMS = {
       { id: 'offering', x: 14, y: 9, stand: [14, 10], face: 'NE' },
       { id: 'drum', x: 5, y: 7, stand: [5, 8], face: 'NE' },
       { id: 'chimes', x: 11, y: 7, stand: [11, 8], face: 'NE' },
+      { id: 'event-chimes', x: 14, y: 7, stand: [14, 8], face: 'NE' }, // 목패
+      { id: 'event-offering', x: 7, y: 11, stand: [7, 12], face: 'NE' }, // 향로
+      { id: 'event-drum', x: 1, y: 7, stand: [1, 8], face: 'NE' }, // 층탑
     ],
   },
 } satisfies Record<string, RoomDef>;

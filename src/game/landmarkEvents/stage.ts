@@ -1,8 +1,7 @@
 import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
-import { activity, mechanism, type Move } from './activities';
+import { mechanism, playActivity, type Move } from './activities';
 import { Coach } from './coach';
-import { fishIcon } from '../../art/fishArt';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { createVnScreen } from '../../ui/vnScreen';
@@ -133,13 +132,20 @@ function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok, r = 30
 }
 
 /** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. line4는 장치의 할 일 한 줄과 큰 단추의 말이다 */
-export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }) {
+export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }, tale?: (layer: HTMLElement, result?: string) => void) {
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
+  if (event === 11) {
+    const life = new AbortController();
+    const back = closeOnBack(() => modal.close());
+    modal.whenClosed(() => { life.abort(); back(); closed(); });
+    playActivity(site, modal, life.signal, storage, sky ? constellation(storage) : [], result => { tale?.(box, result); finish(); });
+    return modal;
+  }
   if (puzzle) box.classList.add('lm-'+site);
   const view = element('lm-view', box);
-  view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : event === 11 ? '-play' : '')) + ')';
+  view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : '')) + ')';
   const close = element('lm-close', puzzle ? box.parentElement! : box, 'button');
   close.textContent = '×';
   close.setAttribute('aria-label', '닫기');
@@ -199,7 +205,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       canvas.style.pointerEvents = 'none';
       sound.play('box_open');
       box.classList.add('lm-solved');
-      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 1000);
+      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 2000);
     } });
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
     const coach = new Coach(layer, line4.how, line4.verb, 3, () => { auto = performance.now(); canvas.style.pointerEvents = 'none'; });
@@ -247,63 +253,6 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       if (auto && now - auto > 430) { auto = now; device.help(); }
       if (move && (auto || now - touchedAt > HAND_REST)) drawHand(ctx, move, t);
     };
-  } else if (event !== 0 && site !== 'sky' && site !== 'wreck') {
-    paint = activity(site, { ...board, finish: complete });
-  } else if (event === 11 && sky) {
-    const stars: Point[] = Array.from({length: 22}, (_, i) => [Math.sin(i*17)*56, (i*67%211)-105] as Point)
-      .filter((_,i)=>![1,13,18].includes(i));
-    const links = constellation(storage);
-    let from: Point | undefined, cursor: Point | undefined;
-    const closest = ([x,y]: Point) => stars.find(([a,b]) => Math.hypot(x-a,y-b)<11);
-    paint = t => {
-      for (const [a,b] of links) {
-        const dx=b[0]-a[0],dy=b[1]-a[1],gap=Math.min(.44,6/Math.hypot(dx,dy));
-        line([a[0]+dx*gap,a[1]+dy*gap],[b[0]-dx*gap,b[1]-dy*gap]);
-      }
-      if (from && cursor) line(from,cursor,'#ccefff');
-      stars.forEach((p,i) => icon(0,p,16+2*Math.sin(i+t*2)));
-    };
-    canvas.onpointerdown = e => {
-      from = closest(point(e));
-      if (from) canvas.setPointerCapture(e.pointerId);
-    };
-    canvas.onpointermove = e => { if (from) cursor=point(e); };
-    canvas.onpointercancel = () => { from=cursor=undefined; };
-    canvas.onpointerup = e => {
-      const a = from, b = closest(point(e));
-      from=cursor=undefined;
-      if (!a || !b || a===b) return;
-      const same = (x: Point,y: Point) => Math.hypot(x[0]-y[0],x[1]-y[1]) < .01;
-      const i = links.findIndex(([p,q]) => same(p,a)&&same(q,b) || same(p,b)&&same(q,a));
-      if (i>=0) links.splice(i,1);
-      else if (links.length<79) links.push([a,b]);
-      sound.play('pickup');
-      try { localStorage.setItem(storage,JSON.stringify(links)); } catch { /* 이 창에서만 */ }
-      if (links.length>=3) complete();
-    };
-  } else if (event === 11) {
-    let hook: Point = [0,-120], target = -120, caught = -1, lastCatch = -5;
-    const fish = ['horse_mackerel','mackerel','hairtail','moon_carp','sweetfish'].map(fishIcon);
-    paint = t => {
-      hook[1] = Math.min(target,hook[1]+3);
-      line([hook[0],-160],hook);
-      icon(3,hook,10);
-      fish.forEach((img,i) => {
-        const angle = t*.65+i*4;
-        const x = Math.sin(angle)*55, y = i*38-57+5*Math.cos(t+i);
-        if (Math.hypot(hook[0]-x,hook[1]-y)<9 && t-lastCatch>1) {
-          lastCatch=t; caught=i;
-          hook=[x,-120];target=-120;
-          sound.play('fish_bite'); complete();
-        }
-        ctx.save();
-        ctx.translate(x,y - (caught===i && t-lastCatch<1 ? (t-lastCatch)*220 : 0));
-        ctx.scale(Math.cos(angle)>0?1:-1,1);
-        ctx.drawImage(img,-15,-9,30,18);
-        ctx.restore();
-      });
-    };
-    canvas.onpointerdown=e=>{const [x,y]=point(e);hook=[x,-120];target=y;sound.play('fish_cast');};
   } else {
     const seed = Number(visit.day.slice(-2));
     view.classList.add(site==='train' ? 'lm-train' : 'lm-drift');
