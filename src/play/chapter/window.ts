@@ -1,6 +1,7 @@
 import type { HeartScene } from '../../net/heartScene';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
+import { chapterHelp } from '../../ui/helpText';
 import { Modal } from '../../ui/modal';
 import { INK_ART } from '../trip/ink';
 import { load, src } from '../trip/kit';
@@ -47,7 +48,7 @@ export interface ChapterHost {
  * 판이 없을 때의 화면(챕터, 동료, 편성, 이야기)은 place로 옮겨 다닌다. 앞의 화면은 다음 화면의 그림이 읽힌 뒤에 치운다.
  */
 export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWindow {
-  const shell = tripShell(host.parent, '동료 원정', { cover: host.cover });
+  const shell = tripShell(host.parent, '동료 원정', { help: () => chapterHelp(saga?.chapter(saga.run?.chapter ?? saga.at.chapter)?.region), cover: host.cover });
   const { modal, root } = shell;
   const style = document.createElement('style');
   style.textContent = `${roadSkin}\n${letterSkin}\n${trekSkin}\n${skin}`;
@@ -80,6 +81,8 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     void show('book');
   });
   leave.hidden = back.hidden = true;
+  // 결과와 싸움 사이에서는 ?를 치운다(제목과 별이 그 자리까지 온다)
+  const help = modal.box.querySelector<HTMLElement>('.help-btn')!;
 
   const say = (text: string, ms = 0) => {
     clearTimeout(hush);
@@ -126,6 +129,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
     back.hidden = !!run || to === 'book';
+    help.hidden = !!run && run.stage !== 'fight';
     if (leave.hidden) quitAsk?.close();
     if (gone) gone.el.inert = true;
     const dark = gone && !calm() ? shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SHADE_MS, fill: 'forwards' }).finished.catch(() => undefined) : null;
