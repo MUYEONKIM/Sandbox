@@ -58,7 +58,7 @@ export function chapterMap(region: string, name: string, list: readonly Episode[
     if (list.length > 9 && quiet) {
       // 결과 화면에서는 닫기 단추가 종이의 오른쪽 위에 있다. 군주의 뿔이 닿지 않게 내린다
       const far = places[9];
-      if (!two) places[9] = [far[0], Math.max(far[1], Math.min(H * 0.62, 66 + H * 0.2))];
+      if (!two) places[9] = [far[0], Math.max(far[1], Math.min(H * 0.54, 66 + H * 0.2))];
     }
     const step = two ? W * 0.19 : W * 0.09;
     const s = Math.round(Math.min(step * (two ? 0.62 : 0.68), H * (two ? 0.17 : 0.2), 64));
