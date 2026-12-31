@@ -74,17 +74,18 @@ alter table public.content_story_scenes add constraint content_story_scenes_sect
 insert into public.content_settings(key,value,min_value,max_value,note) values
  ('chapter.on',0,0,1,'챕터 원정. 켤 때는 chapter_turn_on()'),
  ('chapter.again_day',30,0,500,'하루 되풀이 수'),
- ('chapter.again_xp',100,0,100,'되풀이의 경험치(%)'),
+ ('chapter.again_xp',20,0,100,'되풀이의 경험치(%)'),
+ ('chapter.again_gear',5,0,100,'되풀이로 이겼을 때 장비를 받을 비율(%)'),
  ('chapter.lose_xp',50,0,100,'졌을 때의 경험치(%)'),
  ('chapter.meals',3,0,20,'한 사람의 하루 끼니'),
  ('chapter.rise',25,1,100,'쓰러진 사람이 다음 싸움에 일어나는 체력(%)'),
  ('chapter.grade_pct',4,0,20,'등급 하나의 힘(%)'),
  ('chapter.heart_pct',2,0,20,'하트 하나의 힘(%)'),
- ('chapter.bonus_most',18,1,200,'등급, 하트, 장비를 합친 힘의 끝(%)'),
+ ('chapter.bonus_most',14,1,200,'등급, 하트, 장비, 마을을 합친 힘의 끝(%)'),
  ('chapter.shard_elite',2,0,10,'강적을 처음 이겼을 때 동료마다의 조각'),
  ('chapter.shard_boss',3,0,10,'군주를 처음 이겼을 때 동료마다의 조각'),
  ('chapter.shard_known',3,0,20,'이미 함께하는 사람의 챕터를 끝냈을 때 그 사람의 조각'),
- ('chapter.shard_again',5,0,100,'다시 이겼을 때 한 사람이 조각을 받을 비율(%)'),
+ ('chapter.shard_again',15,0,100,'다시 이겼을 때 한 사람이 조각을 받을 비율(%)'),
  ('chapter.box_shards',2,0,20,'별 서른 상자의 동료마다의 조각')
 on conflict(key) do nothing;
 
@@ -112,15 +113,15 @@ returns integer language sql immutable set search_path='' as $$
  select public.chapter_cap(case when who='me' then (select max((v->>'level')::int) from jsonb_each(roster) x(k,v)) else (roster->who->>'level')::int end);
 $$;
 
--- 등급, 하트, 장비의 힘(천분율). 셋을 더한 뒤 끝을 두어 다섯 레벨의 차이를 넘지 않게 한다. 나는 마을의 힘(100~140)을 곱한다
+-- 등급, 하트, 장비의 힘(천분율). 나에게는 마을의 힘(100~140)에서 100을 뺀 것도 더한다. 다 더한 뒤 끝을 두어 다섯 레벨의 차이를 넘지 않게 한다
 create or replace function public.chapter_boost(roster jsonb, town jsonb)
 returns jsonb language sql stable set search_path='' as $$
- with s as (select public.chapter_setting('grade_pct',4) g,public.chapter_setting('heart_pct',2) h,public.chapter_setting('bonus_most',18) m),
- b as (select k,m,(v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,atk}')::int,0) a,
-  (v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,hp}')::int,0) p from jsonb_each(roster) x(k,v),s)
+ with s as (select public.chapter_setting('grade_pct',4) g,public.chapter_setting('heart_pct',2) h,public.chapter_setting('bonus_most',14) m),
+ b as (select k,m,(v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,atk}')::int,0)+case when k='me' then (town->>'atk')::int-100 else 0 end a,
+  (v->>'level')::int*g+coalesce((v->>'hearts')::int,0)*h+coalesce((v#>>'{gear,power,hp}')::int,0)+case when k='me' then (town->>'hp')::int-100 else 0 end p from jsonb_each(roster) x(k,v),s)
  select jsonb_object_agg(k,jsonb_build_object(
-  'atk',(1000+(10*m*a+(m+a)/2)/(m+a))*case when k='me' then (town->>'atk')::int else 100 end/100,
-  'hp',(1000+(10*m*p+(m+p)/2)/(m+p))*case when k='me' then (town->>'hp')::int else 100 end/100)) from b;
+  'atk',1000+(10*m*a+(m+a)/2)/(m+a),
+  'hp',1000+(10*m*p+(m+p)/2)/(m+p))) from b;
 $$;
 create or replace function public.chapter_stats(who text, lvl integer, boost jsonb)
 returns jsonb language sql stable set search_path='' as $$
@@ -209,7 +210,7 @@ begin
  bag:=array(select 'u_'||f from unnest(who) w cross join lateral jsonb_each_text(p.pow0->'heroes'->w->'forks') x(pos,f) where w is distinct from seat order by 1);
  early:=(public.chapter_foe(e,0)->>'early')::int;
  return r||jsonb_build_object('items','[]'::jsonb,'packs','{}'::jsonb,'events','[]'::jsonb,'crew',to_jsonb(who),
-  'cfg',(r->'cfg')||'{"revive":0}',
+  'cfg',(r->'cfg')||jsonb_build_object('revive',0,'unit',greatest(1,((p.pow0#>>'{heroes,me,stats,hp}')::int+22)/44)),
   'gifts',coalesce((select jsonb_agg(case when g->'patch' ? 'burn' then jsonb_set(g,'{patch,burn}',to_jsonb(((g#>>'{patch,burn}')::int*2*a+(100+a)/2)/(100+a))) else g end)
     from (select g,(pow->(g->>'who')->>'atk')::int a from jsonb_array_elements(r->'gifts') g where g->>'id'=any(bag)) q),'[]'),
   'heroes',(select jsonb_object_agg(k,(case when k=seat then v-'special'||'{"perks":{}}' when v->'perks' ? 'extraBurn'
@@ -319,7 +320,7 @@ begin
  select * into strict e from public.content_episodes x where x.chapter=p.chapter and x.no=p.no;
  select * into strict old from public.player_chapters x where x.player=uid and x.chapter=p.chapter and x.no=p.no for update;
  fresh:=won>0 and old.wins=0;
- more:=(e.xp*won+case when tried>won then e.xp*public.chapter_setting('lose_xp',50)/100 else 0 end)*case when p.again>0 then public.chapter_setting('again_xp',100) else 100 end/100;
+ more:=(e.xp*won+case when tried>won then e.xp*public.chapter_setting('lose_xp',50)/100 else 0 end)*case when p.again>0 then public.chapter_setting('again_xp',20) else 100 end/100;
  foreach k in array p.team loop
   h:=p.pow0->'heroes'->k;
   insert into public.player_hero_levels(player,hero) values(uid,k) on conflict do nothing;
@@ -343,13 +344,15 @@ begin
    foreach k in array p.team[2:] loop shards:=shards||jsonb_build_object(k,public.chapter_shard(uid,k,n,p.pow0->'loadout'->k)); end loop;
   end if;
   for i in 1..won loop
-   if (i>1 or not fresh) and random()*100<public.chapter_setting('shard_again',5) then
+   if (i>1 or not fresh) and random()*100<public.chapter_setting('shard_again',15) then
     k:=p.team[2+floor(random()*(cardinality(p.team)-1))::int];
     one:=public.chapter_shard(uid,k,1,p.pow0->'loadout'->k);
     shards:=shards||jsonb_build_object(k,jsonb_build_object('was',coalesce(shards->k->'was',one->'was'),'got',coalesce((shards->k->>'got')::int,0)+1));
    end if;
-   one:=public.chapter_drop(uid,p.land,p.id,i-1,case when fresh and i=1 then kind else 'fight' end);
-   if one is not null then gear:=gear||one; end if;
+   if p.again=0 or random()*100<public.chapter_setting('again_gear',5) then
+    one:=public.chapter_drop(uid,p.land,p.id,i-1,case when fresh and i=1 then kind else 'fight' end);
+    if one is not null then gear:=gear||one; end if;
+   end if;
   end loop;
   if fresh then
    select c.no into opened from public.content_chapters c where c.enabled and p.no=10 and c.no=p.chapter+1;
@@ -662,7 +665,7 @@ begin
    and (x.tries>0 and scene=any(e.before) or x.wins>0 and (scene=any(e.after) or scene=any(e.known)))) then raise exception 'no story'; end if;
  select team[2] into mate from public.player_chapter_book where player=uid;
  insert into public.player_story_scenes as h(player,scene,companion,moment) values(uid,s.id,coalesce(mate,'barista'),'chapter')
-  on conflict on constraint player_story_scenes_pkey do update set moment='chapter' where h.seen_at is null;
+  on conflict on constraint player_story_scenes_pkey do update set moment='chapter',companion=excluded.companion where h.seen_at is null;
  select companion into mate from public.player_story_scenes h where h.player=uid and h.scene=s.id;
  select jsonb_object_agg(n.id,public.story_display(uid,n.id,n.name)) into names from public.content_npcs n
   where n.id=mate or n.id=s.series or n.id in (select v#>>'{}' from jsonb_path_query(s.script,'$.**."누가"') v);
@@ -828,47 +831,47 @@ insert into public.content_chapters(no,region,name,part,enabled,rich)
  from public.content_plain_regions g where g.sort between 1 and 14
 on conflict(no) do update set name=excluded.name,part=excluded.part,enabled=excluded.enabled,rich=excluded.rich;
 insert into public.content_chapter_growth(hero,atk,def,hp,atk_up,def_up,hp_up) values
- ('barista',100,100,216,240,100,260),
- ('cavepainter',100,100,264,270,100,230),
+ ('barista',109,100,235,240,100,260),
+ ('cavepainter',102,100,268,270,100,230),
  ('chef',100,100,240,270,100,230),
- ('doctor',100,100,204,240,100,260),
- ('duneguide',100,100,234,240,100,260),
- ('eggkeeper',100,100,252,230,110,260),
- ('explorer',100,100,240,270,100,230),
+ ('doctor',115,100,234,240,100,260),
+ ('duneguide',104,100,243,240,100,260),
+ ('eggkeeper',97,100,244,230,110,260),
+ ('explorer',102,100,245,270,100,230),
  ('gatekeeper',100,100,240,230,110,260),
- ('glassblower',100,100,270,270,100,230),
+ ('glassblower',91,100,246,270,100,230),
  ('labor',100,100,240,230,110,260),
  ('lamplighter',100,100,252,240,100,260),
- ('letterdiver',100,100,264,270,100,230),
+ ('letterdiver',98,100,257,270,100,230),
  ('me',100,100,264,250,100,250),
  ('mirrorkeeper',100,100,258,230,110,260),
- ('namekeeper',100,100,192,240,100,260),
- ('resident_03',100,100,270,240,100,260),
+ ('namekeeper',105,100,204,240,100,260),
+ ('resident_03',135,100,360,240,100,260),
  ('resident_04',100,100,294,230,110,260),
- ('resident_05',100,100,276,270,100,230),
- ('resident_08',100,100,282,270,100,230),
- ('resident_10',100,100,210,270,100,230),
+ ('resident_05',98,100,269,270,100,230),
+ ('resident_08',94,100,265,270,100,230),
+ ('resident_10',120,100,255,270,100,230),
  ('resident_11',100,100,294,240,100,260),
- ('ringsmith',100,100,258,240,100,260),
- ('rosekeeper',100,100,222,240,100,260),
- ('shepherd',100,100,282,230,110,260),
- ('smith',100,100,288,230,110,260),
- ('stargazer',100,100,204,270,100,230),
- ('trapper',100,100,234,270,100,230),
- ('visitor_01',100,100,240,270,100,230),
- ('visitor_02',100,100,210,230,110,260),
- ('visitor_03',100,100,240,230,110,260),
- ('visitor_04',100,100,234,230,110,260),
+ ('ringsmith',104,100,268,240,100,260),
+ ('rosekeeper',109,100,242,240,100,260),
+ ('shepherd',104,100,294,230,110,260),
+ ('smith',113,100,326,230,110,260),
+ ('stargazer',107,100,219,270,100,230),
+ ('trapper',97,100,227,270,100,230),
+ ('visitor_01',97,100,232,270,100,230),
+ ('visitor_02',97,100,204,230,110,260),
+ ('visitor_03',97,100,233,230,110,260),
+ ('visitor_04',98,100,230,230,110,260),
  ('visitor_05',100,100,216,240,100,260),
  ('visitor_06',100,100,210,240,100,260),
- ('visitor_07',100,100,246,230,110,260),
- ('visitor_08',100,100,210,240,100,260),
- ('visitor_09',100,100,198,270,100,230),
- ('visitor_10',100,100,240,270,100,230),
+ ('visitor_07',93,100,229,230,110,260),
+ ('visitor_08',105,100,221,240,100,260),
+ ('visitor_09',88,100,173,270,100,230),
+ ('visitor_10',89,100,214,270,100,230),
  ('visitor_11',100,100,234,240,100,260),
- ('visitor_12',100,100,222,230,110,260),
- ('visitor_13',100,100,204,270,100,230),
- ('watcher',100,100,222,270,100,230)
+ ('visitor_12',93,100,208,230,110,260),
+ ('visitor_13',91,100,184,270,100,230),
+ ('watcher',103,100,229,270,100,230)
 on conflict(hero) do update set atk=excluded.atk,def=excluded.def,hp=excluded.hp,atk_up=excluded.atk_up,def_up=excluded.def_up,hp_up=excluded.hp_up;
 insert into public.content_chapter_levels(level,need) select l,(array[50,60,70,80,90,105,120,135,150,170,190,210,230,250,270,295,320,345,370,400,430,460,490,520,550,585,620,655,690,730,770,810,850,890,930,975,1020,1065,1110,1160,1210,1260,1310,1360,1410,1465,1520,1575,1630,1690,1750,1810,1870,1930,1990,2055,2120,2185,2250,2320,2390,2460,2530,2600,2670,2745,2820,2895,2970,3050,3130,3210,3290,3370,3450,3535,3620,3705,3790,3880,3970,4060,4150,4240,4330,4425,4520,4615,4710,4810,4910,5010,5110,5210,5310,5415,5520,5625,5730,5840,5950,6060,6170,6280,6390,6505,6620,6735,6850,6970,7090,7210,7330,7450,7570,7695,7820,7945,8070,8200,8330,8460,8590,8720,8850,8985,9120,9255,9390,9530,9670,9810,9950,10090,10230,10375,10520,10665,10810,10960])[l] from generate_series(1,140) l
 on conflict(level) do update set need=excluded.need;
@@ -877,35 +880,35 @@ insert into public.content_chapter_foods(food,xp)
  select id,greatest(5,(round(4*power((case when stat='all' then 2 else 1 end*pct)::float8,1.5)/5)*5)::int) from public.foods where enabled and station<>'stall'
 on conflict(food) do update set xp=excluded.xp;
 insert into public.content_episodes(chapter,no,title,line,fights,turns,xp,before,after,known,bg) values
- (1,1,'받는 사람','["받는 사람 이름이 빈 편지.", "그 주인을 찾아 나선다."]','[{"foes":["rat","rat"],"atk":100,"hp":100},{"foes":["slime","rat"],"atk":100,"hp":100}]',7,50,'{ch1.1}','{e1.1.b}',null,'land-plain'),
- (1,2,'글자 없는 이정표','["들판의 갈림길.", "이정표에 글자가 없다."]','[{"foes":["dog"],"atk":100,"hp":100},{"foes":["slime","dog"],"atk":100,"hp":100}]',7,60,'{e1.2.a}','{e1.2.b}',null,'land-plain'),
- (1,3,'바퀴 빠진 수레','["길가에 버려진 수레.", "부치지 못한 짐이 실려 있다."]','[{"foes":["bandit"],"atk":100,"hp":100},{"foes":["bandit","rat"],"atk":100,"hp":100}]',7,70,'{e1.3.a}','{e1.3.b}',null,'land-plain'),
- (1,4,'허수아비의 이름표','["버려진 밀밭의 허수아비.", "이름표가 비어 있다."]','[{"foes":["scarecrow","rat"],"atk":100,"hp":100},{"foes":["scarecrow","slime"],"atk":100,"hp":100}]',7,80,'{e1.4.a}','{e1.4.b}',null,'land-plain'),
- (1,5,'이정표 도둑','["고블린들이 사는 곳.", "뽑힌 이정표가 쌓여 있다."]','[{"foes":["spear","rat"],"atk":100,"hp":100},{"foes":["chief","archer"],"atk":100,"hp":100}]',7,90,'{e1.5.a}','{e1.5.b}',null,'land-plain'),
- (1,6,'먼저 피워진 불','["해가 진 우물가 쉼터.", "아무도 없는데 불이 있다."]','[{"foes":["archer","rat"],"atk":100,"hp":100},{"foes":["dog","dog"],"atk":100,"hp":100}]',7,105,'{e1.6.a}','{e1.6.b}',null,'camp-plain'),
- (1,7,'방울 소리','["숲으로 넘어가는 언덕.", "양의 방울 소리가 들린다."]','[{"foes":["boar","rat"],"atk":100,"hp":100},{"foes":["bandit","archer"],"atk":100,"hp":100},{"foes":["boar","slime"],"atk":100,"hp":100}]',10,120,'{e1.7.a}','{e1.7.b}',null,'land-plain'),
- (1,8,'구름이','["덤불에 걸린 새끼 양.", "방울 안에 이름이 있다."]','[{"foes":["dog","dog"],"atk":100,"hp":100},{"foes":["spear","rat"],"atk":100,"hp":100},{"foes":["scarecrow","spear"],"atk":100,"hp":100}]',10,135,'{e1.8.a}','{e1.8.b}',null,'land-plain'),
- (1,9,'검은 기사','["언덕길을 막은 기사.", "누구를 지키는지 잊었다."]','[{"foes":["bandit","spear"],"atk":100,"hp":100},{"foes":["archer","dog","rat"],"atk":100,"hp":100},{"foes":["knight"],"atk":100,"hp":100}]',10,150,'{e1.9.a}','{e1.9.b}',null,'land-plain'),
- (1,10,'언덕의 짐승','["숲으로 가는 마지막 언덕.", "큰 짐승이 발을 구른다."]','[{"foes":["boar","rat"],"atk":100,"hp":100},{"foes":["scarecrow","spear"],"atk":100,"hp":100},{"foes":["minotaur"],"atk":100,"hp":100}]',10,170,'{e1.10.a}','{shepherd.1}','{e1.10.b}','land-plain'),
- (2,1,'숲 어귀','["들판 끝의 숲.", "이름을 새긴 나무를 찾는다."]','[{"foes":["spider","sprout"],"atk":100,"hp":100},{"foes":["moth"],"atk":100,"hp":100}]',7,115,'{e2.1.a}','{e2.1.b}',null,'land-forest'),
- (2,2,'아문 껍질','["이름을 새긴 나무들.", "글자가 모두 사라졌다."]','[{"foes":["owl"],"atk":100,"hp":100},{"foes":["moth","spider"],"atk":100,"hp":100}]',7,125,'{e2.2.a}','{e2.2.b}',null,'land-forest'),
- (2,3,'거미줄에 걸린 짐','["큰 거미줄에 걸린 가방.", "안에 편지가 가득하다."]','[{"foes":["spider","spider","sprout"],"atk":100,"hp":100},{"foes":["wolf"],"atk":100,"hp":100}]',7,135,'{e2.3.a}','{e2.3.b}',null,'land-forest'),
- (2,4,'이름을 새긴 나무','["개울가의 굵은 나무.", "찾던 이름이 여기 있을까."]','[{"foes":["wolf","sprout"],"atk":100,"hp":100},{"foes":["puppet","stag"],"atk":100,"hp":100}]',7,150,'{e2.4.a}','{e2.4.b}',null,'land-forest'),
- (2,5,'거미 여왕','["짐이 매달린 거미줄.", "새 한 마리가 갇혀 있다."]','[{"foes":["spider","snapper"],"atk":100,"hp":100},{"foes":["broodmother","spider"],"atk":100,"hp":100}]',7,165,'{e2.5.a}','{e2.5.b}',null,'land-forest'),
- (2,6,'발밑 조심','["녹슨 덫이 놓인 숲길.", "누가 덫에 표시해 두었다."]','[{"foes":["bear","sprout"],"atk":100,"hp":100},{"foes":["spider","snapper"],"atk":100,"hp":100}]',7,180,'{e2.6.a}','{e2.6.b}',null,'land-forest'),
- (2,7,'뿌리 사이의 샘','["나무뿌리 사이의 샘.", "물에서 말소리가 난다."]','[{"foes":["owl","puppet"],"atk":100,"hp":100},{"foes":["stag","moth"],"atk":100,"hp":100},{"foes":["wolf","owl"],"atk":100,"hp":100}]',10,190,'{e2.7.a}','{e2.7.b}',null,'land-forest'),
- (2,8,'덩굴 사당','["이름을 적은 리본이 가득.", "글씨가 남은 것은 셋뿐."]','[{"foes":["spider","shaman"],"atk":100,"hp":100},{"foes":["bear","snapper"],"atk":100,"hp":100},{"foes":["wolf","puppet"],"atk":100,"hp":100}]',10,210,'{e2.8.a}','{e2.8.b}',null,'land-forest'),
- (2,9,'가시 숲지기','["나무를 긁는 숲지기.", "이름을 다시 새기려 한다."]','[{"foes":["stag","shaman"],"atk":100,"hp":100},{"foes":["bear","snapper"],"atk":100,"hp":100},{"foes":["warden"],"atk":100,"hp":100}]',10,225,'{e2.9.a}','{e2.9.b}',null,'land-forest'),
- (2,10,'붙잡는 뿌리','["숲 한가운데의 고목.", "뿌리가 새들을 붙잡았다."]','[{"foes":["wolf","owl"],"atk":100,"hp":100},{"foes":["stag","shaman"],"atk":100,"hp":100},{"foes":["treant","sprout","sprout"],"atk":100,"hp":100}]',10,240,'{e2.10.a}','{trapper.1}','{e2.10.b}','land-forest'),
- (3,1,'물속의 말소리','["안개 낀 늪.", "물속에서 말소리가 난다."]','[{"foes":["leech","swarm"],"atk":100,"hp":100},{"foes":["snake"],"atk":100,"hp":100}]',7,195,'{e3.1.a}','{e3.1.b}',null,'land-marsh'),
- (3,2,'뜨거운 등','["길가 석상이 든 등.", "방금 켠 것처럼 뜨겁다."]','[{"foes":["leech","leech"],"atk":100,"hp":100},{"foes":["drowned","swarm"],"atk":100,"hp":100}]',7,205,'{e3.2.a}','{e3.2.b}',null,'land-marsh'),
- (3,3,'가라앉은 나룻배','["물에 반쯤 잠긴 나룻배.", "신발 한 켤레가 남아 있다."]','[{"foes":["snake","lizard"],"atk":100,"hp":100},{"foes":["drowned","fungus"],"atk":100,"hp":100}]',7,220,'{e3.3.a}','{e3.3.b}',null,'land-marsh'),
- (3,4,'물에 잠긴 종','["물에 잠긴 큰 종.", "종을 울려 사람을 찾는다."]','[{"foes":["snake","swarm"],"atk":100,"hp":100},{"foes":["drowned","snake"],"atk":100,"hp":100}]',7,235,'{e3.4.a}','{e3.4.b}',null,'land-marsh'),
- (3,5,'다리를 지키는 트롤','["늪을 건너는 하나뿐인 다리.", "트롤이 이름을 묻는다."]','[{"foes":["leech","toad"],"atk":100,"hp":100},{"foes":["troll"],"atk":100,"hp":100}]',7,250,'{e3.5.a}','{e3.5.b}',null,'land-marsh'),
- (3,6,'앉을 자리','["등과 의자가 놓인 물가.", "혼들이 앉아서 쉰다."]','[{"foes":["drowned","fungus"],"atk":100,"hp":100},{"foes":["snake","mossman"],"atk":100,"hp":100}]',7,265,'{e3.6.a}','{e3.6.b}',null,'camp-marsh'),
- (3,7,'끝나지 않는 노래','["밴시가 노래하는 물가.", "부르는 이름이 끝나지 않는다."]','[{"foes":["leech","hag","swarm"],"atk":100,"hp":100},{"foes":["drowned","lizard"],"atk":100,"hp":100},{"foes":["banshee","drowned"],"atk":100,"hp":100}]',10,280,'{e3.7.a}','{e3.7.b}',null,'land-marsh'),
- (3,8,'나를 부르는 소리','["물속에서 부르는 소리.", "동료가 물로 걸어간다."]','[{"foes":["snake","leech"],"atk":100,"hp":100},{"foes":["drowned","snake"],"atk":100,"hp":100},{"foes":["snake","fungus","swarm"],"atk":100,"hp":100}]',10,295,'{e3.8.a}','{e3.8.b}',null,'land-marsh'),
- (3,9,'늪 할멈','["국을 끓이는 오두막.", "할멈은 이름을 묻지 않는다."]','[{"foes":["drowned","hag"],"atk":100,"hp":100},{"foes":["snake","mossman"],"atk":100,"hp":100},{"foes":["leech","hag","swarm"],"atk":100,"hp":100}]',10,310,'{e3.9.a}','{e3.9.b}',null,'camp-marsh'),
- (3,10,'서로를 잊은 머리','["늪 끝의 머리 셋 달린 짐승.", "제 머리끼리 싸우고 있다."]','[{"foes":["drowned","lizard"],"atk":100,"hp":100},{"foes":["snake","fungus","swarm"],"atk":100,"hp":100},{"foes":["hydra"],"atk":100,"hp":100}]',10,330,'{e3.10.a}','{lamplighter.1,ch1.2,fog.1,fog.2}','{e3.10.b,ch1.2,fog.1,fog.2}','land-marsh')
+ (1,1,'받는 사람','["받는 사람 이름이 빈 편지.", "그 주인을 찾아 나선다."]','[{"foes":["rat","rat"],"atk":230,"hp":41},{"foes":["slime","rat"],"atk":250,"hp":28}]',7,50,'{ch1.1}','{e1.1.b}',null,'land-plain'),
+ (1,2,'글자 없는 이정표','["들판의 갈림길.", "이정표에 글자가 없다."]','[{"foes":["dog"],"atk":255,"hp":64},{"foes":["slime","dog"],"atk":277,"hp":25}]',7,60,'{e1.2.a}','{e1.2.b}',null,'land-plain'),
+ (1,3,'바퀴 빠진 수레','["길가에 버려진 수레.", "부치지 못한 짐이 실려 있다."]','[{"foes":["bandit"],"atk":307,"hp":34},{"foes":["bandit","rat"],"atk":333,"hp":21}]',7,70,'{e1.3.a}','{e1.3.b}',null,'land-plain'),
+ (1,4,'허수아비의 이름표','["버려진 밀밭의 허수아비.", "이름표가 비어 있다."]','[{"foes":["scarecrow","rat"],"atk":238,"hp":35},{"foes":["scarecrow","slime"],"atk":259,"hp":26}]',7,80,'{e1.4.a}','{e1.4.b}',null,'land-plain'),
+ (1,5,'이정표 도둑','["고블린들이 사는 곳.", "뽑힌 이정표가 쌓여 있다."]','[{"foes":["spear","rat"],"atk":127,"hp":66},{"foes":["chief","archer"],"atk":170,"hp":60}]',9,90,'{e1.5.a}','{e1.5.b}',null,'land-plain'),
+ (1,6,'먼저 피워진 불','["해가 진 우물가 쉼터.", "아무도 없는데 불이 있다."]','[{"foes":["archer","rat"],"atk":307,"hp":30},{"foes":["dog","dog"],"atk":333,"hp":27}]',7,105,'{e1.6.a}','{e1.6.b}',null,'camp-plain'),
+ (1,7,'방울 소리','["숲으로 넘어가는 언덕.", "양의 방울 소리가 들린다."]','[{"foes":["boar","rat"],"atk":240,"hp":32},{"foes":["bandit","archer"],"atk":240,"hp":27},{"foes":["boar","slime"],"atk":261,"hp":23}]',9,120,'{e1.7.a}','{e1.7.b}',null,'land-plain'),
+ (1,8,'구름이','["덤불에 걸린 새끼 양.", "방울 안에 이름이 있다."]','[{"foes":["dog","dog"],"atk":188,"hp":44},{"foes":["spear","rat"],"atk":188,"hp":41},{"foes":["scarecrow","spear"],"atk":205,"hp":41}]',9,135,'{e1.8.a}','{e1.8.b}',null,'land-plain'),
+ (1,9,'검은 기사','["언덕길을 막은 기사.", "누구를 지키는지 잊었다."]','[{"foes":["bandit","spear"],"atk":243,"hp":23},{"foes":["archer","dog","rat"],"atk":243,"hp":22},{"foes":["knight"],"atk":265,"hp":20}]',10,150,'{e1.9.a}','{e1.9.b}',null,'land-plain'),
+ (1,10,'언덕의 짐승','["숲으로 가는 마지막 언덕.", "큰 짐승이 발을 구른다."]','[{"foes":["boar","rat"],"atk":60,"hp":139},{"foes":["scarecrow","spear"],"atk":60,"hp":136},{"foes":["minotaur"],"atk":80,"hp":111}]',14,170,'{e1.10.a}','{shepherd.1}','{e1.10.b}','land-plain'),
+ (2,1,'숲 어귀','["들판 끝의 숲.", "이름을 새긴 나무를 찾는다."]','[{"foes":["spider","sprout"],"atk":197,"hp":49},{"foes":["moth"],"atk":214,"hp":70}]',7,115,'{e2.1.a}','{e2.1.b}',null,'land-forest'),
+ (2,2,'아문 껍질','["이름을 새긴 나무들.", "글자가 모두 사라졌다."]','[{"foes":["owl"],"atk":174,"hp":97},{"foes":["moth","spider"],"atk":190,"hp":43}]',7,125,'{e2.2.a}','{e2.2.b}',null,'land-forest'),
+ (2,3,'거미줄에 걸린 짐','["큰 거미줄에 걸린 가방.", "안에 편지가 가득하다."]','[{"foes":["spider","spider","sprout"],"atk":261,"hp":22},{"foes":["wolf"],"atk":284,"hp":52}]',7,135,'{e2.3.a}','{e2.3.b}',null,'land-forest'),
+ (2,4,'이름을 새긴 나무','["개울가의 굵은 나무.", "찾던 이름이 여기 있을까."]','[{"foes":["wolf","sprout"],"atk":229,"hp":38},{"foes":["puppet","stag"],"atk":249,"hp":28}]',7,150,'{e2.4.a}','{e2.4.b}',null,'land-forest'),
+ (2,5,'거미 여왕','["짐이 매달린 거미줄.", "새 한 마리가 갇혀 있다."]','[{"foes":["spider","snapper"],"atk":129,"hp":56},{"foes":["broodmother","spider"],"atk":172,"hp":37}]',9,165,'{e2.5.a}','{e2.5.b}',null,'land-forest'),
+ (2,6,'발밑 조심','["녹슨 덫이 놓인 숲길.", "누가 덫에 표시해 두었다."]','[{"foes":["bear","sprout"],"atk":300,"hp":22},{"foes":["spider","snapper"],"atk":326,"hp":23}]',7,180,'{e2.6.a}','{e2.6.b}',null,'land-forest'),
+ (2,7,'뿌리 사이의 샘','["나무뿌리 사이의 샘.", "물에서 말소리가 난다."]','[{"foes":["owl","puppet"],"atk":184,"hp":40},{"foes":["stag","moth"],"atk":184,"hp":35},{"foes":["wolf","owl"],"atk":200,"hp":43}]',9,190,'{e2.7.a}','{e2.7.b}',null,'land-forest'),
+ (2,8,'덩굴 사당','["이름을 적은 리본이 가득.", "글씨가 남은 것은 셋뿐."]','[{"foes":["spider","shaman"],"atk":150,"hp":51},{"foes":["bear","snapper"],"atk":150,"hp":34},{"foes":["wolf","puppet"],"atk":163,"hp":48}]',9,210,'{e2.8.a}','{e2.8.b}',null,'land-forest'),
+ (2,9,'가시 숲지기','["나무를 긁는 숲지기.", "이름을 다시 새기려 한다."]','[{"foes":["stag","shaman"],"atk":263,"hp":26},{"foes":["bear","snapper"],"atk":263,"hp":20},{"foes":["warden"],"atk":286,"hp":20}]',11,225,'{e2.9.a}','{e2.9.b}',null,'land-forest'),
+ (2,10,'붙잡는 뿌리','["숲 한가운데의 고목.", "뿌리가 새들을 붙잡았다."]','[{"foes":["wolf","owl"],"atk":74,"hp":107},{"foes":["stag","shaman"],"atk":74,"hp":97},{"foes":["treant","sprout","sprout"],"atk":99,"hp":68}]',15,240,'{e2.10.a}','{trapper.1}','{e2.10.b}','land-forest'),
+ (3,1,'물속의 말소리','["안개 낀 늪.", "물속에서 말소리가 난다."]','[{"foes":["leech","swarm"],"atk":294,"hp":30},{"foes":["snake"],"atk":320,"hp":41}]',7,195,'{e3.1.a}','{e3.1.b}',null,'land-marsh'),
+ (3,2,'뜨거운 등','["길가 석상이 든 등.", "방금 켠 것처럼 뜨겁다."]','[{"foes":["leech","leech"],"atk":184,"hp":42},{"foes":["drowned","swarm"],"atk":200,"hp":39}]',7,205,'{e3.2.a}','{e3.2.b}',null,'land-marsh'),
+ (3,3,'가라앉은 나룻배','["물에 반쯤 잠긴 나룻배.", "신발 한 켤레가 남아 있다."]','[{"foes":["snake","lizard"],"atk":186,"hp":37},{"foes":["drowned","fungus"],"atk":203,"hp":39}]',7,220,'{e3.3.a}','{e3.3.b}',null,'land-marsh'),
+ (3,4,'물에 잠긴 종','["물에 잠긴 큰 종.", "종을 울려 사람을 찾는다."]','[{"foes":["snake","swarm"],"atk":313,"hp":21},{"foes":["drowned","snake"],"atk":340,"hp":20}]',7,235,'{e3.4.a}','{e3.4.b}',null,'land-marsh'),
+ (3,5,'다리를 지키는 트롤','["늪을 건너는 하나뿐인 다리.", "트롤이 이름을 묻는다."]','[{"foes":["leech","toad"],"atk":199,"hp":31},{"foes":["troll"],"atk":265,"hp":31}]',9,250,'{e3.5.a}','{e3.5.b}',null,'land-marsh'),
+ (3,6,'앉을 자리','["등과 의자가 놓인 물가.", "혼들이 앉아서 쉰다."]','[{"foes":["drowned","fungus"],"atk":240,"hp":29},{"foes":["snake","mossman"],"atk":261,"hp":20}]',7,265,'{e3.6.a}','{e3.6.b}',null,'camp-marsh'),
+ (3,7,'끝나지 않는 노래','["밴시가 노래하는 물가.", "부르는 이름이 끝나지 않는다."]','[{"foes":["leech","hag","swarm"],"atk":153,"hp":37},{"foes":["drowned","lizard"],"atk":153,"hp":45},{"foes":["banshee","drowned"],"atk":167,"hp":25}]',10,280,'{e3.7.a}','{e3.7.b}',null,'land-marsh'),
+ (3,8,'나를 부르는 소리','["물속에서 부르는 소리.", "동료가 물로 걸어간다."]','[{"foes":["snake","leech"],"atk":179,"hp":39},{"foes":["drowned","snake"],"atk":179,"hp":34},{"foes":["snake","fungus","swarm"],"atk":195,"hp":26}]',9,295,'{e3.8.a}','{e3.8.b}',null,'land-marsh'),
+ (3,9,'늪 할멈','["국을 끓이는 오두막.", "할멈은 이름을 묻지 않는다."]','[{"foes":["drowned","hag"],"atk":159,"hp":49},{"foes":["snake","mossman"],"atk":159,"hp":31},{"foes":["leech","hag","swarm"],"atk":173,"hp":37}]',10,310,'{e3.9.a}','{e3.9.b}',null,'camp-marsh'),
+ (3,10,'서로를 잊은 머리','["늪 끝의 머리 셋 달린 짐승.", "제 머리끼리 싸우고 있다."]','[{"foes":["drowned","lizard"],"atk":55,"hp":149},{"foes":["snake","fungus","swarm"],"atk":55,"hp":99},{"foes":["hydra"],"atk":73,"hp":108}]',14,330,'{e3.10.a}','{lamplighter.1,ch1.2,fog.1,fog.2}','{e3.10.b,ch1.2,fog.1,fog.2}','land-marsh')
 on conflict(chapter,no) do update set title=excluded.title,line=excluded.line,fights=excluded.fights,turns=excluded.turns,xp=excluded.xp,
  before=excluded.before,after=excluded.after,known=excluded.known,bg=excluded.bg;
