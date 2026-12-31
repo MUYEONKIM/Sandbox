@@ -24,13 +24,21 @@ interface Host {
 }
 
 type Picks = Record<string, string>;
-type Speaker = { id: string; hand?: JourneyStep['hand']; speaker?: string; clear?: number; join?: HeartScene['join'] };
+type Speaker = { id: string; place?: JourneyStep['place']; hand?: JourneyStep['hand']; speaker?: string; clear?: number; join?: HeartScene['join'] };
 
 async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: string) {
   if (!host.alive()) return null;
   if (!script.length) return {};
   const npc = person.speaker ?? person.id;
-  const name = npc === person.id ? guestName(person) : (await loadNpcContent([npc]))?.get(npc);
+  const guest = guestName(person);
+  const ids = new Set<string>();
+  if (npc !== person.id) ids.add(npc);
+  if (person.place?.npc && script.some(line => line.누가)) ids.add(person.place.npc);
+  const names = ids.size ? await loadNpcContent([...ids]) : undefined;
+  const name = npc === person.id ? guest : names?.get(npc);
+  const speakers = new Map([[person.id, person.id], [npc, npc]]);
+  if (guest !== '???') speakers.set(guest, person.id);
+  names?.forEach((label, id) => speakers.set(label, id));
   if (!host.alive()) return null;
   const cast: Record<string, string> = { [npc]: name || '???' };
   for (const line of script) if (line.누가) cast[line.누가] = line.누가;
@@ -40,7 +48,10 @@ async function say(host: Host, person: Speaker, script: HeartLine[], backdrop?: 
       cast, again: false, ending: false, join: person.join,
     }, {
       still: backdrop ? undefined : host.still, backdrop, me: host.me, slot: heartBook.slotNow(),
-      portraitOf: id => backdrop || ('alone' in person && person.alone) ? undefined : storyPortrait(id === name ? npc : id === npc ? id : person.id), fond: () => true,
+      portraitOf: label => {
+        const id = speakers.get(label);
+        return id && !backdrop && !('alone' in person && person.alone) ? storyPortrait(id) : undefined;
+      }, fond: () => true,
       cover: host.cover, closed: result => { unhook(); release?.(); resolve(result); },
     });
     const unhook = closeOnBack(() => modal.close());
