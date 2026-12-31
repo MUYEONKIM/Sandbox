@@ -165,17 +165,19 @@ export function build(kit: Kit) {
       vec2 path(float s){return vec2(-46.*s+30.*s*sin(s*5.2-time*1.5),124.*s-26.*s*s);}
       void main(){float q=uv.x;vec2 p=path(q),d=normalize(path(q+.01)-path(q-.01));
         v=vec2(q*3.2,uv.y);float w=(2.+33.*pow(1.-q,.75))*(uv.y-.5);
-        p+=vec2(-d.y,d.x)*w+vec2(-25.+70.*go,-125.*(1.-pow(sin(go*3.1416),.7)));high=p.y;
+        p+=vec2(-d.y,d.x)*w+vec2(-25.+70.*go,-32.-93.*(1.-pow(sin(go*3.1416),.7)));high=p.y;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.);}`,
     fragmentShader: `${glsl}uniform sampler2D map;uniform vec3 haze;varying vec2 v;varying float high;
-      void main(){if(high<8.)discard;float x=abs(mod(v.x,2.)-1.);vec4 t=cut(map,vec2(.01+x*.98,.04+v.y*.94));
+      void main(){if(high<0.)discard;float x=abs(mod(v.x,2.)-1.);vec4 t=cut(map,vec2(.01+x*.98,.04+v.y*.94));
+        vec3 k=mix(vec3(.3,.34,.52),t.rgb,smoothstep(.12,.5,v.y)*t.a);
         t.a=max(edgeOf(t.a,.5),step(v.y,.42));if(t.a<=0.)discard;
-        vec3 k=mix(vec3(.3,.34,.52),t.rgb,smoothstep(.12,.5,v.y));gl_FragColor=vec4(mix(grade(k*1.5),haze,.12),t.a);}`,
+        gl_FragColor=vec4(mix(grade(k*1.8),haze,.04),t.a);}`,
   }));
   tail.frustumCulled = false;
   tail.visible = false;
   tail.position.copy(new V(0, 0, -292).applyAxisAngle(new V(0, 1, 0), last).add(end));
   tail.rotation.y = last;
+  tail.scale.set(2.2, 2.1, 1);
   scene.add(tail);
 
   // 썰매
@@ -282,7 +284,7 @@ export function build(kit: Kit) {
       spineU.stir.value = wriggle;
       if (!kit.acted) {
         if (speed === 0 && waited > 5) done += dt * 1.6;
-        if (wriggle > .42) tailU.go.value = Math.min(1, tailU.go.value + dt / 5.5);
+        if (wriggle > .42) tailU.go.value = Math.min(1, tailU.go.value + dt / 10.8);
         tail.visible = tailU.go.value > 0 && tailU.go.value < 1;
       }
       glide(dust * (.035 + Math.abs(lean) * .04), (s > lakeFrom && s < lakeTo ? 2600 : 1300) + Math.abs(lean) * 700);
@@ -293,7 +295,7 @@ export function build(kit: Kit) {
       how: '방울을 눌러 썰매를 출발시키세요', verb: '출발하기', kind: 'tap',
       spot: () => away ? null : ring.getWorldPosition(knob),
       act() { place.touch(); place.face(); strike(5); shine.power.value = 1.6; away = true; },
-      far: () => !away ? 0 : tailU.go.value > .93 ? 1 : .02 + .75 * s / finish + .1 * clamp(done / 3) + .05 * clamp(wriggle) + .05 * tailU.go.value,
+      far: () => !away ? 0 : tailU.go.value > .21 ? 1 : .02 + .75 * s / finish + .1 * clamp(done / 3) + .05 * clamp(wriggle) + .05 * tailU.go.value,
     } satisfies Task,
     dispose() { torn.dispose(); place.dispose(); },
   };
