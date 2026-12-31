@@ -1,7 +1,7 @@
 import { sound } from '../../sound/engine';
 import type { SfxKey } from '../../sound/catalog';
 import { TripError } from '../../net/trip';
-import { extras, fightScreen, type FightScreen } from './fight';
+import { extras, fightScreen, type FightHost, type FightScreen } from './fight';
 import { ink, INK_ART } from './ink';
 import { moreOf, warmVfx } from './vfx';
 import { COMMANDS, commandsOf, GLYPH, load, src, tripKit } from './kit';
@@ -35,6 +35,8 @@ export interface TripScreenOptions {
   fresh?: boolean;
   /** 평원: 전투의 배경에만 얹는 밤 색(CSS) */
   shade?: string;
+  /** 깊은 원정(play/trek): 전투에 더하는 것(fight.ts FightHost) */
+  more?: Pick<FightHost, 'absent' | 'auto' | 'bustOf'>;
 }
 
 const KIND: Record<string, string> = { easy: '싸움', mid: '싸움', hard: '큰 무리', elite: '강적', event: '낯선 곳', rest: '쉼터', boss: '군주' };
@@ -286,7 +288,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
     go('fight', options.back ?? placeBack(R.s.step));
     if (options.shade) app.style.setProperty('--shade', options.shade);
     battle?.close();
-    battle = fightScreen({ R, app, screen, cut, kit, calm, signal: off.signal, root, over: won }, line, fresh);
+    battle = fightScreen({ R, app, screen, cut, kit, calm, signal: off.signal, root, over: won, ...options.more }, line, fresh);
   }
   async function won() {
     battle?.close();
@@ -387,7 +389,7 @@ export function tripScreen(root: ShadowRoot, R: TripRun, options: TripScreenOpti
       if (!R.state) return pick();
       switch (R.s.phase) {
         case 'fight':
-          void fightReady().then(() => !dead && fight(options.fresh ? (R.s.party.find((h) => h.id !== 'me')?.id ?? null) : null, !!options.fresh));
+          void fightReady().then(() => !dead && fight(options.fresh ? (R.s.party.find((h) => h.id !== 'me' && h.id !== options.more?.absent)?.id ?? null) : null, !!options.fresh));
           return;
         case 'gift':
           return void gift();
