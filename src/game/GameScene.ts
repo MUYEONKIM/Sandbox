@@ -1645,6 +1645,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private journey?: string;
   private escort?: JourneyStep;
+  private returnWalk?: string;
   private readonly said = new Set<string>();
   private journeyGoal?: { at: Tile; open(): void };
   private nextAct?: string;
@@ -1698,6 +1699,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private setEscort(step?: JourneyStep) {
     this.escort = step;
+    if (step) this.returnWalk = undefined;
     this.said.clear();
     this.mates.drop('journey');
     this.showEscort();
@@ -1711,7 +1713,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   private stepText(step: JourneyStep) {
-    return journeyText(step, false, this.escort?.id === step.id);
+    return journeyText(step, false, this.escort?.id === step.id, this.returnWalk === step.line);
   }
 
   private escortLine() {
@@ -1859,7 +1861,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       road = { from: this.mapId, to, line, label: josaRo(MAPS[map].name) + ' 가기', next: next ?? undefined };
     }
     const exit = road.next && this.trailExitPress(road.next, () => this.aimStory(line));
-    if (meeting && road.next) text += ' · ' + MAPS[road.next].name;
+    if (meeting) {
+      road.label = text.replace(/^.*?사이에 /, '');
+      if (road.next) text += ' · ' + MAPS[road.next].name;
+    }
     return this.setStory(text, exit, { line, text }, true, road);
   }
 
@@ -9260,6 +9265,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const arrive = () => {
       if (riding) sound.play('elevator');
       const tile = arrival ?? arrivalFor(to, this.mapId);
+      // 출발 전에 문으로 나갔다면 방을 치우기 전에 돌아갈 사람을 기억한다.
+      const waiting = this.roomStep();
+      if (waiting?.kind === 'walk' && !this.escort && (!this.trail || this.trail.journey?.line === waiting.line)) {
+        this.journey = waiting.id;
+        this.returnWalk = waiting.line;
+        this.endTrail();
+      }
       this.clearMap(to);
       this.showMap(to);
       this.me.teleport(tile);
