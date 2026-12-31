@@ -219,7 +219,7 @@ export class EventRoom {
     }
     // 나란한 두 자리에서는 지금 할 수 있는 일이 먼저다
     this.actions.sort((a,b) => Number(!!a.wait) - Number(!!b.wait));
-    if (this.actions.some(a => a.event === 4)) {
+    if ((this.site === 'sky' || this.site === 'wreck') && this.actions.some(a => a.event === 4)) {
       const name = this.site === 'sky' ? 'land/st-chest-open' : 'land/fo-chest-open';
       await ensureSprites([name]);
       if (this.stopped || revision !== this.revision) return;
@@ -960,13 +960,6 @@ export class EventRoom {
         }, { once:true });
         finish();
       }, () => this.tell(a));
-      return;
-    }
-    if (event === 4 && v.seen.includes(4)) {
-      sound.play('box_open');
-      this.flash(a);
-      this.spotlight(a);
-      this.tell(a);
       return;
     }
     if (event === 0 || event === 4 || event === 11) {

@@ -206,7 +206,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
       canvas.style.pointerEvents = 'none';
       sound.play('box_open');
       box.classList.add('lm-solved');
-      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 1000);
+      window.setTimeout(() => { if (modal.isOpen) modal.close(); }, 2000);
     } });
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
     const coach = new Coach(layer, line4.how, line4.verb, 3, () => { auto = performance.now(); canvas.style.pointerEvents = 'none'; });
