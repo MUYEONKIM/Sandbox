@@ -1874,8 +1874,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private storyRoad?: { from: string; to: MapId; line: string; label: string; next?: MapId };
   /** 다른 맵에 있는 다음 일로 가는 단추의 이름 */
   private roadLabel(to: MapId) {
+    return josaRo(this.roadName(to)) + ' 가기';
+  }
+
+  private roadName(to: MapId) {
     const outside = landmarkMap(to);
-    return josaRo(MAPS[outside !== landmarkMap(this.mapId) && isMapId(outside) ? outside : to].name) + ' 가기';
+    return MAPS[outside !== landmarkMap(this.mapId) && isMapId(outside) ? outside : to].name;
+  }
+
+  /** 이야기의 가는 길: 지나는 맵이 닿을 곳(큰 단추의 곳)과 다르면 둘을 차례로 적는다 */
+  private journeyRoad(trail: Trail, next: MapId) {
+    const { map } = this.goalOf(trail.journey!);
+    const to = trail.place ? trail.place.name : isMapId(map) ? this.roadName(map) : '';
+    const via = MAPS[next].name;
+    return ` · 가는 길: ${via}${to && to !== via ? ` →\u00a0${to}` : ''}`;
   }
 
   /** 떠날 사람을 만나러 가는 할 일이면 앞의 시간 안내를 뺀 그 말이 단추다 */
@@ -2276,7 +2288,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return { text, place: at && { id: `who:${who ?? name}`, ...at, lift: this.world.groundLift(at.x, at.y) + (person ? HEAD_HEIGHT + 22 : 48), press } };
     }
     const by = next === place?.map ? '' : ` · 가는 길: ${MAPS[next].name}`;
-    const text = trail.journey ? this.stepText(trail.journey) + by : ripe ?? (errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by && `: ${MAPS[next].name}`}` : this.restText(trail));
+    const text = trail.journey ? this.stepText(trail.journey) + (by && this.journeyRoad(trail, next)) : ripe ?? (errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by && `: ${MAPS[next].name}`}` : this.restText(trail));
     return { text, place: this.trailExitPress(next, press) };
   }
 
