@@ -108,8 +108,8 @@ export function build(kit: Kit) {
 
   // 가로지르는 굵은 줄
   const line = new Solid();
-  line.tube('cliff-rope', Array.from({ length: 40 }, (_, i) => new V(0, cable(8 - i * (end + 14.6) / 39), 8 - i * (end + 14.6) / 39)), .075, { sides: 6, scale: 1.1 });
-  scene.add(line.group(place, { 'cliff-rope': { outside: true } }));
+  line.tube('cliff-rope', Array.from({ length: 40 }, (_, i) => new V(0, cable(8 - i * (end + 14.6) / 39), 8 - i * (end + 14.6) / 39)), .028, { sides: 6, scale: 1.1, tint: 1.35 });
+  scene.add(line.group(place, { 'cliff-rope': { outside: true, flat: true, glow: .32 } }));
 
   // 바구니. 아래의 자리는 모두 도르래(줄 위의 한 점)에서 잰다
   const car = new Group(), b = new Solid(), lip = -2.12, bottom = -3.24;
@@ -234,7 +234,7 @@ export function build(kit: Kit) {
       car.position.set(0, cable(z), z);
       car.rotation.set(nod, 0, swing);
       wheel.rotation.x -= moving * dt * end / .3;
-      eye.set(-.06, -1.2, .34).applyEuler(car.rotation).add(car.position);
+      eye.set(.21, -1.2, .34).applyEuler(car.rotation).add(car.position);
       camera.position.copy(eye);
       floor.mesh.position.x = eye.x;
       floor.mesh.position.z = eye.z;
