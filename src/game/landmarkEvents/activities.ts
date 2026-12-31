@@ -1,3 +1,9 @@
+import { element } from '../../ui/dom';
+import type { Modal } from '../../ui/modal';
+import type { Hand } from '../../net/landmarkEvents';
+import type { Reveal } from './reveal';
+import { Coach, HandShow } from './coach';
+
 import { spriteUrl } from '../../art/sprites';
 import { fishIcon } from '../../art/fishArt';
 import { sound } from '../../sound/engine';
@@ -454,44 +460,7 @@ export function activity(site:string,b:Board): Painter {
   let t=0, progress=0;
   const mark=()=>{ if(++progress===4) finish(); };
   let update: Painter;
-  if (site==='old') {
-    const sheet=art(import.meta.env.BASE_URL+'landmark-events/hands.webp');
-    const colors=['#ba543c','#e6ab64','#f1d6b6','#765537','#5e7681','#463338'];
-    const imprint=document.createElement('canvas');
-    imprint.width=imprint.height=96;
-    const pen=imprint.getContext('2d')!;
-    let wall: number[][]=[], shape=0, pigment=0, busy=false;
-    const stamp=async(write=false)=>{
-      if(busy)return;
-      busy=true;
-      const {data,error}=await supabase.rpc('landmark_wall',write?{p_shape:shape,p_pigment:pigment}:{});
-      busy=false;
-      if(error||!Array.isArray(data))return;
-      wall=data;
-      if(write){sound.play('strike_gather');finish();}
-    };
-    void stamp();
-    const hand=(i:number,color:number,x:number,y:number,w:number)=>{
-      if(!sheet.naturalWidth)return;
-      pen.clearRect(0,0,96,96);
-      pen.drawImage(sheet,i%2*96,Math.floor(i/2)*96,96,96,0,0,96,96);
-      pen.globalCompositeOperation='source-in';
-      pen.fillStyle=colors[color];
-      pen.fillRect(0,0,96,96);
-      pen.globalCompositeOperation='source-over';
-      ctx.drawImage(imprint,x-w/2,y-w/2,w,w);
-    };
-    tap((x,y)=>{
-      if(y>100) pigment=Math.max(0,Math.min(5,Math.floor((x+60)/20)));
-      else if(y>57)shape=(shape+1)%4;
-      else void stamp(true);
-    });
-    update=()=>{
-      wall.forEach(([i,c],j)=>hand(i,c,(j%4-1.5)*30,Math.floor(j/4)*29-115,32));
-      hand(shape,pigment,0,80,42);
-      colors.forEach((_,i)=>hand(shape,i,(i-2.5)*20,124,i===pigment?30:18));
-    };
-  } else if (['geode','castle','pagoda','bone'].includes(site)) {
+  if (['geode','castle','pagoda','bone'].includes(site)) {
     const keys = site==='castle'?7:site==='geode'?5:3;
     const strikes = Array(keys).fill(-10) as number[];
     const voice = site==='pagoda' ? 'trip_drum' : site==='bone' ? 'sk_ray' : site==='geode' ? 'level_tick' : 'sk_cup';
@@ -537,22 +506,7 @@ export function activity(site:string,b:Board): Painter {
       icon(0,[a,c],32+Math.sin(t*3)*4);
       if(Math.hypot(x-a,y-c)<15){mark();sound.play('pickup');}
     };
-  } else if (site==='train') {
-    let seat=0;
-    tap(x=>{ seat=x<0?-1:1;sound.play('sit'); });
-    const scenes=['lake','maple','snow'].map(id=>art(import.meta.env.BASE_URL+'landmark-events/'+id+'.webp'));
-    update=()=>{
-      const n=Math.floor(t/11)%3;
-      const img=scenes[n];
-      if(img.naturalWidth){
-        ctx.globalAlpha=Math.min(1,(t%11)*2,(11-t%11)*2);
-        const edge=(img.width-img.height*.7)*(seat>0?1-t%11/11:t%11/11);
-        ctx.drawImage(img,edge,img.height*.26,img.height*.7,img.height*.46,-canvas.width*.37,-74,canvas.width*.74,128);
-        ctx.globalAlpha=1;
-      }
-      if(t>=32 && progress===0){progress++;finish();}
-    };
-  } else if (['tree','mush','tea','volcano','wind'].includes(site)) {
+  } else if (['tree','mush','volcano','wind'].includes(site)) {
     let heat=0, action=-2, tended=false;
     tap(x=>{
       tended=true;
@@ -619,4 +573,215 @@ export function activity(site:string,b:Board): Painter {
     });
   }
   return time=>{t=time;update(t);};
+}
+
+type Stroke = [Hand['do'], Reveal, string, string, ...XY[]];
+type Play = {
+  box: HTMLElement;
+  signal: AbortSignal;
+  done: () => void;
+};
+
+/** 한 걸음마다 그림과 함께 그 걸음의 손, 입력, 시계를 걷는다. */
+function guide(parent: HTMLElement, signal: AbortSignal) {
+  const hand = new HandShow(parent);
+  let help: () => void;
+  const coach = new Coach(parent, '', '', 0, () => help());
+  const title = parent.querySelector<HTMLElement>('.act-how-text')!;
+  const timer = window.setInterval(() => coach.tick(performance.now()), 500);
+  const stop = () => {
+    clearInterval(timer);
+    window.removeEventListener('resize', point);
+    hand.hide();
+    coach.done();
+  };
+  signal.addEventListener('abort', stop, { once:true });
+  let next: HTMLElement;
+  const point = () => {
+    const r = next.getBoundingClientRect(), p = parent.getBoundingClientRect();
+    hand.play({ kind:'tap', at:[r.left-p.left+r.width/2,r.top-p.top+r.height/2] });
+  };
+  const step = (how: string, verb: string, target: HTMLElement, action = () => target.click()) => {
+    title.textContent = how;
+    coach.button.disabled = false;
+    coach.button.textContent = verb;
+    help = action;
+    next = target;
+    point();
+  };
+  window.addEventListener('resize', point);
+  return { coach, step, stop };
+}
+
+/** 모든 그림은 놀이를 열 때만 불러온다. 한 화면에 동시에 쓰는 것은 앞뒤 두 장이다. */
+export function playActivity(site: string, modal: Modal, signal: AbortSignal, finish: () => void) {
+  const { box } = modal;
+  box.classList.add('lm-painting','lm-play');
+  const close = element('lm-close', box, 'button');
+  close.textContent = '×';
+  close.setAttribute('aria-label','닫기');
+  close.onclick = () => modal.close();
+  const base = import.meta.env.BASE_URL + 'landmark-events/';
+  const loading = element('lm-view lm-loading', box);
+  loading.style.backgroundImage = 'url(' + base + site + '-play.webp)';
+  const round = new AbortController();
+  signal.addEventListener('abort', () => round.abort(), { once:true });
+  const done = () => {
+    if (signal.aborted || box.classList.contains('lm-ended')) return;
+    box.classList.add('lm-ended');
+    finish();
+    box.querySelector<HTMLElement>('.act-tale')?.addEventListener('click', () => modal.close());
+    if (site !== 'old') {
+      box.addEventListener('pointerdown', () => {
+        box.onclick = () => modal.close();
+      }, { once:true, signal });
+    }
+  };
+  const load = async (name: string) => {
+    const image = new Image();
+    image.src = base + 'play/' + site + '-' + name + '.webp';
+    await image.decode();
+    return image;
+  };
+  const begin = async () => {
+    const [front, ...backs] = await Promise.all((site === 'old' ? ['0'] :
+      site === 'tea' ? ['0','green','rose'] : ['0','1','2']).map(load));
+    if (signal.aborted) return;
+    const photo = element('lm-view play-photo', box);
+    photo.style.backgroundImage = 'url(' + front.src + ')';
+    loading.remove();
+    const play = { box, signal:round.signal, done };
+    if (site === 'old') return wall(play);
+    const { handle } = await import('../landmarkGuests/hand');
+    if (signal.aborted) return;
+    let stroke: AbortController | undefined;
+    const perform = (before: HTMLImageElement, after: HTMLImageElement, [kind,direction,how,button,...at]: Stroke, next = done) => {
+      round.abort();
+      stroke?.abort();
+      stroke = new AbortController();
+      box.replaceChildren(close);
+      handle({ do:kind, spot:'', button, how, at }, { front:before, back:after, parts:[] },
+        { modal, signal:stroke.signal, direction, done:() => { if (!signal.aborted) next(); } });
+    };
+    signal.addEventListener('abort', () => stroke?.abort(), { once:true });
+    if (site === 'tea') {
+      chooseTea(play, photo, i => perform(front, backs[i],
+        ['pour','right',i ? '장미꽃잎에 물을 부으세요' : '찻잎에 물을 부으세요','물 따르기',[.34,.3],[.51,.42]]));
+    } else {
+      perform(front, backs[0], ['page','left','창밖을 왼쪽으로 미세요','다음 역으로',[.6,.48],[.4,.48]], () => {
+        perform(backs[0], backs[1], ['page','right','창밖을 오른쪽으로 미세요','마지막 역으로',[.4,.48],[.6,.48]]);
+      });
+    }
+  };
+  void begin().catch(() => {
+    if (signal.aborted) return;
+    loading.remove();
+    element('lm-line',box).textContent = '그림을 불러오지 못했습니다.';
+  });
+}
+
+function chooseTea({ box, signal }: Play, photo: HTMLElement, choose: (index: number) => void) {
+  const backdrop = photo.cloneNode(false) as HTMLElement;
+  backdrop.classList.add('play-fill');
+  photo.before(backdrop);
+  photo.classList.add('play-table');
+  const buttons = ['찻잎','장미꽃잎'].map((label, i) => {
+    const button = element('play-dish', photo, 'button');
+    button.style.left = (i ? 67.5 : 32.7) + '%';
+    button.setAttribute('aria-label',label);
+    button.onclick = () => { sound.play('pickup'); choose(i); };
+    return button;
+  });
+  const { step } = guide(box, signal);
+  step('찻잎이나 꽃잎을 고르세요','찻잎 고르기',buttons[0]);
+}
+
+const pigments = ['#ab3523','#ffb742','#ffe5b8','#784424','#73b6c8','#37232b'];
+function imprint(parent: HTMLElement, shape: number, color: number) {
+  const mark = element('play-print',parent);
+  mark.style.maskPosition = (shape%2)*100 + '% ' + Math.floor(shape/2)*100 + '%';
+  mark.style.backgroundColor = pigments[color];
+  return mark;
+}
+
+function wall({ box, signal, done }: Play) {
+  const field = element('play-wall',box);
+  const marks = element('play-others',field);
+  const slot = element('play-slot',field,'button') as HTMLButtonElement;
+  slot.setAttribute('aria-label','손도장 찍을 자리');
+  const palette = element('play-palette',box);
+  const shapes = element('play-shapes',palette);
+  const colors = element('play-colors',palette);
+  const { coach, step, stop } = guide(box,signal);
+  let shape = 0, pigment = 2, phase = 0, busy = false;
+  const show = (prints: number[][]) => {
+    marks.replaceChildren();
+    for (const [i,[s,c]] of prints.entries()) {
+      const mark = imprint(marks,s,c);
+      // 위아래 두 줄씩 여섯 자리. 가운데는 내 도장이 들어갈 자리다.
+      mark.style.gridRow = String(Math.floor(i/6) + (i<12 ? 1 : 4));
+      mark.style.gridColumn = String(i%6+1);
+      mark.style.transform = 'rotate(' + (i*37%35-17) + 'deg)';
+    }
+  };
+  void supabase.rpc('landmark_wall').then(({data}) => {
+    if (!signal.aborted && !busy && Array.isArray(data)) show(data);
+  });
+  const select = () => {
+    slot.replaceChildren();
+    imprint(slot,shape,pigment);
+    [...shapes.children].forEach((el,i) => el.setAttribute('aria-pressed',String(shape===i)));
+    [...colors.children].forEach((el,i) => el.setAttribute('aria-pressed',String(pigment===i)));
+    coach.progress(phase/3);
+    if (!phase) step('손 모양을 고르세요','모양 고르기',shapes.children[shape] as HTMLElement);
+    else if (phase===1) step('물감 색을 고르세요','색 고르기',colors.children[pigment] as HTMLElement);
+    else step('점선 안에 찍으세요','손도장 찍기',slot);
+  };
+  for (let i=0;i<4;i++) {
+    const button = element('play-shape',shapes,'button');
+    button.setAttribute('aria-label','손 모양 ' + (i+1));
+    imprint(button,i,2);
+    button.onclick = () => {
+      if (busy) return;
+      sound.play('switch_on');
+      shape=i;
+      phase=Math.max(phase,1);
+      select();
+    };
+  }
+  ['빨강','노랑','상아','갈색','하늘','먹색'].forEach((label,i) => {
+    const button = element('play-color',colors,'button');
+    button.setAttribute('aria-label',label);
+    button.style.setProperty('--pigment',pigments[i]);
+    button.onclick = () => {
+      if (busy) return;
+      sound.play('switch_on');
+      pigment=i;
+      phase=2;
+      select();
+    };
+  });
+  slot.onclick = async () => {
+    if (busy) return;
+    busy = true;
+    coach.button.disabled = true;
+    const {data,error} = await supabase.rpc('landmark_wall',{ p_shape:shape,p_pigment:pigment });
+    if (signal.aborted) return;
+    if (error || !Array.isArray(data) || !data.length) {
+      busy=false;
+      step('점선 안에 다시 찍어 주세요','다시 찍기',slot);
+      return;
+    }
+    // 서버가 보낸 첫 도장이 내 것이다. 서버에는 자리 정보가 없다.
+    show(data.slice(1));
+    slot.replaceChildren();
+    imprint(slot,data[0][0],data[0][1]);
+    slot.disabled=true;
+    palette.remove();
+    sound.play('strike_gather');
+    coach.progress(1);
+    stop();
+    done();
+  };
+  select();
 }

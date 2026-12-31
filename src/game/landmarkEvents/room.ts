@@ -979,16 +979,16 @@ export class EventRoom {
         if (!this.stopped && this.pendingSay && this.host.mate()) this.host.say(this.pendingSay);
         this.pendingSay = undefined;
       };
+      const tale = (layer: HTMLElement) => {
+        if (this.stopped) return;
+        told = true;
+        this.tell(a, layer);
+      };
       const stage = () => {
-        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb });
+        if (!this.stopped) this.modal = showStage(this.site,event,v,this.host.storage,end,closed,{ how: v.events[4][3] ?? a.verb, verb: a.verb },tale);
       };
       const place = VIEW3D_ON && event === 0 ? places[this.site] : undefined;
-      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage,
-        tale: layer => {
-          if (this.stopped) return;
-          told = true;
-          this.tell(a, layer);
-        } });
+      if (place) this.modal = lookAround(place, { cover: on => this.host.scene.cameras.main.setVisible(!on), seen: end, closed, flat: stage, tale });
       else stage();
       return;
     }

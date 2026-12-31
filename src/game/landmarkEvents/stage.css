@@ -55,3 +55,64 @@
 @media (max-height:480px) {
   #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 134px)); box-shadow:0 0 0 2px #26140a,0 0 0 5px #b57f38,0 0 0 7px #26140a }
 }
+
+/* 손으로 하는 놀이. 좁은 화면에서도 두 접시와 손도장 색을 모두 고를 수 있다. */
+.lm-play .lm-view { image-rendering:auto }
+.lm-play .play-fill { filter:blur(12px) brightness(.6); transform:scale(1.1) }
+.lm-play .play-table {
+  inset:50% auto auto 50%;
+  width:max(100%,min(160dvh,130vw)); height:auto; aspect-ratio:1.6;
+  transform:translate(-50%,-50%);
+}
+@media (max-aspect-ratio: 4/5) {
+  .lm-play .play-table { mask-image:linear-gradient(transparent,#000 12% 87%,transparent) }
+}
+#hud .lm-play .play-dish {
+  position:absolute; top:67%; width:28%; height:28%; transform:translate(-50%,-50%);
+  background:none; padding:0; border-radius:50%; border:2px solid #ffe097;
+  box-shadow:0 0 0 2px #462407cc,0 0 14px #ffa516a8;
+}
+#hud .lm-play .play-dish:active { filter:brightness(1.2); background:#ffde6625 }
+.play-wall {
+  --size:min(14vw,17dvh,124px);
+  position:absolute; top:13%; width:min(88vw,720px); bottom:calc(90px + min(30vw,142px));
+  display:grid; place-items:center;
+}
+.play-others {
+  position:absolute; inset:0; display:grid; grid-template-columns:repeat(6,1fr);
+  grid-template-rows:1fr 1fr var(--size) 1fr 1fr; place-items:center;
+}
+.play-print {
+  width:100%; aspect-ratio:1; pointer-events:none;
+  mask-image:url('/landmark-events/hands.webp'); mask-size:200% 200%;
+}
+.play-others .play-print { width:auto; height:95%; max-width:min(10vw,72px); max-height:min(10vw,72px) }
+#hud .lm-play .play-slot {
+  position:relative; width:var(--size); aspect-ratio:1; padding:6px;
+  border:3px dashed #ffecbd; border-radius:50%; background:#260d0766;
+}
+.play-slot .play-print { opacity:.62 }
+#hud .lm-play.lm-ended .play-slot { background:none; border:0; padding:0 }
+.lm-ended .play-slot .play-print { opacity:1; animation:play-stamp .42s ease-out }
+@keyframes play-stamp { from { transform:scale(1.5); opacity:.4 } }
+.play-palette {
+  position:absolute; bottom:90px; display:grid; justify-items:center; gap:8px;
+  --swatch:clamp(44px,min(14vw,10dvh),64px);
+}
+.play-shapes,.play-colors { display:flex; gap:6px }
+#hud .play-palette button {
+  width:var(--swatch); height:var(--swatch); padding:3px;
+  border:2px solid #976c41; background:#2d160eee; border-radius:50%;
+}
+#hud .play-palette .play-color { background:var(--pigment); box-shadow:inset 0 0 0 4px #301d12 }
+#hud .play-palette button[aria-pressed=true] {
+  border-color:#ffeeba; box-shadow:0 0 0 2px #542d0e,0 0 12px #ffb838,inset 0 0 0 3px #361d10;
+}
+@media (max-height:520px) {
+  .play-palette { grid-template-columns:auto auto; gap:20px; bottom:62px }
+  .play-wall { top:56px; bottom:112px; --size:min(14vw,15dvh) }
+}
+@media (max-width:480px) {
+  .lm-play .act-how { padding-inline:11px; max-width:calc(100% - 120px) }
+  .lm-play .act-how-text { font-size:min(4.25vw,17px) }
+}

@@ -1,6 +1,6 @@
 import { closeOnBack } from '../../view3d/look';
 import { HAND_TIP, handArt } from '../../art/guideArt';
-import { activity, mechanism, type Move } from './activities';
+import { activity, mechanism, playActivity, type Move } from './activities';
 import { Coach } from './coach';
 import { fishIcon } from '../../art/fishArt';
 import { element } from '../../ui/dom';
@@ -133,10 +133,17 @@ function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok, r = 30
 }
 
 /** 전경과 놀이만 전체 화면. 장치는 방 위에서 물건 크기로 연다. line4는 장치의 할 일 한 줄과 큰 단추의 말이다 */
-export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }) {
+export function showStage(site: string, event: number, visit: Visit, storage: string, finish: () => void, closed: () => void, line4 = { how: '', verb: '' }, tale?: (layer: HTMLElement) => void) {
   const sky = site === 'sky', puzzle = event === 4;
   const modal = new Modal(root(), puzzle ? 'lm-stage lm-lock' : 'lm-stage', '', 'paper');
   const box = modal.box;
+  if (event === 11 && ['tea','train','old'].includes(site)) {
+    const life = new AbortController();
+    const back = closeOnBack(() => modal.close());
+    modal.whenClosed(() => { life.abort(); back(); closed(); });
+    playActivity(site, modal, life.signal, () => { tale?.(box); finish(); });
+    return modal;
+  }
   if (puzzle) box.classList.add('lm-'+site);
   const view = element('lm-view', box);
   view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : event === 11 ? '-play' : '')) + ')';
