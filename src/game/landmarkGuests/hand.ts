@@ -145,6 +145,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   const trails = new Set<number>();
   const dirty: number[] = [];
   let need = 30, under = -1;
+  /** 두 그림이 눈에 띄게 다른 칸 */
+  let diff: number[] = [];
   const away = (k: number, [u,v]: Point) => Math.hypot((k%32+.5)/32*1.6 - u*1.6, (Math.floor(k/32)+.5)/20 - v);
   const target = () => at[Math.min(step, at.length - 1)];
   const end = () => at[Math.min(step + 1, at.length - 1)];
@@ -184,7 +186,8 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     view.style.backgroundPosition = x+'px '+y+'px';
     if (layers) {
       const spot = ([a,b]: Point): Point => [x+a*width, y+b*height];
-      layers.layout(w, h, spot(target()), spot(end()));
+      const seen = diff.map((k): Point => spot([(k%32+.5)/32, (Math.floor(k/32)+.5)/20])).filter(([a,b]) => a > 0 && a < w && b > 0 && b < h);
+      layers.layout(w, h, spot(target()), spot(end()), seen);
       layers.image.style.backgroundSize = view.style.backgroundSize;
       layers.image.style.backgroundPosition = view.style.backgroundPosition;
     }
@@ -287,10 +290,22 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     solved = true;
     sound.play('secret');
     const picture = written ?? back.src;
-    view.style.backgroundImage = 'url(' + picture + ')';
     gleam.hidden = goal.hidden = true;
     demo.hide();
     coach.done();
+    if (layers && typeof after !== 'function') {
+      clearInterval(timer);
+      layers.draw(1);
+      void layers.finish(420).then(() => {
+        if (!modal.isOpen) return;
+        view.style.backgroundImage = 'url(' + picture + ')';
+        view.classList.add('act-changed');
+        field.hidden = true;
+        after.done();
+      });
+      return;
+    }
+    view.style.backgroundImage = 'url(' + picture + ')';
     // 달라진 그림을 한 번 크게 보인다
     view.classList.add('act-changed');
     if (hand.text?.length) {
@@ -300,17 +315,12 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
       view.style.backgroundPosition = x+'px '+y+'px';
     }
     field.hidden = true;
-    if (typeof after !== 'function') {
-      clearInterval(timer);
-      after.done();
-      return;
-    }
     close.hidden = true;
     window.setTimeout(() => {
       if (!modal.isOpen) return;
       unhook?.();
       unhook = undefined;
-      void after(picture).finally(() => modal.close());
+      if (typeof after === 'function') void after(picture).finally(() => modal.close());
     }, hand.text?.length ? 3200 : 1250);
   };
   const point = (e: PointerEvent): Point => {
@@ -348,11 +358,10 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     demo.hide();
     autoAt = performance.now();
   };
-  if (rub) {
-    for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
-    // 두 그림이 다른 칸이 먼지가 보이는 칸이다
+  if (rub) for (let k = 0; k < 640; k++) if (away(k,at[0]) <= .31) dirty.push(k);
+  if (rub || layers) {
     void Promise.all([front.decode(),back.decode()]).then(() => {
-      if (!modal.isOpen || trails.size || autoAt) return;
+      if (!modal.isOpen || trails.size || autoAt || pointer >= 0) return;
       const small = document.createElement('canvas');
       small.width = 32;
       small.height = 20;
@@ -363,8 +372,15 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
         return pen.getImageData(0,0,32,20).data;
       });
       const change = Array.from({ length: 640 }, (_,k) => [0,1,2].reduce((sum,i) => sum + Math.abs(a[k*4+i]-b[k*4+i]), 0));
-      const least = Math.max(...change)*.2;
-      const seen = change.flatMap((value,k) => value > least ? [k] : []);
+      const most = Math.max(...change);
+      const over = (part: number) => change.flatMap((value,k) => value > most*part ? [k] : []);
+      if (layers) {
+        diff = over(.5);
+        layout();
+      }
+      if (!rub) return;
+      // 문지르는 것은 다른 칸이 먼지가 보이는 칸이다
+      const seen = over(.2);
       if (seen.length < 12) return;
       dirty.splice(0,dirty.length,...seen);
       need = Math.min(seen.length,30,Math.max(16,Math.ceil(seen.length/3)));
