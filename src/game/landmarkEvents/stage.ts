@@ -37,6 +37,9 @@ export function inRoomTalk(v: Visit, [me, mate]: string[], closePair?: () => voi
   const question = closePair && /[?？]/.test(v.lines[5]);
   const greeting = question ? v.lines.slice(0, 5).find(line => !/[?？]/.test(line)) : v.lines[5];
   screen.put(closePair ? mate : v.name, closePair ? greeting ?? '…' : v.events[9][1], false);
+  // 마지막 말을 다 보고 누르면 닫힌다
+  const last = () => void screen.next().then(() => modal.close());
+  if (!closePair) last();
   if (closePair) {
     const start = modal.button('대화하기', () => {
       start.remove();
@@ -50,6 +53,7 @@ export function inRoomTalk(v: Visit, [me, mate]: string[], closePair?: () => voi
           screen.put(me,v.lines[6+i],true);
           screen.put(mate,v.lines[8+i],false);
           done?.();
+          last();
           screen.focus();
         };
       }
@@ -57,6 +61,7 @@ export function inRoomTalk(v: Visit, [me, mate]: string[], closePair?: () => voi
       return false;
     });
     screen.panel.append(start.parentElement!);
+    void screen.next().then(() => { if (start.isConnected) start.click(); });
   }
   screen.place();
   screen.focus();
@@ -82,12 +87,28 @@ export function constellation(key: string): Link[] {
   return [];
 }
 
-/** 장치에서 손을 뗀 채 이만큼 지나면 손이 시범을 보이고(ms), 이만큼 지나면 스스로 하는 단추가 나온다(초) */
+/** 장치에서 손을 뗀 채 이만큼 지나면 손이 시범을 보인다(ms) */
 const HAND_REST = 3000;
-const HELP_AFTER = 20;
+
+/** 장치 뒤에 까는 바탕: 같은 그림을 아주 작게 그려 화면 가득 늘린다. 한 번만 그린다 */
+function backdrop(layer: HTMLElement, name: string) {
+  const wash = element('lm-wash', layer, 'canvas') as HTMLCanvasElement;
+  layer.prepend(wash);
+  wash.width = 48;
+  wash.height = 48;
+  const image = new Image();
+  image.src = asset(name);
+  void image.decode().then(() => {
+    const pen = wash.getContext('2d')!;
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(image,-3,-3,54,54);
+    pen.fillStyle = '#0a070ba0';
+    pen.fillRect(0,0,48,48);
+  }).catch(() => {});
+}
 
 /** 다음 손짓을 되풀이해 보이는 손 */
-function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok }: Move, t: number) {
+function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok, r = 30 }: Move, t: number) {
   const size = 42, art = handArt();
   let [x,y] = at, up = 0, alpha = 1;
   if (kind === 'drag') {
@@ -100,6 +121,11 @@ function drawHand(ctx: CanvasRenderingContext2D, { kind, at, to = at, ok }: Move
     y += Math.sin(t*2.1)*14;
   } else if (kind === 'hold') up = t % 1.9 < .3 ? 9 : 0;
   else up = ok === undefined ? 5 + 5*Math.sin(t*6) : ok ? 0 : 13;
+  // 누를 것을 가리지 않게 오른쪽 아래로 비켜 선다
+  if (kind !== 'rub') {
+    x += r*.55;
+    y += r*.6;
+  }
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.drawImage(art, x - size*HAND_TIP[0] + up*.6, y - size*HAND_TIP[1] + up, size, size);
@@ -114,7 +140,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   if (puzzle) box.classList.add('lm-'+site);
   const view = element('lm-view', box);
   view.style.backgroundImage = 'url(' + asset(site + (puzzle ? '-lock' : event === 11 ? '-play' : '')) + ')';
-  const close = element('lm-close', box, 'button');
+  const close = element('lm-close', puzzle ? box.parentElement! : box, 'button');
   close.textContent = '×';
   close.setAttribute('aria-label', '닫기');
   close.onclick = () => modal.close();
@@ -126,6 +152,8 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   const canvas = element('lm-field', box, 'canvas') as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
   let frame = 0, last = -100;
+  // 장치의 테와 막대는 두 배로 또렷하게 그린다
+  const dense = puzzle ? 2 : 1;
   const start = performance.now();
   let paint: (t: number) => void;
   const draw = (now: number) => {
@@ -133,11 +161,11 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     if (now - last >= 48) {
       last = now;
       const width = Math.max(120, Math.round(320 * box.clientWidth / box.clientHeight));
-      if (canvas.width !== width || canvas.height !== 320) {
-        canvas.width = width;
-        canvas.height = 320;
+      if (canvas.width !== width * dense || canvas.height !== 320 * dense) {
+        canvas.width = width * dense;
+        canvas.height = 320 * dense;
       }
-      ctx.setTransform(1, 0, 0, 1, Math.floor(width / 2), 160);
+      ctx.setTransform(dense, 0, 0, dense, Math.floor(width / 2) * dense, 160 * dense);
       ctx.clearRect(-width / 2 - 1, -160, width + 2, 320);
       ctx.imageSmoothingEnabled = false;
       paint((now - start) / 1000);
@@ -146,7 +174,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   };
   const point = (e: PointerEvent): Point => {
     const r = canvas.getBoundingClientRect();
-    return [(e.clientX - r.left - r.width / 2) * canvas.width / r.width, (e.clientY - r.top) * 320 / r.height - 160];
+    return [(e.clientX - r.left - r.width / 2) * canvas.width / dense / r.width, (e.clientY - r.top) * 320 / r.height - 160];
   };
   const icons = new Image();
   icons.src = asset('icons');
@@ -162,6 +190,7 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
   if (puzzle) {
     const layer = box.parentElement!;
     layer.classList.add('lm-bench');
+    backdrop(layer, site + '-lock');
     let auto = 0, touchedAt = -HAND_REST, glow: CanvasGradient | undefined;
     const device = mechanism(site, { ...board, finish: () => {
       complete();
@@ -174,8 +203,13 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
     } });
     if (import.meta.env.DEV) Object.assign(window, { __device: device });
     const coach = new Coach(layer, line4.how, line4.verb, 3, () => { auto = performance.now(); canvas.style.pointerEvents = 'none'; });
-    coach.button.hidden = true;
-    for (const type of ['pointerdown','pointermove','pointerup'] as const) canvas.addEventListener(type, e => { if (type !== 'pointermove' || e.buttons) touchedAt = performance.now(); });
+    for (const type of ['pointerdown','pointermove'] as const) canvas.addEventListener(type, e => { if (type === 'pointerdown' || e.buttons) touchedAt = performance.now(); });
+    // 헛손질이면 시범 손이 바로 다시 나온다
+    let missed = 0;
+    canvas.addEventListener('pointerup', () => {
+      touchedAt = performance.now() - (device.misses() > missed ? HAND_REST : 0);
+      missed = device.misses();
+    });
     paint = t => {
       const now = performance.now(), move = device.next();
       if (move) {
@@ -195,9 +229,21 @@ export function showStage(site: string, event: number, visit: Visit, storage: st
         ctx.restore();
       }
       device.paint(t);
+      if (move && move.kind !== 'rub') {
+        // 다음에 누를 것의 테가 빛난다
+        ctx.save();
+        ctx.globalAlpha = move.ok === false ? .35 : .8 + .2*Math.sin(t*5);
+        for (const [width,color] of [[7,'#3a1c06'],[4,'#ffd75e']] as const) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          ctx.arc(...move.at,(move.r ?? 30)+3,0,Math.PI*2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       coach.progress(device.steps() / 3);
       coach.tick(now);
-      if (coach.button.hidden && !done && (device.misses() >= 2 || t >= HELP_AFTER)) coach.button.hidden = false;
       if (auto && now - auto > 430) { auto = now; device.help(); }
       if (move && (auto || now - touchedAt > HAND_REST)) drawHand(ctx, move, t);
     };

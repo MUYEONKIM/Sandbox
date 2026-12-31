@@ -66,7 +66,19 @@ function mechanics(site: string, b: Board) {
     canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); fn(...point(e)); };
     canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) fn(...point(e)); };
   };
-  return {draw,tap,drag};
+  /** 누를 물건: 어두운 둥근 판과 금빛 테 위에 놓는다 */
+  const put = (i: number,x: number,y: number,r: number,size=r*1.65,angle=0) => {
+    ctx.fillStyle='#180d08d9';
+    ctx.strokeStyle='#c1913f';
+    ctx.lineWidth=2.5;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth=1;
+    draw(i,x,y,size,angle);
+  };
+  return {draw,put,tap,drag};
 }
 
 /** 장치에서 다음에 할 손짓. ok가 false면 아직 때가 아니라 기다린다 */
@@ -75,6 +87,8 @@ export interface Move {
   at: XY;
   to?: XY;
   ok?: boolean;
+  /** 누를 것을 두르는 금빛 테의 반지름. 없으면 30 */
+  r?: number;
 }
 
 export interface Device {
@@ -91,7 +105,7 @@ export interface Device {
 
 export function mechanism(site: string, b: Board): Device {
   const {ctx,canvas,icon,line} = b;
-  const {draw,tap: listen,drag: follow} = mechanics(site,b);
+  const {draw,put,tap: listen,drag: follow} = mechanics(site,b);
   let step=0, t=0, last=-1, misses=0, fine=true, helping=false;
   const advance = () => {
     if (step===3) return;
@@ -117,7 +131,7 @@ export function mechanism(site: string, b: Board): Device {
   const drag=(fn:(x:number,y:number)=>void)=>{touch=fn;follow(fn);};
   const notes = (i:number)=>sound.play((['sk_cup','level_tick','pickup'] as const)[i]);
   const slots = [-85,0,85];
-  const hit = (x:number) => slots.findIndex(v=>Math.abs(v-x)<37);
+  const hit = (x:number) => slots.findIndex(v=>Math.abs(v-x)<43);
   const order = site==='pagoda' ? [2,0,1] : [0,2,1];
   let render: Painter, next: () => Move;
   let help=()=>{const {at,to}=next();touch(...(to??at));};
@@ -126,7 +140,8 @@ export function mechanism(site: string, b: Board): Device {
     const radii=[49,78,106], target=[1.1,3.8,5.5];
     const angles=target.map((a,i)=>a-(i%2?-1:1)*Math.PI/3);
     tap((x,y)=>{
-      if(Math.abs(Math.hypot(x,y)-radii[step])<=20)advance();
+      const [u,v]=polar(angles[step],radii[step]);
+      if(Math.abs(Math.hypot(x,y)-radii[step])<=20||Math.hypot(x-u,y-v)<34)advance();
     });
     next=()=>({kind:'tap',at:polar(angles[step],radii[step])});
     render=()=>radii.forEach((r,i)=>{
@@ -159,7 +174,7 @@ export function mechanism(site: string, b: Board): Device {
     const tracks:XY[]=[[-80,-62],[-60,-9],[-104,56],[-58,119]];
     drag((x,y)=>{
       const [u,v]=tracks[step+1];
-      if(Math.hypot(x-u,y-v)<28)advance();
+      if(Math.hypot(x-u,y-v)<34)advance();
     });
     next=()=>({kind:'drag',at:tracks[step],to:tracks[step+1]});
     render=()=>{
@@ -172,9 +187,9 @@ export function mechanism(site: string, b: Board): Device {
     const plates=[-102,-17,83], ticket=[1,2,0];
     tap((x,y)=>{
       if (Math.abs(x)>85) return;
-      const plate=plates.findIndex(v=>Math.abs(v-y)<32);
+      const plate=plates.findIndex(v=>Math.abs(v-y)<41);
       if (plate===ticket[step])advance();
-      else if(plate>=0){step=0;sound.play('strike_wood');}
+      else if(plate>=0)sound.play('strike_wood');
     });
     next=()=>({kind:'tap',at:[0,plates[ticket[step]]]});
     render=()=>{
@@ -187,22 +202,22 @@ export function mechanism(site: string, b: Board): Device {
     const cue = (time:number)=>Math.floor(time*1.65)%7;
     tap((x,y)=>{
       const i=hit(x);
-      if (i<0 || Math.abs(y-44)>42) return;
+      // 위에 뜬 빛을 눌러도 그 물건을 누른 것이다. 다른 것을 눌러도 찬 칸은 그대로다
+      if (i<0 || y<-40 || y>92) return;
       notes(i);
       if (i===order[step]) advance();
-      else step=0;
     });
-    next=()=>({kind:'tap',at:[slots[order[step]],44]});
+    next=()=>({kind:'tap',at:[slots[order[step]],44],r:41});
     render=time=>{
       const current=cue(time);
       if (current!==beat && current<3) notes(order[current]);
       beat=current;
       slots.forEach((x,i)=>{
-        draw(i,x,44,66);
+        put(i,x,44,41);
         // 빛은 다음에 누를 것 위에만 뜬다
-        if (step<3 && order[step]===i) icon(0,[x,-4],42+5*Math.sin(5*time));
+        if (step<3 && order[step]===i) icon(0,[x,-14],38+5*Math.sin(5*time));
       });
-      order.slice(0,step).forEach((i,n)=>draw(i,(n-1)*48,-85,33));
+      order.slice(0,step).forEach((i,n)=>put(i,(n-1)*56,-95,24));
     };
   } else if (['old','mist'].includes(site)) {
     const cleared = new Set<number>();
@@ -212,15 +227,31 @@ export function mechanism(site: string, b: Board): Device {
       fine=true;
       if (cleared.size>=(step+1)*13) advance();
     };
+    // 이미 닦은 칸 위를 지나가면 가장 가까운 안 닦은 칸이 닦인다: 어디를 문질러도 넓어진다
+    let under=-1;
+    const wipe=(i:number,j:number)=>{
+      const k=j*10+i;
+      if(k===under)return;
+      under=k;
+      let found=k;
+      if(cleared.has(k)){
+        let gap=Infinity;
+        for(let c=0;c<100;c++){
+          const far=cleared.has(c)?Infinity:Math.hypot(c%10-i,Math.floor(c/10)-j);
+          if(far<gap)[found,gap]=[c,far];
+        }
+      }
+      clear(found);
+    };
     let from:XY|undefined;
-    canvas.addEventListener('pointerdown',()=>{from=undefined;},{capture:true});
+    canvas.addEventListener('pointerdown',()=>{from=undefined;under=-1;},{capture:true});
     drag((x,y)=>{
       // 빠르게 문질러도 지나간 자리가 빠지지 않게 사이를 채운다
       const [u,v]=from??[x,y], n=Math.ceil(Math.hypot(x-u,y-v)/10)||1;
       from=[x,y];
       for(let k=1;k<=n;k++){
         const i=Math.floor((u+(x-u)*k/n+120)/24),j=Math.floor((v+(y-v)*k/n+120)/24);
-        if(i>=0&&i<=9&&j>=0&&j<=9&&step<3)clear(j*10+i);
+        if(step<3)wipe(Math.max(0,Math.min(9,i)),Math.max(0,Math.min(9,j)));
       }
     });
     // 가운데 줄부터 훑는다
@@ -243,7 +274,7 @@ export function mechanism(site: string, b: Board): Device {
     if(site==='white')p.reverse();
     drag((x,y)=>{
       const [u,v]=p[Math.min(step+1,3)];
-      if(Math.hypot(x-u,y-v)<29) advance();
+      if(Math.hypot(x-u,y-v)<34) advance();
     });
     next=()=>({kind:'drag',at:p[step],to:p[step+1]});
     render=time=>{
@@ -260,7 +291,7 @@ export function mechanism(site: string, b: Board): Device {
       });
       ctx.lineWidth=1;
       p.forEach(([x,y],i)=>{
-        draw(i,x,y,40);
+        put(i,x,y,29);
       });
       const [x,y]=p[step];
       icon(0,[x,y],36+6*Math.cos(5*time));
@@ -270,7 +301,7 @@ export function mechanism(site: string, b: Board): Device {
     let warm=false;
     canvas.onpointerdown=e=>{
       const [x,y]=b.point(e), [u,v]=frost[step];
-      if(Math.hypot(x-u,y-v)>39)return;
+      if(Math.hypot(x-u,y-v)>50)return;
       canvas.setPointerCapture(e.pointerId);
       warm=true;
       last=t;
@@ -313,7 +344,7 @@ export function mechanism(site: string, b: Board): Device {
     const breath=()=>Math.sin(t*3.1);
     tap((x,y)=>{
       const [u,v]=holes[step];
-      if(Math.hypot(x-u,y-v)<32 && (helping||breath()<.35))advance();
+      if(Math.hypot(x-u,y-v)<35 && (helping||breath()<.35))advance();
     });
     next=()=>({kind:'tap',at:holes[step],ok:breath()<.35});
     render=()=>{
@@ -337,10 +368,10 @@ export function mechanism(site: string, b: Board): Device {
       leaf=[x,y];
       if(Math.hypot(x,y-14)<29){advance();leaf=stack[step]??[0,14];}
     });
-    next=()=>({kind:'drag',at:leaf,to:[0,14]});
+    next=()=>({kind:'drag',at:leaf,to:[0,14],r:37});
     render=()=>{
       for(let i=0;i<step;i++)draw(i,0,14,56,i*.52);
-      if(step<3){icon(2,[0,14],44);draw(step,...leaf,52);icon(0,leaf,20);}
+      if(step<3){icon(2,[0,14],44);put(step,...leaf,37);}
     };
   } else if (['wind','cliff','buried'].includes(site)) {
     let balance=-2;
@@ -353,27 +384,38 @@ export function mechanism(site: string, b: Board): Device {
       else sound.play('strike_wood');
     });
     // 올라간 쪽을 누른다. 셋째는 저절로 맞는다
-    next=()=>({kind:'tap',at:balance<0?[90,balance*21]:[-90,-balance*21],ok:balance!==0});
+    next=()=>({kind:'tap',at:balance<0?[90,balance*21]:[-90,-balance*21],ok:balance!==0,r:39});
     help=()=>{if(balance)touch(next().at[0],0);};
     render=()=>{
-      line([-90,-balance*21],[90,balance*21]);
-      draw(0,-90,-balance*21,50);
-      draw(1,90,balance*21,50);
-      icon(0,[0,0],30);
+      // 가운데 받침과 굵은 나무 막대
+      for(const [edge,color] of [[5,'#26140a'],[0,'#7c4c26']] as const){
+        ctx.fillStyle=color;
+        ctx.beginPath();
+        ctx.moveTo(-9-edge,-6-edge);ctx.lineTo(9+edge,-6-edge);ctx.lineTo(27+edge*1.4,78+edge);ctx.lineTo(-27-edge*1.4,78+edge);
+        ctx.fill();
+      }
+      ctx.lineCap='round';
+      for(const [width,color] of [[23,'#26140a'],[15,'#a5692f'],[4,'#dca35c']] as const){
+        ctx.lineWidth=width;
+        line([-90,-balance*21],[90,balance*21],color);
+      }
+      ctx.lineCap='butt';
+      ctx.lineWidth=1;
+      ctx.fillStyle='#26140a';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#d9a441';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+      put(0,-90,-balance*21,39);
+      put(1,90,balance*21,39);
       if (balance===0 && step===2 && t-last>.35) advance();
     };
   } else if (['hill','coral','mush'].includes(site)) {
     const pos = (i:number):XY=>[Math.sin(i*4.1+t)*102,Math.cos(i*3.9+t*.8)*88];
     tap((x,y)=>{
       const [u,v]=pos(step);
-      if(Math.hypot(x-u,y-v)<38)advance();
+      if(Math.hypot(x-u,y-v)<44)advance();
     });
-    next=()=>({kind:'tap',at:pos(step)});
+    next=()=>({kind:'tap',at:pos(step),r:38});
     render=()=>{
-      for(let i=step;i<3;i++) {
-        draw(i,...pos(i),54);
-        if(i===step) icon(0,pos(i),26);
-      }
+      for(let i=2;i>=step;i--)put(i,...pos(i),38);
     };
   } else {
     const rot=[0,0,0];
@@ -383,14 +425,11 @@ export function mechanism(site: string, b: Board): Device {
       rot[i]=1;
       advance();
     });
-    next=()=>({kind:'tap',at:[slots[rot.indexOf(0)],0]});
+    next=()=>({kind:'tap',at:[slots[rot.indexOf(0)],0],r:41});
     render=()=>{
       slots.forEach((x,i)=>{
         const angle=rot[i]?0:(i%2?1:-1)*Math.PI/3;
-        ctx.globalAlpha=.45;
-        draw(i,x,0,62);
-        ctx.globalAlpha=1;
-        draw(i,x,0,62,angle);
+        put(i,x,0,41,62,angle);
         if(site==='cape')line([x,0],[x+Math.sin(angle)*80,-118],'#fffac0');
       });
     };

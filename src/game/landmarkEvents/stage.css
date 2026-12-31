@@ -10,7 +10,7 @@
 .lm-drift { animation:lm-drift 14s ease-in-out infinite alternate }
 @keyframes lm-drift { to { transform:scale(1.16) translateY(-3%) } }
 #hud .modal.lm-lock {
-  position:relative; width:min(86vw,480px,calc(100dvh - 168px)); height:auto; aspect-ratio:1; inset:auto; margin-top:14px;
+  position:relative; width:min(86vw,620px,calc(100dvh - 190px)); height:auto; aspect-ratio:1; inset:auto; margin-top:14px;
 }
 .lm-solved .lm-view { animation:lm-open .8s ease-out reverse forwards }
 /* 읽을거리: 찢어진 종이 한 장을 글의 크기에 맞춘다(종이 그림은 stage.ts가 단다) */
@@ -34,20 +34,16 @@
 #hud .lm-dialogue .vn-stage { background:none }
 #hud .lm-dialogue .vn-choices { justify-content:flex-start; padding-top:10vh }
 @keyframes lm-open { from { clip-path:inset(49% 30%) } to { clip-path:inset(0) } }
-.lm-stage button { font:inherit; padding:12px 16px; background:#121b2dea; color:#fff6db; border:1px solid #b89c66; cursor:pointer }
-.lm-stage .lm-close { position:absolute; right:12px; top:12px; z-index:2; font:var(--t-title); min-width:44px; min-height:44px }
+.lm-stage button,.lm-bench > .lm-close { font:inherit; padding:12px 16px; background:#121b2dea; color:#fff6db; border:1px solid #b89c66; cursor:pointer }
+.lm-stage .lm-close,.lm-bench > .lm-close { position:absolute; right:12px; top:12px; z-index:2; font:var(--t-title); min-width:44px; min-height:44px }
 .lm-line { position:relative; max-width:min(450px,80vw); padding:22px; white-space:pre-line; line-height:2; text-align:center; word-break:keep-all; background:#111c2eea; border-block:2px solid #ba9961 }
 .lm-choices { position:absolute; bottom:12%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap }
 #hud:has(.lm-stage,.lm-paper) > :not(.modal-backdrop) { visibility:hidden }
-#hud .modal.lm-lock { background:transparent; box-shadow:none }
-.lm-sky .lm-view,.lm-sky .lm-field { clip-path:circle(49.1%) }
-.lm-wreck .lm-view,.lm-wreck .lm-field {
-  clip-path:polygon(6.5% 8%,23% 8%,23% 4%,37% 4%,37% 8%,63% 8%,63% 4%,77% 4%,77% 8%,94% 8%,94% 91%,91% 94%,8% 94%,6.5% 91%);
-}
-
-.lm-castle .lm-view,.lm-castle .lm-field {
-  clip-path:polygon(50% 2%,69% 10%,83% 14%,83% 43%,79% 57%,70% 70%,50% 90%,30% 70%,21% 57%,17% 43%,17% 14%,31% 10%);
-}
+/* 장치: 흐린 바탕 위에 틀에 끼운 그림 한 장 */
+#hud .modal.lm-lock { overflow:visible; box-shadow:0 0 0 3px #26140a,0 0 0 8px #b57f38,0 0 0 11px #26140a,0 16px 44px 8px #000b }
+.lm-lock .lm-view { image-rendering:auto }
+#hud .modal-backdrop.lm-bench { background:#120d12 }
+.lm-wash { image-rendering:auto; position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 .lm-thaw { filter:brightness(1.06); animation:lm-thaw 5s ease-out forwards }
 @keyframes lm-thaw {
   from { transform:scale(1.14); filter:blur(7px) brightness(1.65) }
@@ -55,12 +51,7 @@
 }
 .lm-view.lm-train { animation:lm-train 15s linear infinite alternate }
 @keyframes lm-train { from {transform:scale(1.25) translateX(9%)} to {transform:scale(1.25) translateX(-9%)} }
-#hud .lm-lock:not(.lm-wreck,.lm-sky) .lm-view {
-  mask-image:radial-gradient(ellipse 64% 64% at center,black 65%,transparent 100%);
-}
-
 /* 장치 위아래의 한 줄과 단추(coach.ts)가 들 자리 */
 @media (max-height:480px) {
-  #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 126px)) }
+  #hud .modal.lm-lock { width:min(60vw,calc(100dvh - 134px)); box-shadow:0 0 0 2px #26140a,0 0 0 5px #b57f38,0 0 0 7px #26140a }
 }
-.lm-bench .act-how { max-width:min(620px,calc(100% - 24px)) }
