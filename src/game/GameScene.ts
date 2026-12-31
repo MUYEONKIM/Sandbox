@@ -1575,7 +1575,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (guest.state === 'act') {
         const after = background !== undefined;
         const { closeOnBack } = await import('../view3d/look');
-        const letter = background && guest.hand.text?.length && 'guestName' in guest.hand
+        const letter = background && guest.hand.text?.length && guest.hand.journey
           ? await import('./landmarkGuests/hand') : undefined;
         if (world !== this.world) return;
         const picks = await new Promise<Record<string, string> | null>(resolve => {
@@ -1585,13 +1585,13 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           }, {
             still: background ? undefined : () => this.talkStill(), backdrop: background || undefined,
             me: this.session.profile.nickname, slot: heartBook.slotNow(),
-            portraitOf: id => background && 'guestName' in guest.hand ? undefined : storyPortrait(id), fond: () => true,
+            portraitOf: id => background && guest.hand.journey ? undefined : storyPortrait(id), fond: () => true,
             cover: on => this.cameras.main.setVisible(!on),
             closed: result => { unhook(); release?.(); resolve(result); },
           });
           const unhook = closeOnBack(() => modal.close());
           // 확대한 그림이 뒤에 남아 있다: 지문에서는 그림만, 말하는 줄에서는 그림을 물리고 사람을 세운다(heartScene.css)
-          if (background && !('guestName' in guest.hand)) modal.box.classList.add('act-after');
+          if (background && !guest.hand.journey) modal.box.classList.add('act-after');
           const release = letter?.focusLetter(modal, guest.hand);
           const figure = modal.box.querySelector<HTMLElement>('.vn-char');
           if (figure) figure.style.opacity = String(guest.clear / 100);

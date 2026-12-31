@@ -15,6 +15,7 @@ export type HeartSlot = 'any' | 'morning' | 'day' | 'dusk' | 'night';
 /** 대본의 말 한 줄. 한글 칸 이름은 DB 대본 그대로다 */
 export interface HeartLine {
   글?: string;
+  이름표?: string;
   지문?: string;
   표정?: string;
   누가?: string;

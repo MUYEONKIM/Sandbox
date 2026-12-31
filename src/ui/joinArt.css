@@ -18,10 +18,10 @@
 .under.k { inset: auto -14%; top: calc(var(--cy) + var(--pw) * .245); height: calc(var(--pw) * .26); rotate: -3deg; animation: draw .35s cubic-bezier(.1, .9, .2, 1) 1.1s both; }
 .under.k + .plate { top: calc(var(--cy) + var(--pw) * .285); }
 @keyframes draw { from { clip-path: inset(-30% 106% -30% -6%); } to { clip-path: inset(-30% -6%); } }
-.plate { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--fs) * .3); rotate: -3deg; --fs: min(calc(var(--pw) * .115), 15vw); }
+.plate { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: calc(var(--fs) * .3); rotate: -3deg; --fs: min(calc(var(--pw) * .115), var(--fit, 15vw)); }
 .plate b { position: relative; padding: .06em .5em .1em; font: 400 var(--fs)/1.1 var(--head); color: var(--bone); white-space: nowrap; text-shadow: 0 .04em 0 var(--ink); animation: draw .5s cubic-bezier(.3, .1, .3, 1) 1.4s both; }
 .plate b > .k { inset: 4% -4%; } .plate span { position: relative; }
-.seal { flex: none; width: calc(var(--fs) * 1.35); height: calc(var(--fs) * 1.35); background: var(--img-seals-big) 0 0 / 300% 200% no-repeat; animation: press .2s cubic-bezier(.5, 0, .9, .5) 1.9s both; }
-@keyframes press { from { transform: scale(2.4) rotate(-16deg); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(-8deg); opacity: 1; } }
+.seal { flex: none; transform-origin: 86% 50%; width: calc(var(--fs) * 1.35); height: calc(var(--fs) * 1.35); background: var(--img-seals-big) 0 0 / 300% 200% no-repeat; animation: press .2s cubic-bezier(.5, 0, .9, .5) 1.9s both; }
+@keyframes press { from { transform: scale(1.6) rotate(-16deg); opacity: 0; } 40% { opacity: 1; } to { transform: rotate(-8deg); opacity: 1; } }
 @media (max-aspect-ratio: 4 / 5) { :host { --pw: min(200vw, 100vh); --cy: 45%; --shift: -12%; } }
 @media (prefers-reduced-motion: reduce) { :host, :host * { animation-duration: .01s !important; animation-delay: 0s !important; } }

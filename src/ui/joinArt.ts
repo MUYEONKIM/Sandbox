@@ -36,7 +36,12 @@ export async function showJoin(box: HTMLElement, who: NonNullable<HeartScene['jo
   const grade = TRIP_ART.grades.indexOf(who.grade);
   root.innerHTML = `<style>${skin}\n${css}</style><div class="burst">${marks}</div><div class="rays">${[0, 1, 2, 3].map((n) => ink('slash', n, `--i:${n}`)).join('')}</div><div class="who"></div>${ink('wide', 0, '', 'under')}<div class="plate"><b>${ink('stroke', 2, '--c:var(--clot)')}<span></span></b><i class="seal" style="background-position:${(grade % 3) * 50}% ${Math.floor(grade / 3) * 100}%"></i></div>`;
   root.querySelector('.who')!.append(art);
-  root.querySelector('.plate span')!.textContent = who.name;
+  const plate = root.querySelector<HTMLElement>('.plate')!;
+  const label = plate.querySelector('span')!;
+  label.textContent = who.name;
+  // 글꼴을 받은 뒤 이름의 실제 폭을 em으로 잰다. 좌우 여백과 도장까지 한 줄에 넣는다.
+  const em = label.offsetWidth / parseFloat(getComputedStyle(label).fontSize);
+  plate.style.setProperty('--fit', `${90 / (em + 1 + .3 + 1.35)}vw`);
   button.focus({ preventScroll: true });
   sound.play(sfx);
   const from = performance.now();

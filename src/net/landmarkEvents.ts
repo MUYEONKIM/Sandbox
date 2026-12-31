@@ -12,6 +12,7 @@ export interface Hand {
   art?: string;
   at?: Point[];
   text?: string[];
+  journey?: boolean;
 }
 
 export interface Act {

@@ -201,6 +201,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
 
   /** 말이나 지문 한 줄을 보이고 눌러 넘기기를 기다린다. 닫혔으면 false */
   const say = async (line: HeartLine) => {
+    if (line.이름표) cast[line.누가 ?? scene.npc] = line.이름표;
     const aside = typeof line.지문 === 'string';
     const companion = line.누가 === '동료' && scene.companion;
     const value = aside ? line.지문 : companion ? companionText(line, companion) : line.글;
