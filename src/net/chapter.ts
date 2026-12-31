@@ -2,8 +2,7 @@ import { supabase } from './supabase';
 import { TripError, type TripRunRow, type TripWords } from './trip';
 import type { HeroGrade, RunGear } from './run';
 import type { HeartScene } from './heartScene';
-import { botNext, botTurn } from '../game/tripBot';
-import { tripPlay, type TripGift, type TripRules, type TripState } from '../game/tripRules';
+import { type TripGift, type TripRules, type TripState } from '../game/tripRules';
 
 /**
  * 챕터 원정의 서버 쪽(SQL 20270409100000_chapters.sql). 레벨, 능력치, 별, 조각, 열린 곳은 서버가 셈하고 화면은 받은 것을 보여 주기만 한다.
@@ -192,8 +191,6 @@ export interface ChapterRun {
   fight: ChapterFight | null;
   /** 막 끝난 싸움(break와 end에). 되풀이는 null */
   fought: { first: TripState; moves: string[] } | null;
-  /** 서버가 더는 보내지 않는다(되풀이는 바로 end로 온다). 화면이 chapterReplay를 떼면 함께 지운다 */
-  firsts?: TripState[][] | null;
   end: ChapterEnd | null;
 }
 export interface ChapterAnswer {
@@ -311,30 +308,6 @@ export function chapterCarry(first: TripState, was: TripState, revive: number): 
     if (q.poison && q.hp > 0) p.poison = q.poison;
   }
   return s;
-}
-
-/** (이제 쓰지 않는다. 화면이 떼면 지운다) 되풀이의 판을 봇이 모두 싸우고, 고른 것을 한 줄로 만든다('/'가 싸움의 끝). 지면 거기서 멈춘다. 판 하나마다 쉬어 화면이 멈추지 않는다 */
-export async function chapterReplay(r: TripRules, run: ChapterRun, tries = 12): Promise<string[]> {
-  const out: string[] = [];
-  for (const fights of run.firsts ?? []) {
-    let was: TripState | null = null;
-    for (const first of fights) {
-      const s: TripState = was ? chapterCarry(first, was, run.rise) : structuredClone(first);
-      while (s.phase === 'fight') {
-        const plan = botTurn(r, s, tries);
-        for (let m = ''; s.phase === 'fight' && m !== 't'; ) {
-          m = botNext(r, s, plan);
-          out.push(m);
-          tripPlay(r, s, m);
-        }
-      }
-      out.push('/');
-      if (!s.won) return out;
-      was = s;
-    }
-    await new Promise<void>((done) => setTimeout(done));
-  }
-  return out;
 }
 
 let on: Promise<boolean> | null = null;
