@@ -9498,8 +9498,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.sendHarvest(rare);
     if (this.mapId !== 'fishing' && this.mapId === info.workplace) moments.work(result.item, result.count);
     this.economy.add(result.item, result.count);
-    const name = result.count > 1 ? `${info.name} ×${result.count}` : info.name;
-    this.hud.toast(`${name} 획득 (${info.price}G) · 경험치 +${result.gained}`, info.blurb, this.economy.isRare(info));
+    // 같은 것을 잇달아 거두면 한 장에 수와 경험치를 더한다
+    this.hud.toast('', info.blurb, this.economy.isRare(info), undefined, {
+      key: `gain:${result.item}`,
+      add: [result.count, Number(result.gained)],
+      title: ([count, gained]) => `${count > 1 ? `${info.name} ×${count}` : info.name} 획득 (${info.price}G) · 경험치 +${gained}`,
+    });
     this.gainExp(BigInt(result.level), result.exp);
   }
 
@@ -9528,7 +9532,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     sound.play('level_up');
     this.session.refreshPresence();
     if (!animated) this.showLevel(this.session.profile.id, level);
-    this.hud.toast(`레벨 업! Lv. ${formatNumber(level)}`, `다음 레벨까지 경험치 ${formatNumber(levelNeed(level))}`);
+    const up = `레벨 업! Lv. ${formatNumber(level)}`;
+    this.hud.toast(up, `다음 레벨까지 경험치 ${formatNumber(levelNeed(level))}`, false, undefined, { key: 'level', add: [], title: () => up });
   }
 
   /**
