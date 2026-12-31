@@ -6,7 +6,11 @@ import { readyBrush } from '../trip/roadInk';
 import { ASK, edges, figureArt, foePic, foesOf, goals, level, mark, push, short, standing, star } from './parts';
 import { chapterMap, type ChapterMap } from './map';
 import { boxed } from './loot';
-import { click, pageOf, type Page, type Stage } from './stage';
+import { calm, click, pageOf, type Page, type Stage } from './stage';
+
+/** 지도를 이만큼 밀면 옆 챕터로 넘어간다. 화면의 양 끝 EDGE 안에서 시작한 것은 받지 않는다 */
+const FAR = 56;
+const EDGE = 24;
 
 /**
  * 챕터 화면(2026-12-31): 위에 챕터 띠, 가운데 그 지역의 종이 지도와 에피소드 열, 아래에 고른 에피소드와 내 다섯.
@@ -33,8 +37,9 @@ export function bookPage(stage: Stage): Page {
         const shut = doorOf(c.no);
         const on = c.no === saga.at.chapter;
         const ready = c.boxes.some((b) => b.ready && !b.got);
-        const chests = on && !shut && c.boxes.length ? `<button type="button" class="ch-box ${ready ? 'ready' : ''}" aria-label="별 상자 ${c.boxes.map((b) => `${b.stars}${b.got ? ' 받음' : ''}`).join(', ')}">${c.boxes.map((b) => `<i class="${b.got ? 'got' : b.ready ? 'can' : ''}">${mark('chest')}<small>${b.stars}</small></i>`).join('')}${ready ? '<b class="ch-ask">!</b>' : ''}</button>` : '';
-        return `<div class="ch-tab ${on ? 'on' : ''} ${shut ? 'shut' : ''}" data-no="${c.no}">${ink('stroke', on ? 5 : c.no % 4)}<button type="button" class="ch-land-pick" ${on ? 'aria-current="true"' : ''}><b><small>${c.no}챕터</small>${c.name}</b><span>${shut || `${star(true)}${c.stars} / 30${!on && ready ? '<b class="ch-ask">!</b>' : ''}`}</span></button>${chests}</div>`;
+        const chests = on && !shut && c.boxes.length ? `<button type="button" class="ch-box ${ready ? 'ready' : ''}" aria-label="별 상자 ${c.boxes.map((b) => `${b.stars}${b.got ? ' 받음' : ''}`).join(', ')}">${c.boxes.map((b) => `<i class="${b.got ? 'got' : b.ready ? 'can' : ''}">${mark('chest')}<small>${b.stars}</small>${b.ready && !b.got ? ASK : ''}</i>`).join('')}</button>` : '';
+        // 옆 챕터의 "!"는 고른 챕터 쪽 끝에 있어, 좁은 화면에서 끝만 보일 때도 보인다
+        return `<div class="ch-tab ${on ? 'on' : c.no < saga.at.chapter ? 'prev' : ''} ${shut ? 'shut' : ''}" data-no="${c.no}">${ink('stroke', on ? 5 : c.no % 4)}<button type="button" class="ch-land-pick" ${on ? 'aria-current="true"' : ''}><b><small>${c.no}챕터</small>${c.name}</b><span>${shut || `${star(true)}${c.stars} / 30`}</span></button>${chests}${!on && ready ? ASK : ''}</div>`;
       })
       .join('');
     showTab();
@@ -53,7 +58,7 @@ export function bookPage(stage: Stage): Page {
     map.size();
     map.aim(saga.at.no);
   }
-  const mean = () => Math.floor(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
+  const mean = () => Math.round(saga.team.reduce((n, id) => n + (saga.hero(id)?.level ?? 1), 0) / saga.team.length);
   function drawInfo() {
     const e = saga.episode(saga.at)!;
     $('.ch-info').innerHTML = `<h1><b class="ch-num">${e.chapter}-${e.no}</b><b class="nm">${e.title}</b></h1><p>${e.line.join('<br>')}</p>${goals(e.stars, e.turns)}<div class="ch-foes">${foesOf(e.fights).map((id) => foePic(id, book.foes[id] ?? '')).join('')}<span class="ch-need ${mean() < e.level ? 'low' : ''}"><small>권장</small><b>Lv. ${e.level}</b></span></div>`;
@@ -63,6 +68,8 @@ export function bookPage(stage: Stage): Page {
       ${e.wins ? `<div class="ch-again"><small>되풀이 <b>${n}</b> / ${max}</small>${push('ch-times', '×1', 2)}${push('ch-times', '×5', 3)}</div>` : ''}${push('ch-mates', `동료<span class="ch-todo"></span>`, 2)}`;
     for (const b of el.querySelectorAll<HTMLButtonElement>('.ch-times')) b.disabled = n >= max;
     drawAsk();
+    // 글의 줄 수가 바뀌면 지도의 높이도 바뀐다. 같으면 아무 일도 하지 않는다
+    map?.size();
   }
   /** [동료] 단추와 다섯의 얼굴에 붙는 "!" */
   function drawAsk() {
@@ -112,22 +119,28 @@ export function bookPage(stage: Stage): Page {
       const next = c.boxes.find((x) => !x.got);
       return stage.say(next ? `별 ${next.stars}개에 열립니다 · 지금 ${c.stars}개` : '상자를 모두 열었습니다', 2400);
     }
+    if (no === saga.at.chapter) return void press(tab);
+    await turn(no);
+  });
+  /** 그 챕터로 넘긴다. 못 가는 곳이면 까닭을 보이고 false */
+  async function turn(no: number) {
     if (doorOf(no)) {
       sound.play('deny');
-      shake(tab, 0.6);
-      return stage.say(saga.chapter(no)!.ready ? `${no - 1}챕터를 깨면 열립니다` : '아직 준비하고 있습니다', 2400);
+      shake(tabs.querySelector(`[data-no="${no}"]`)!, 0.6);
+      stage.say(saga.chapter(no)!.ready ? `${no - 1}챕터를 깨면 열립니다` : '아직 준비하고 있습니다', 2400);
+      return false;
     }
-    if (no === saga.at.chapter) return void press(tab);
     sound.play('paper');
     const list = saga.episodes(no);
     saga.at = { chapter: no, no: (list.find((e) => e.open && !e.wins) ?? list.filter((e) => e.open).at(-1) ?? list[0]).no };
     drawTabs();
     await Promise.race([load(`ink-map-${saga.chapter(no)!.region}`), new Promise((r) => setTimeout(r, 500))]);
-    if (signal.aborted) return;
+    if (signal.aborted || saga.at.chapter !== no) return true;
     drawMap();
     drawInfo();
     paint(map!.el, 320);
-  });
+    return true;
+  }
   click(el, '.ch-ways .ch-go', (b) => {
     if (busy) return;
     sound.play('ui_click');
@@ -135,7 +148,44 @@ export function bookPage(stage: Stage): Page {
     if (b.matches('.ch-cross')) stage.crossroads();
     else stage.next('tales');
   });
+  // 지도를 옆으로 밀면 앞뒤 챕터로 넘어간다. 화면 끝에서 시작한 손짓은 휴대폰의 뒤로 가기라 받지 않는다
+  let from: { id: number; x: number; y: number; dx: number; live: boolean } | null = null;
+  let slid = false;
+  strip.addEventListener('pointerdown', (e) => {
+    slid = false;
+    if (busy || !e.isPrimary || e.button || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+    from = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, live: false };
+  });
+  strip.addEventListener('pointermove', (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    from.dx = e.clientX - from.x;
+    if (!from.live) {
+      const dy = Math.abs(e.clientY - from.y);
+      if (Math.max(Math.abs(from.dx), dy) < 10) return;
+      if (Math.abs(from.dx) < dy * 1.5) return void (from = null);
+      from.live = true;
+      strip.setPointerCapture(from.id);
+    }
+    map!.el.style.transform = `translateX(${Math.round(from.dx * 0.4)}px)`;
+  });
+  const drop = (e: PointerEvent) => {
+    if (!from || e.pointerId !== from.id) return;
+    const { dx, live } = from;
+    from = null;
+    if (!live) return;
+    slid = true;
+    const page = map!.el;
+    const at = page.style.transform;
+    page.style.transform = '';
+    const no = saga.at.chapter + (dx < 0 ? 1 : -1);
+    const back = () => void (calm() || page.animate([{ transform: at }, { transform: 'none' }], { duration: 180, easing: 'ease-out' }));
+    if (e.type !== 'pointerup' || busy || Math.abs(dx) < FAR || !saga.chapter(no)) return back();
+    void turn(no).then((ok) => ok || back());
+  };
+  strip.addEventListener('pointerup', drop);
+  strip.addEventListener('pointercancel', drop);
   strip.addEventListener('click', (event) => {
+    if (slid) return void (slid = false);
     const b = (event.target as Element).closest<HTMLButtonElement>('.ch-spot');
     if (b && !busy) choose(+b.dataset.no!);
   });

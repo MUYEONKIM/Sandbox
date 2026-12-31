@@ -75,6 +75,8 @@ function drawIn(screen: HTMLElement, first = true) {
   screen.querySelectorAll('.mend > span').forEach((s, n) => stamp(s, 220, 160 + n * 110));
 }
 
+/** 갈림길 원정이 무엇인지 한 줄 */
+const CROSS = '여덟 층을 오르며, 이길 때마다 셋 중 하나를 고릅니다.';
 /** home이 있으면 챕터 화면에서 온 갈림길 원정이다: [지도]가 챕터 지도로 돌아간다.
  * 떠나기: 원정 지도에서 지역을 고르고 이어서 동료 둘을 고른다. 서버가 지역을 하나만 켰으면 바로 동료를 고르고 region 없이 부른다. go가 끝나면 닫힌다(거절은 TripError).
  * heroes는 갈림길로 하는 지역들과 네 기술 편성이다. 편성이 null이면(서버에 없으면) 예전 고르기가 나온다 */
@@ -109,6 +111,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
         back: region ? landBack(region) : 'bg-ruin',
         two: book.me.party,
         title: home && '갈림길 원정',
+        under: CROSS,
         onPlace: (at) => (back.hidden = !region && at === 'team'),
         leave: async (two, food, pal) => {
           await go(two, region, true, food, pal);
@@ -150,7 +153,7 @@ export function openPlainPick(host: PlainWindowHost, book: PlainBook, go: (two: 
   const title = home && document.createElement('b');
   if (title) {
     title.className = 'tm-title';
-    title.textContent = '갈림길 원정';
+    title.innerHTML = `갈림길 원정<small>${CROSS}</small>`;
     shell.root.append(title);
   }
   const places = () => {

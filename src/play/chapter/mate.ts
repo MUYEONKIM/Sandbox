@@ -5,13 +5,12 @@ import { sound } from '../../sound/engine';
 import type { TripRun } from '../trip/run';
 import { gearPic, wornBy } from '../trip/bag';
 import { signOf } from '../trip/forks';
-import { between } from '../trip/growth';
 import { dot, ink } from '../trip/ink';
 import { load, markOf, numbersOf, sealOf, src, tripKit } from '../trip/kit';
 import { paint, press, shake, stamp } from '../trip/motion';
 import { gradeRite } from '../trip/rite';
 import { ATK, figure, HP, named, rising, shard } from '../trek/parts';
-import { deedOf, skillOf } from './deeds';
+import { deedOf, skillOf, turnOf } from './deeds';
 import { ASK, DEF, edges, figureArt, rankTag, gauge, level, num, push, ratio, short, standing, TO } from './parts';
 import { strength } from './loot';
 import { wearing } from './wear';
@@ -49,7 +48,7 @@ export function matePage(stage: Stage, first?: string): Page {
   let open: 'food' | number | GearSlot | null = null;
   const face = tripKit({ rules: { heroes: {} } } as unknown as TripRun, (id) => saga.name(id)).face;
   let busy = false;
-  const el = pageOf('ch-soul', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="ch-dim"></i><div class="ch-body"></div><header class="ch-name"></header><section class="ch-page"><div class="ch-lvrow"></div><div class="ch-stats"></div><div class="ch-skills"></div><div class="ch-foods" hidden></div><div class="ch-worn"></div><div class="ch-does"></div></section><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${rankTag(saga.team, id)}${level(saga.hero(id)!.level)}<span class="ch-todo"></span></button>`).join('')}</div></nav>`, 'ch');
+  const el = pageOf('ch-soul', `<img class="tk-back" src="${src('bg-camp-ruin')}" alt=""><i class="ch-dim"></i><div class="ch-body"></div><header class="ch-name"></header><section class="ch-page"><div class="ch-lvrow"></div><div class="ch-stats"></div><p class="ch-free" hidden></p><div class="ch-skills"></div><div class="ch-foods" hidden></div><div class="ch-worn"></div><p class="ch-rise" hidden></p><div class="ch-does"></div></section><nav class="ch-row" aria-label="동료">${ink('pool', 0, '', 'spill')}<div>${all.map((id, i) => `<button type="button" class="ch-mate" data-id="${id}">${standing(id, i, true)}<span class="ch-who">${short(saga.name(id))}</span>${rankTag(saga.team, id)}${level(saga.hero(id)!.level)}<span class="ch-todo"></span></button>`).join('')}</div></nav>`, 'ch');
   const $ = <T extends HTMLElement>(q: string) => el.querySelector<T>(q)!;
   const row = $('.ch-row > div');
 
@@ -93,8 +92,12 @@ export function matePage(stage: Stage, first?: string): Page {
   function drawSkills() {
     const box = $('.ch-skills');
     box.hidden = open === 'food' || typeof open === 'string';
+    const free = $('.ch-free');
+    const left = crew() ? saga.todo(who).forks : 0;
+    // "!"는 묶음의 제목에 하나만 있다. 펼치면 갈래 줄이 대신 말한다
+    free.hidden = open !== null || !left;
+    free.innerHTML = `${ASK}갈래 ${['', '하나', '둘', '셋'][left] ?? left}${left > 1 ? '을' : '를'} 고를 수 있습니다`;
     if (!crew()) return void (box.innerHTML = '');
-    const left = saga.todo(who).forks;
     box.innerHTML = PLACES.map(({ label }, at) => {
       const id = held(at);
       if (!id) return '';
@@ -102,7 +105,7 @@ export function matePage(stage: Stage, first?: string): Page {
       const shut = !has(id);
       const f = branch(id);
       const name = f?.now?.name ?? m.name;
-      return `<button type="button" class="ch-skill ${shut ? 'shut' : ''} ${open === at ? 'on' : ''}" data-at="${at}" aria-expanded="${open === at}" aria-label="${label} ${name}">${ink('splat', at % 2, shut ? '--c:#241b16' : '--c:#4a2f22')}<span class="plus">${markOf(id)}${f?.now ? signOf(f.now.sign) : ''}</span><small>${label}</small><b>${name}</b>${left && f && !f.now ? ASK : ''}</button>`;
+      return `<button type="button" class="ch-skill ${shut ? 'shut' : ''} ${open === at ? 'on' : ''}" data-at="${at}" aria-expanded="${open === at}" aria-label="${label} ${name}">${ink('splat', at % 2, shut ? '--c:#241b16' : '--c:#4a2f22')}<span class="plus">${markOf(id)}${f?.now ? signOf(f.now.sign) : ''}</span><small>${label}</small><b>${name}</b></button>`;
     }).join('');
   }
   function drawWorn() {
@@ -114,10 +117,25 @@ export function matePage(stage: Stage, first?: string): Page {
       return `<button type="button" class="ch-thing ${g ? '' : 'none'} ${open === slot ? 'on' : ''}" data-slot="${slot}" aria-expanded="${open === slot}" ${saga.gear.bag ? '' : 'disabled'}>${ink('stroke', i + 2, '--c:#2b201a')}<span class="pic">${g ? gearPic(g, 96) : markOf(slot)}</span><span class="tx"><small>${label}</small><b>${g?.name ?? '비어 있음'}</b></span>${gear.includes(slot) ? ASK : ''}</button>`;
     }).join('');
   }
+  /** 등급이 오르면 늘어나는 것 한 줄. 공격력과 체력은 등급의 덤만큼 바로 오른다(서버의 chapter_boost). 방어력은 레벨로만 오른다 */
+  function rise(h: ChapterHero) {
+    if (!h.up) return '';
+    const grade = skills?.ranks.find((x) => x.label === h.up!.grade)?.grade;
+    const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === grade).sort((a, b) => a.pos - b.pos);
+    const best = grade === 5 && Object.values(skills?.moves ?? {}).some((m) => m.hero === who && m.act === 'special' && m.fine);
+    const kind = (act: string) => (act === 'trait' ? '특성' : act === 'special' ? '필살기' : act === 'attack' ? '공격' : act === 'guard' ? '방어' : '스킬');
+    const text = [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`, '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(best ? ['필살기가 더 세집니다'] : [])];
+    return `<span>${h.up.grade}이 되면</span>${text.map((x) => `<span>${x}</span>`).join('')}`;
+  }
   function drawDoes() {
     const h = saga.hero(who)!;
     const ripe = saga.todo(who).rank;
-    $('.ch-does').innerHTML = `${open !== null ? push('shut', '닫기', 2) : push(`feed ${ripe ? '' : 'red'}`, `<i class="ch-bowl"></i>요리 먹이기<em class="day">오늘 ${h.meals}/${h.mealMax}</em>`, 5)}${h.grade && h.cost > 0 ? push(`rank ${ripe ? 'red ripe' : ''}`, `등급${shard}<em><b>${h.shards}</b> / ${h.cost}</em>`, 2).replace('</button>', `${ripe ? ASK : ''}</button>`) : ''}`;
+    const up = $('.ch-rise');
+    up.innerHTML = open === null && h.cost > 0 ? rise(h) : '';
+    up.hidden = !up.innerHTML;
+    // 펼친 동안에는 닫기만 있다. 목록이 그만큼 높다
+    if (open !== null) return void ($('.ch-does').innerHTML = push('shut', '닫기', 2));
+    $('.ch-does').innerHTML = `${push(`feed ${ripe ? '' : 'red'}`, `<i class="ch-bowl"></i>요리 먹이기<em class="day">오늘 ${h.meals}/${h.mealMax}</em>`, 5)}${h.grade && h.cost > 0 ? push(`rank ${ripe ? 'red ripe' : ''}`, `등급${shard}<em><b>${h.shards}</b> / ${h.cost}</em>`, 2).replace('</button>', `${ripe ? ASK : ''}</button>`) : ''}`;
   }
   const foods = () => {
     const list = saga.book.foods.filter((f) => f.count > 0).sort((a, b) => b.xp - a.xp);
@@ -134,11 +152,15 @@ export function matePage(stage: Stage, first?: string): Page {
     if (!h.forkMax) return `<p class="ch-sub">갈래<small>${more}</small></p>`;
     const plain = skillOf(h, skills!, id!);
     const free = !!f.now || used < h.forkMax;
-    return `<p class="ch-sub">갈래<b>${used} / ${h.forkMax}</b>${more ? `<small>${more}</small>` : ''}${f.now ? push('unfork', '비우기', 1) : ''}</p>${f.list
+    const note = f.now || !free ? more : '언제든 바꿀 수 있습니다';
+    return `<p class="ch-sub">갈래<b>${used} / ${h.forkMax}</b>${note ? `<small>${note}</small>` : ''}${f.now ? push('unfork', '비우기', 1) : ''}</p>${f.list
       .map((x, i) => {
         const on = f.now === x;
-        const nums = between(plain, skillOf(h, skills!, id!, x)).map((c) => `<span>${c.word} ${c.was}${TO}<b>${c.now}</b></span>`).join('');
-        return `<button type="button" class="ch-pick ch-way ${free ? '' : 'shut'} ${on ? 'on' : ''}" data-fork="${x.id}" aria-pressed="${on}">${ink('stroke', i + 2, `--c:${on ? 'var(--clot)' : free ? '#4a3428' : '#1f1713'}`)}<span class="plus">${markOf(id!)}${signOf(x.sign)}</span><span class="tx"><b>${x.name}</b><span class="ch-ws">${nums}</span><small>${x.text}</small></span></button>`;
+        const turn = turnOf(plain, skillOf(h, skills!, id!, x));
+        const nums = turn.nums.map((c) => `<span>${c.word} ${c.was}${TO}<b>${c.now}</b></span>`).join('');
+        // 두 모습인 기술은 다른 모습의 것도 견준다
+        const other = skills!.moves[id!].effect.form || x.patch.form ? turnOf(skillOf(h, skills!, id!, null, true), skillOf(h, skills!, id!, x, true)).text : '';
+        return `<button type="button" class="ch-pick ch-way ${free ? '' : 'shut'} ${on ? 'on' : ''}" data-fork="${x.id}" aria-pressed="${on}">${ink('stroke', i + 2, `--c:${on ? 'var(--clot)' : free ? '#4a3428' : '#1f1713'}`)}<span class="plus">${markOf(id!)}${signOf(x.sign)}</span><span class="tx"><b>${x.name}</b><span class="ch-ws">${nums}</span><small>${turn.text || other ? `${turn.text}${other ? ` 다른 모습일 때는 ${other}` : ''}` : `${x.text}.`}</small></span></button>`;
       })
       .join('')}<p class="ch-sub">${PLACES[at].label}</p>`;
   }
@@ -178,12 +200,31 @@ export function matePage(stage: Stage, first?: string): Page {
     drawWorn();
     drawOpen();
     drawDoes();
+    fit();
+  }
+  /** 펼친 목록이 넘치면 마지막 줄이 반만 보이게 높이를 맞춘다. 더 있다는 표시다 */
+  function fit() {
+    const box = $('.ch-foods');
+    box.style.maxHeight = '';
+    if (open === null || open === 'food' || box.scrollHeight <= box.clientHeight + 4) return;
+    const { top, height } = box.getBoundingClientRect();
+    const down = box.scrollTop - top;
+    let most = 0;
+    for (const card of box.querySelectorAll('.ch-pick')) {
+      const r = card.getBoundingClientRect();
+      const half = r.top + down + r.height * 0.5;
+      if (half <= height && half > most) most = half;
+    }
+    // 첫 줄도 반밖에 안 들어가면 그대로 둔다
+    const first = box.querySelector('.ch-pick')?.getBoundingClientRect();
+    if (first && most > first.bottom + down) box.style.maxHeight = `${Math.round(most)}px`;
   }
   function unfold(what: typeof open) {
     sound.play('ui_tab');
     open = what === open ? null : what;
     drawKit();
     $('.ch-foods').scrollTo(0, 0);
+    fit();
     $('.ch-foods').querySelectorAll('.ch-pick, .ch-food').forEach((x, i) => i < 6 && paint(x, 200, i * 40));
     if (typeof open === 'string' && open !== 'food' && saga.gear.bag?.next) void saga.unpack().then(() => !signal.aborted && !busy && typeof open === 'string' && drawOpen());
   }
@@ -347,7 +388,10 @@ export function matePage(stage: Stage, first?: string): Page {
   return {
     el,
     ready: Promise.all([Promise.race([moves, new Promise((r) => setTimeout(r, 500))]), ...['bg-camp-ruin', 'marks', 'marks-more', 'marks-folk', 'states', 'gear-96', 'seals-small', 'marks-forks', figureArt(who)].map(load)]),
-    size: () => edges(row),
+    size() {
+      edges(row);
+      fit();
+    },
     shown() {
       drawBody();
       draw();
