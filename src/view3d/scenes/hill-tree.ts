@@ -1,4 +1,4 @@
-import { AdditiveBlending, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three';
+import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, AdditiveBlending, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -103,7 +103,17 @@ export function build(kit: Kit) {
   const point = new V(), bud = new Group();
   let growth = -1;
   const leavesOut = kit.acted ? [-1, 1].map(side => {
-    const leaf = place.card('tree-leaf', .48, .38, { flat: false });
+    const blade = new BufferGeometry();
+    blade.setAttribute('position', new Float32BufferAttribute([
+      0, 0, 0, -.085, .105, 0, -.08, .216, -.02, 0, .38, -.048,
+      .08, .22, -.025, .092, .108, 0, 0, .144, .055,
+    ], 3));
+    blade.setAttribute('color', new Float32BufferAttribute([
+      .12, .29, .025, .24, .52, .04, .42, .73, .07, .96, 1, .34,
+      .64, .92, .14, .38, .63, .06, .81, .94, .23,
+    ], 3));
+    blade.setIndex([0,1,6, 1,2,6, 2,3,6, 3,4,6, 4,5,6, 5,0,6]);
+    const leaf = new Mesh(blade, new MeshBasicMaterial({ side: DoubleSide, vertexColors: true }));
     leaf.scale.set(0, 0, 0);
     leaf.position.x = side * .035;
     bud.add(leaf);
@@ -136,9 +146,9 @@ export function build(kit: Kit) {
         growth += dt;
         leavesOut.forEach((leaf, i) => {
           const side = i ? 1 : -1, a = smooth(i * .25, 1 + i * .28, growth);
-          leaf.position.set(side * a * .15, .05 + a * (.17 + i * .05), 0);
-          leaf.rotation.z = -side * a * .7;
-          leaf.scale.set(side * a, a, 1);
+          leaf.position.set(side * .012, .044, 0);
+          leaf.rotation.z = -side * a * (.86 - i * .32);
+          leaf.scale.set(side * a, a * (.94 + i * .14), 1);
         });
       }
       const t = u.time.value, narrow = camera.aspect < .85;
