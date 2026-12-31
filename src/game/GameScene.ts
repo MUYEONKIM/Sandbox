@@ -2310,8 +2310,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const open = () => {
       if (!this.canAct) return;
       this.openNpcWindow('coop', npc);
-      if (farm.act === 'seed') this.coop.want(farm.crops.map(({ id }) => id));
-      else void this.coop.openLandMap();
+      if (farm.act === 'seed') this.coop.want(farm.crops);
+      else if (farm.act === 'land') void this.coop.openLandMap(farm.cells);
     };
     const go = () => {
       if (inTalkRange(npc.spec, tile) || !stands.length) open();
@@ -2347,6 +2347,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 화살표가 설 자리. 일하는 중이거나 자리가 없는 일(나가기)이면 없다 */
   private jobPress(job: Job, press: () => void): Press | undefined {
     this.storyJob = job;
+    this.jobTile = `${this.mapId}:${this.me.tile.x},${this.me.tile.y}`;
     const { spot, lift, busy } = job;
     if (busy || !spot) return undefined;
     return { id: `job:${spot.x},${spot.y}`, x: spot.x, y: spot.y, lift: this.world.groundLift(Math.floor(spot.x), Math.floor(spot.y)) + lift, press };
@@ -2362,6 +2363,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 지금 이 맵에서 하는 일(findStory가 정한다) */
   private storyJob?: Job;
+  /** 그 일을 하던 칸. 다 하고 그대로 서 있으면 불이나 옆 사람보다 다음 갈 곳이 먼저다 */
+  private jobTile = '';
   /** 가진 것이 바뀔 때마다 는다. 이 수와 맵이 같으면 할 일을 다시 고르지 않는다 */
   private stockSeq = 0;
   private errandSeen?: { of: object; map: string; seq: number; farm: number; until: number; errand?: Errand };
@@ -11128,6 +11131,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 바위 옆의 캐기는 광산 밖으로 가라는 단추에 밀리지 않는다
     if (this.storyJob) return !!this.storyJob.first;
     if (this.mine.beside) return false;
+    if (this.jobTile === `${this.mapId}:${this.me.tile.x},${this.me.tile.y}`) return true;
+    // 밭에서 그 칸에 할 일이 없으면 다음 갈 곳을 보인다
+    const plot = this.farm && this.farmTarget();
+    if (plot && !plotAction(this.farmSituation(plot).situation)) return true;
     if (this.storyRoad || this.eventRoom || (this.justCame && this.storyFirst)) return true;
     const place = this.storyPlace;
     return !!place?.id.startsWith('journey:') && !!place.foot &&
@@ -11248,7 +11255,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       lines: plotCardLines(situation),
       action: action && FARM_DO_LABEL[action],
       second: second && '비난',
-      tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0 } : null,
+      tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0, canPraise: !situation.wanted } : null,
       blameAll: plot.owner !== situation.myId,
       seeds: showsSeeds(situation) ? this.economy.ownedSeeds : null,
       held: seedId ? cropOfSeed(seedId) : null,

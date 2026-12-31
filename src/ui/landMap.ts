@@ -307,6 +307,17 @@ export class LandMap {
     this.changed();
   }
 
+  /** near에서 가까운 빈 땅 n칸을 골라 둔다(이야기의 작물을 기를 땅이 없을 때) */
+  suggest(n: number, near: { x: number; y: number }) {
+    const free: { x: number; y: number }[] = [];
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (this.kindOf(x, y) === 'empty' && !this.blocked.has(`${x},${y}`)) free.push({ x, y });
+    const from = (to: { x: number; y: number }) => (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - to.x, a.y - to.y) - Math.hypot(b.x - to.x, b.y - to.y);
+    const [first] = free.sort(from(near));
+    if (!first) return;
+    for (const { x, y } of free.sort(from(first)).slice(0, n)) this.toggle(x, y, true);
+    this.changed();
+  }
+
   get cells() {
     return [...this.picked].map((c) => c.split(',').map(Number) as [number, number]);
   }

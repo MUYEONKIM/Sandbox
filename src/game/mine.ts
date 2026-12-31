@@ -394,7 +394,7 @@ export class Mine {
       return { text: `${label} ${have}/${count} · 광맥 캐기`, button: '캐기', spot: at(vein.x, vein.y), lift: 38, busy, go };
     }
     const { hp, max } = this.hooks.health();
-    if (layout.fire && !run.fireUsed && hp * 2 < max) {
+    if (layout.fire && !run.fireUsed && hp < max * 0.8) {
       const [x, y] = layout.fire;
       return { text: `체력 ${hp}/${max} · 모닥불 쓰기`, button: '모닥불 쓰기', spot: at(x, y), lift: 30, busy: !!this.goal, go: () => void this.tap(at(x, y), NaN, NaN) };
     }

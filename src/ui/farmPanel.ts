@@ -16,7 +16,7 @@ export interface FarmPanelView {
   /** 둘째 버튼 글(비난) */
   second: string | null;
   /** 내 땅이면 한 번에 거두기·심기·칭찬하기 버튼 셋(2026-11-28 농장 1-1). 심기는 든 씨앗이 있을 때만 눌린다. */
-  tend: { canPlant: boolean } | null;
+  tend: { canPlant: boolean; canPraise: boolean } | null;
   /** 남의 땅이면 한 번에 비난하기 버튼(2026-12-01 사용자 "상대방 농작물에 들어서면 한 번에 비난하기 기능도 추가"). 버튼 셋 자리에 하나만 */
   blameAll: boolean;
   /** 씨앗 고르기 줄. 가진 씨앗만(작물 차례). 안 띄우면 null */
@@ -40,7 +40,7 @@ const MAX_LINES = 4;
 
 function sameView(a: FarmPanelView, b: FarmPanelView) {
   if (a.action !== b.action || a.second !== b.second || a.held !== b.held || a.blameAll !== b.blameAll) return false;
-  if ((a.tend === null) !== (b.tend === null) || a.tend?.canPlant !== b.tend?.canPlant) return false;
+  if ((a.tend === null) !== (b.tend === null) || a.tend?.canPlant !== b.tend?.canPlant || a.tend?.canPraise !== b.tend?.canPraise) return false;
   if (a.lines.length !== b.lines.length || !a.lines.every((line, i) => line === b.lines[i])) return false;
   if (a.seeds === null || b.seeds === null) return a.seeds === b.seeds;
   return a.seeds.length === b.seeds.length && a.seeds.every((s, i) => s.crop === b.seeds![i].crop && s.count === b.seeds![i].count);
@@ -167,7 +167,10 @@ export class FarmPanel {
     this.tendRow.hidden = view.tend === null && !view.blameAll;
     for (const b of this.tend.values()) b.hidden = view.tend === null;
     this.blameAll.hidden = !view.blameAll;
-    if (view.tend) this.tend.get('plant')!.disabled = !view.tend.canPlant;
+    if (view.tend) {
+      this.tend.get('plant')!.disabled = !view.tend.canPlant;
+      this.tend.get('praise')!.disabled = !view.tend.canPraise;
+    }
     this.root.hidden = false;
     this.fitAboveBag();
   }

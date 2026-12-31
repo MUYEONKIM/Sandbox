@@ -298,6 +298,7 @@ export class FarmField {
   setAll(list: Plot[]) {
     for (const k of [...this.plots.keys()]) this.clearCell(k);
     this.plots.clear();
+    this.version++;
     for (const plot of list) this.upsert(plot);
   }
 

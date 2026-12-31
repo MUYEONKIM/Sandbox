@@ -26,7 +26,7 @@ export type FarmStep =
   | { act: 'harvest'; plots: Plot[]; name: string }
   | { act: 'plant'; plots: Plot[]; crop: CropId; name: string; cells: number }
   | { act: 'seed'; crops: { id: CropId; name: string; n: number }[] }
-  | { act: 'land'; price: string }
+  | { act: 'land'; cells: number; price: string }
   | { act: 'wait' };
 
 export type CookStep = { act: 'take' | 'start' | 'wait'; food: string; name: string; amount: number };
@@ -101,11 +101,14 @@ function farmStep(wants: Want[], { economy, plots, blocked }: Stock, now: number
   if (!free.length) {
     const done = plots.filter(ripe);
     if (done.length) return { farm: { act: 'harvest', plots: done, name: economy.cropInfo(done[0].crop!)!.name } };
-    const price = economy.discounts.each('land', [landPrice(plots.length + 1)]);
+    const cost = (n: number) => economy.discounts.each('land', Array.from({ length: n }, (_, i) => landPrice(plots.length + 1 + i)));
+    let cells = lacks.reduce((sum, lack) => sum + lack.cells, 0);
+    while (cells > 1 && cost(cells) > economy.gold) cells--;
+    const price = cost(cells);
     const busy = soon(plots.filter((plot) => plot.crop && economy.cropInfo(plot.crop)));
     // 땅을 살 골드가 없으면 심어 둔 것이 자라 칸이 빌 때까지 기다린다
     if (busy && economy.gold < price) return busy;
-    return { farm: { act: 'land', price: goldText(price) } };
+    return { farm: { act: 'land', cells, price: goldText(price) } };
   }
   const seeds = lacks.map(({ id, name, cells }) => ({ id, name, n: cells - economy.seedCount(id) })).filter(({ n }) => n > 0);
   if (seeds.length) return { farm: { act: 'seed', crops: seeds } };
@@ -212,7 +215,7 @@ export function farmWords(errand: Errand): { verb: string; button: string } | un
   if (!farm || farm.act === 'wait') return undefined;
   if (farm.act === 'harvest') return { verb: `다 자란 ${farm.name} 거두기`, button: '거두기' };
   if (farm.act === 'plant') return { verb: `빈 밭${farm.cells > 1 ? ` ${farm.cells}칸` : ''}에 ${farm.name} 심기`, button: '심기' };
-  if (farm.act === 'land') return { verb: `땅 1칸 사기 · ${farm.price}`, button: '땅 사기' };
+  if (farm.act === 'land') return { verb: `땅 ${farm.cells}칸 사기 · ${farm.price}`, button: '땅 사기' };
   const { crops } = farm;
   const what = crops.length > 2 ? `씨앗 ${crops.length}가지` : crops.map(({ name, n }) => `${name} 씨앗 ${n}개`).join(', ');
   return { verb: `${what} 사기`, button: '씨앗 사기' };
