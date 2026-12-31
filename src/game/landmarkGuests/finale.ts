@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { assetUrl } from '../../assetUrl';
 import type { Act } from '../../net/landmarkEvents';
+import { HandShow } from '../landmarkEvents/coach';
 import { element } from '../../ui/dom';
 import { Modal } from '../../ui/modal';
 import { closeOnBack, lookAround } from '../../view3d/look';
@@ -14,7 +15,7 @@ const IDLE_MS = 7000;
 const SELF_MS = 4500;
 
 export function finale(act: Act, site: string, cover: (on: boolean) => void, done: () => void) {
-  const { scene, lines } = act.view!;
+  const { scene, lines, journey } = act.view!;
   const pic = (pose: string) => assetUrl('view3d/trip/' + pose + '-' + act.id + '.webp');
   const back = new Image(), smile = new Image();
   back.src = pic('back');
@@ -29,12 +30,22 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       return;
     }
     line.textContent = lines[step++];
+    if (journey) {
+      line.classList.toggle('waiting', !turned && step === lines.length - 1);
+      return;
+    }
     line.style.fontSize = Math.min(18, (innerWidth - 24) / Math.max(1, line.textContent.length)) + 'px';
     timer = window.setTimeout(advance, Math.max(2050, line.textContent.length * 105));
   };
   const show = (host: HTMLElement) => {
     back.style.cssText = 'position:absolute;bottom:6%;left:6%;height:min(46vh,52vw);max-width:40%;object-fit:contain;object-position:bottom;pointer-events:none';
     host.append(back);
+    if (journey) {
+      line = element('guest-line guest-read', host, 'button');
+      line.onclick = advance;
+      advance();
+      return;
+    }
     line = element('guest-line', host);
     line.style.cssText = 'position:absolute;bottom:6%;left:0;right:0;text-align:center;padding:10px 6px;background:#101926d9;color:#fff6db;font:var(--t-body);pointer-events:none';
     advance();
@@ -43,6 +54,7 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
   const help = (host: HTMLElement, guide: Guide | undefined, camera: PerspectiveCamera) => {
     const canvas = host.querySelector('canvas')!;
     const ring = element('finale-ring', host);
+    const hand = journey ? new HandShow(ring) : undefined;
     const button = element('finale-act', host, 'button') as HTMLButtonElement;
     const fingers = new Set<number>(), events = new AbortController(), { signal } = events;
     let idle = 0, self = -1, last = performance.now(), frame = 0, placed = '';
@@ -56,12 +68,18 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       guide?.act();
     };
     button.onclick = act;
+    if (journey) {
+      ring.style.pointerEvents = 'auto';
+      ring.onclick = act;
+      hand?.play({ kind: 'tap', at: [0, 0] });
+    }
     canvas.addEventListener('pointerdown', e => { fingers.add(e.pointerId); idle = 0; }, { signal });
     for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => fingers.delete(e.pointerId), { signal, capture: true });
     unhelp = () => {
       unhelp = undefined;
       cancelAnimationFrame(frame);
       events.abort();
+      hand?.hide();
       ring.remove();
       button.remove();
       canvas.style.pointerEvents = '';
@@ -98,7 +116,8 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
     back.src = smile.src;
     if (step === lines.length - 1) {
       clearTimeout(timer);
-      timer = window.setTimeout(advance, 460);
+      if (journey) advance();
+      else timer = window.setTimeout(advance, 460);
     }
   };
   const flat = () => {

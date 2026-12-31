@@ -19,6 +19,7 @@ export interface World {
   /** 재워 둔 장면을 다시 열었다 */
   enter?(): void;
   guide?: Guide;
+  shadow?(visible: boolean): void;
   dispose(): void;
 }
 

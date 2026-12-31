@@ -56,6 +56,7 @@ const shared = (a: string, b: string) => {
 
 /** 랜드마크의 이름은 서 있는 맵의 이름으로 시작한다("대나무 산골 …"). 가장 길게 겹치는 맵을 고른다 */
 export function readTask(line: string): StoryTask | undefined {
+  if (guestTasks.journeys.some(j => j.line === line)) return undefined;
   const cut = line.indexOf(' · ');
   if (cut < 0) return undefined;
   const best = entries()

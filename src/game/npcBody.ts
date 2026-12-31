@@ -1,4 +1,5 @@
 import { ensureSprites, hasSprite, sprite, type SpriteName } from '../art/sprites';
+import { guestKind } from '../net/landmarkGuests';
 import { FOLK_BACKS, FOLK_NPCS } from './folkNpcs';
 import { HILL_NPCS } from './hillNpcs';
 import { LOOK_POSES, LOOK_SHEET, LOOK_STAND, lookBody, presetLook, sheetSpot, type LookBody, type LookFrame } from './look';
@@ -58,11 +59,12 @@ export function npcSpecOf(id: string): NpcSpec | undefined {
   return undefined;
 }
 
-const sheetOf = (spec: NpcSpec): SpriteName => spec.sheet ?? 'npcs';
+const bodyOf = (id: string) => guestKind(id) ? { sheet: ('npc/' + id) as SpriteName, row: 0 } : npcSpecOf(id);
+const sheetOf = (spec: Pick<NpcSpec, 'sheet'>): SpriteName => spec.sheet ?? 'npcs';
 
 /** 걷는 그림을 만들 원본을 읽어 둔다(그 NPC의 맵에 가 본 적이 없으면 아직 없다). 모르는 NPC거나 읽지 못했으면 false */
 export async function readyNpcBody(id: string) {
-  const spec = npcSpecOf(id);
+  const spec = bodyOf(id);
   if (!spec) return false;
   if (!hasSprite(sheetOf(spec))) await ensureSprites([sheetOf(spec)]);
   return hasSprite(sheetOf(spec));
@@ -70,7 +72,7 @@ export async function readyNpcBody(id: string) {
 
 /** NPC의 사람 그림 한 장(composeLook과 같은 꼴, 288×80). 원본을 아직 읽지 않았으면 null */
 export function npcBodySheet(id: string): HTMLCanvasElement | null {
-  const spec = npcSpecOf(id);
+  const spec = bodyOf(id);
   if (!spec || !hasSprite(sheetOf(spec))) return null;
   const stand = document.createElement('canvas');
   stand.width = W;

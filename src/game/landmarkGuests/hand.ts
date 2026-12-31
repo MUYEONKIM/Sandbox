@@ -1,6 +1,7 @@
 import './hand.css';
 import { reveal, type Reveal } from '../landmarkEvents/reveal';
 import { assetUrl } from '../../assetUrl';
+import type { JourneyStep } from '../../net/guestJourney';
 import type { Act, Hand, Point } from '../../net/landmarkEvents';
 import { sound } from '../../sound/engine';
 import { Modal } from '../../ui/modal';
@@ -27,12 +28,17 @@ const REST_MS = 3000;
 const AUTO_MS = 1900;
 /** 끝난 그림 위에 글이 뜨는 자리(그림 1280×800 안의 가운데와 너비, 글자 크기와 색, 기운 각도). 없으면 그림 한가운데의 밝은 종이 */
 const PAGES: Record<string, { x: number; y: number; w: number; size: number; ink: string; turn: number }> = {
+  'visitor_08-2': { x: 617, y: 499, w: 440, size: 25, ink: '#492510', turn: 0 },
+  'visitor_09-1': { x: 326, y: 378, w: 255, size: 27, ink: '#492510', turn: 0 },
+  'visitor_10-2': { x: 412, y: 345, w: 400, size: 33, ink: '#492510', turn: 0 },
+  'visitor_10-3': { x: 600, y: 392, w: 420, size: 35, ink: '#492510', turn: .13 },
+  'visitor_11-2': { x: 610, y: 146, w: 560, size: 32, ink: '#2a1a16', turn: 0 },
   'visitor_06-2': { x: 768, y: 322, w: 235, size: 27, ink: '#eaf7ff', turn: .07 },
 };
 /** 위의 한 줄과 아래의 단추가 덮는 높이(px). 낮은 화면은 둘 다 작다(coach.css) */
 const covers = (tall: number) => (tall <= 480 ? { top: 56, bottom: 58 } : { top: 74, bottom: 82 });
 
-function images(site: string, hand: Hand) {
+export function images(site: string, hand: Hand) {
   const { art } = hand;
   const load = (name: string, fallback: string) => {
     const image = new Image();
@@ -70,7 +76,7 @@ interface Painting {
 }
 
 /** 그림 기준 좌표. 좁은 화면은 지금 잡을 부분을 따라 잘라 내고, 손을 댄 동안은 고정한다. */
-export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: ((url: string) => Promise<void>) | Painting) {
+export function handle(hand: NonNullable<JourneyStep['hand']>, pictures: ReturnType<typeof images>, after: ((url: string) => Promise<void>) | Painting, closed?: () => void) {
   const painting = typeof after === 'function' ? undefined : after;
   const modal = painting?.modal ?? new Modal(document.getElementById('hud')!, 'lm-stage', '', 'paper');
   const { box } = modal;
@@ -89,7 +95,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   close.onclick = () => modal.close();
   let unhook: (() => void) | undefined = painting ? undefined : closeOnBack(() => modal.close());
   const kind = hand.do;
-  const at = hand.at?.length ? hand.at : defaults[kind] ?? [center];
+  const at = hand.pairs?.length ? hand.pairs.flat() : hand.at?.length ? hand.at : defaults[kind] ?? [center];
   const layers = painting && reveal(field, back.src, painting.direction);
   const count = kind === 'order' ? at.length : kind === 'place' ? at.length / 2 : 0;
   const coach = new Coach(box, hand.how ?? hand.button, hand.button, count > 1 ? count : 0, () => help());
@@ -102,7 +108,7 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
   let changed = true;
   let letter: HTMLCanvasElement | undefined;
   let written: string | undefined;
-  const page = PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
+  const page = hand.textAt ? { ...hand.textAt, turn: 0 } : PAGES[hand.art ?? ''] ?? { x: 640, y: 400, w: 345, size: 33, ink: '#492510', turn: 0 };
   if (hand.text?.length) {
     const lines = hand.text;
     void back.decode().then(() => {
@@ -219,6 +225,14 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
         const [a,b] = end();
         if (Math.abs(a-at[0][0]) > Math.abs(b-at[0][1])) ctx.rect(a < at[0][0] ? x+width*(1-progress) : x,y,width*progress,height);
         else ctx.rect(x,b < at[0][1] ? y+height*(1-progress) : y,width,height*progress);
+        ctx.clip();
+      } else if (place && hand.pairs) {
+        ctx.beginPath();
+        for (let i = 0; i < step; i += 2) {
+          const [a,b] = at[i], [c,d] = at[i+1];
+          ctx.rect(x + (Math.min(a,c)-.09)*width, y + (Math.min(b,d)-.08)*height,
+            (Math.abs(a-c)+.18)*width, (Math.abs(b-d)+.16)*height);
+        }
         ctx.clip();
       } else if (order) {
         // 먼저 누른 자리만 뒤 그림으로 열어 둔다.
@@ -488,6 +502,6 @@ export function handle(hand: Hand, pictures: ReturnType<typeof images>, after: (
     window.removeEventListener('resize',layout);
   };
   if (painting) painting.signal.addEventListener('abort', dispose, { once: true });
-  else modal.whenClosed(dispose);
+  else modal.whenClosed(() => { dispose(); closed?.(); });
   return modal;
 }

@@ -9,6 +9,8 @@ import { bakeSheet } from './bake';
 
 type Tile = { x: number; y: number };
 
+type Figure = Guest | { state: 'act'; id: string; seq: number; clear: number; meet(): void };
+
 interface Host {
   scene: Phaser.Scene;
   here(): Tile;
@@ -35,7 +37,7 @@ const near = (a: Tile, b: Tile, far = 1) => Math.max(Math.abs(a.x - b.x), Math.a
 
 /** 랜드마크의 손님 한 사람이 방 안에 있는 모습. 사건(landmarkEvents/room.ts)이 서버의 답을 넘겨준다 */
 export class GuestRoom {
-  private guest?: Guest;
+  private guest?: Figure;
   private body?: Phaser.GameObjects.Image;
   private back?: Phaser.GameObjects.Image;
   private face?: Phaser.GameObjects.Image;
@@ -55,7 +57,7 @@ export class GuestRoom {
   constructor(private readonly host: Host) {}
 
   /** 서버가 준 모습대로 맞춘다. spot은 그 사람이 곁에 서는 물건의 칸, big은 방의 가장 큰 볼거리의 칸 */
-  async set(guest: Guest | undefined, spot: Tile, big = spot, approach?: Tile) {
+  async set(guest: Figure | undefined, spot: Tile, big = spot, approach?: Tile) {
     const same = guest && (guest.state !== 'act' || (this.guest?.state === 'act' && guest.seq === this.guest.seq)) && this.guest?.id === guest.id && this.guest.state === guest.state && ('step' in guest ? 'step' in this.guest && this.guest.step === guest.step && this.guest.today === guest.today : true);
     if (!same && this.guest?.state === 'act') this.clear();
     this.guest = guest;
@@ -262,7 +264,9 @@ export class GuestRoom {
 
   key() {
     if (!this.open || !near(this.host.here(), this.seat)) return false;
-    this.host.meet(this.guest!);
+    const guest = this.guest!;
+    if ('meet' in guest) guest.meet();
+    else this.host.meet(guest);
     return true;
   }
 

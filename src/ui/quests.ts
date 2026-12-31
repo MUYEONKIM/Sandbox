@@ -1,4 +1,5 @@
 import './quests.css';
+import { journeyText } from '../game/landmarkGuests/route';
 import { guestTasks, guestTodos } from '../net/landmarkEvents';
 import { storyPortrait } from '../game/npcPortrait';
 import { giftIcon } from '../game/npcGift';
@@ -110,7 +111,8 @@ export function questHud(root: HTMLElement, side: HTMLElement, player: string, e
         away();
         guestTasks.aim(line);
       });
-      element('q-name', b).textContent = guestTasks.now?.line === line ? guestTasks.now.text : line;
+      const step = guestTasks.journeys.find(s => s.line === line);
+      element('q-name', b).textContent = step ? journeyText(step) : guestTasks.now?.line === line ? guestTasks.now.text : line;
     }
   }
   function paint() {

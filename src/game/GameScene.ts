@@ -37,7 +37,7 @@ import { npcGift } from './npcGift';
 import { SouvenirField } from './souvenirs';
 import { Fishing } from './fishing';
 import { Mine } from './mine';
-import { cookPlaceAt, cookPlaceTapped, cookTileNear } from './cooking';
+import { cookSpot, cookPlaceAt, cookPlaceTapped, cookTileNear } from './cooking';
 import { CookSteam } from './cookSteam';
 import type { CookWindow } from '../ui/cooking';
 import type { CityShopWindow } from '../ui/cityShop';
@@ -105,7 +105,7 @@ import { CAFE_FURNITURE } from './cafe';
 import { homeFurniture } from './homes';
 import { villaFurniture } from './villaRooms';
 import { TOWN_ROOMS } from './rooms/town';
-import { KITCHEN_FURNITURE } from './kitchenRoom';
+import { KITCHEN_FURNITURE, KITCHEN_STATIONS } from './kitchenRoom';
 import { FORGE_GLOW, FORGE_GLOW_AT, isShopRoom, shopFurniture, shopRoomSprites, SHOP_VIEW_ROOMS } from './shopRooms';
 import { isStore, seatKind, toggleOf } from './furnitureUse';
 import { CityView } from './cityView';
@@ -396,7 +396,11 @@ import { CableLines } from './cableLine';
 import type { EventRoom } from './landmarkEvents/room';
 import type { GuestLooks } from './landmarkGuests/looks';
 import type { GuestSigns } from './landmarkGuests/signs';
-import { guestAct, guestTasks, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
+import { mineState } from '../net/mine';
+import { loadFarm, loadEconomy } from '../net/auth';
+import type { JourneyPlace, JourneyStep } from '../net/guestJourney';
+import { destination, journeyText } from './landmarkGuests/route';
+import { guestAct, guestTasks, guestTodos, landmarkSigns, type Guest, type Signs } from '../net/landmarkEvents';
 import { BarnGap } from './barnGap';
 import { Sights } from './sights';
 import { Plays } from './plays';
@@ -1539,6 +1543,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       door: tile => this.world.portals.some(p => Math.abs(p.x - tile.x) <= 2 && Math.abs(p.y - tile.y) <= 2),
       meet: (guest, background) => this.meetGuest(guest, background),
       story: () => !!storyTaskAt(id),
+      journey: () => this.roomStep(),
+      start: step => this.stepPress(step, step.place)?.press(),
     }, site);
     await this.eventRoom.enter(id, spots, script, cues);
   }
@@ -1611,6 +1617,174 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private meetingGuest = false;
 
+  private journey?: string;
+  private escort?: JourneyStep;
+  private readonly said = new Set<string>();
+  private journeyGoal?: { at: Tile; open(): void };
+  private nextAct?: string;
+  private observedSteps?: JourneyStep[];
+
+  private get currentStep() {
+    const list = guestTasks.journeys;
+    return list.find(s => s.id === (this.escort?.id ?? this.journey)) ?? list.find(s => s.place.map === this.mapId);
+  }
+
+  private roomStep() {
+    const step = this.currentStep;
+    return step?.place.map === this.mapId && step.id !== this.escort?.id ? step : undefined;
+  }
+
+  private updateJourney() {
+    const list = guestTasks.journeys;
+    if (this.observedSteps === list) return;
+    const old = this.observedSteps;
+    this.observedSteps = list;
+    if (!list.length && !old?.length) return;
+    if (this.escort && !list.some(s => s.id === this.escort?.id && s.started && s.kind === 'walk')) this.setEscort();
+    if (this.trail?.journey) {
+      const now = list.find(s => s.line === this.trail?.journey?.line);
+      if (!now) this.endTrail();
+      else {
+        this.trail.journey = now;
+        this.trail.map = '';
+      }
+    }
+    if (!this.escort && !this.trail) {
+      const added = list.find(s => !old?.some(t => t.line === s.line));
+      if (added) {
+        this.journey = added.id;
+        this.nextAct = undefined;
+      }
+    }
+    void this.eventRoom?.showJourney();
+    this.pressMarks?.soon();
+  }
+
+  private setEscort(step?: JourneyStep) {
+    this.escort = step;
+    this.said.clear();
+    this.mates.drop('journey');
+    this.showEscort();
+    void this.eventRoom?.showJourney();
+  }
+
+  private showEscort() {
+    const s = this.escort;
+    if (!s) return;
+    this.mates.sync('journey', this.me, { kind: 'npc', id: s.id, name: '???' });
+  }
+
+  private escortLine() {
+    const s = this.escort;
+    if (!s || this.said.has(this.mapId) || !this.canAct || this.meetingGuest) return;
+    const mate = this.mates.of('journey');
+    if (!mate) return;
+    this.said.add(this.mapId);
+    const line = s.bubbles?.[this.mapId];
+    if (line) this.tags.say(mate.tag, line, npcBubbleMs(line));
+  }
+
+  private guestHost() {
+    const world = this.world;
+    return {
+      me: this.session.profile.nickname,
+      parent: document.getElementById('hud')!,
+      still: () => this.talkStill(),
+      alive: () => this.world === world && !this.traveling,
+      cover: (on: boolean) => this.cameras.main.setVisible(!on),
+      failed: () => this.tellMe('저장하지 못했습니다.'),
+      walk: (step: JourneyStep) => this.setEscort(step),
+      refresh: async (step: JourneyStep) => {
+        const has = (kind: string) => step.goals.some(g => g.kind === kind);
+        await Promise.all([
+          has('food') && cookBook.refresh(),
+          has('fish') && fishBook.reload(),
+          has('ore') && mineState().then(state => { this.mine.state = state ?? this.mine.state; }),
+          has('crop') && loadFarm().then(({ crops, stock }) => {
+            if (crops.length) this.economy.setFarm(crops, stock);
+          }),
+          has('stash') && loadEconomy().then(({ stash }) => {
+            for (const g of step.goals) if (g.kind === 'stash') this.economy.setStashCount(g.id, stash.find(v => v.item === g.id)?.count ?? 0);
+          }),
+        ]);
+      },
+    };
+  }
+
+  private async meetStep(step: JourneyStep) {
+    if (this.meetingGuest || !this.canAct || !guestTasks.journeys.some(s => s.line === step.line)) return;
+    const host = this.guestHost();
+    const lines = guestTasks.lines;
+    this.journey = step.id;
+    this.endTrail();
+    this.meetingGuest = true;
+    this.stopWork();
+    this.clearRoute();
+    this.keys.releaseDirections();
+    let follow: string | undefined;
+    try {
+      const [{ playJourney }] = await Promise.all([import('./landmarkGuests/journey'), this.session.flush()]);
+      if (!host.alive() || anyModalOpen()) return;
+      const done = await playJourney(host, step, this.escort?.id === step.id);
+      if (!host.alive() || !done) return;
+      const next = guestTasks.journeys.find(s => s.id === step.id);
+      this.nextAct = next ? undefined : guestTasks.lines.find(line => !lines.includes(line) && readTask(line));
+      await this.eventRoom?.refresh();
+      if (done.next) follow = next?.line ?? this.nextAct;
+    } finally {
+      this.meetingGuest = false;
+      this.pressMarks?.soon();
+    }
+    if (host.alive() && follow) this.aimStory(follow);
+  }
+
+  private walkJourney(at: Tile, open: () => void) {
+    if (!this.canAct) return;
+    if (!this.me.moving && this.me.tile.x === at.x && this.me.tile.y === at.y) return open();
+    this.walkTo(at);
+    this.journeyGoal = { at, open };
+  }
+
+  private stepPress(step: JourneyStep, target: JourneyPlace): Press | undefined {
+    if (this.mapId === 'labor' && isMapId(target.map) && MAPS[target.map].work) {
+      const clerk = this.npcs.all.find(n => n.spec.opens === 'office')?.spec;
+      if (!clerk?.stand) return;
+      const { x, y, stand } = clerk;
+      return { id: 'journey:work', x, y, lift: 50, foot: stand,
+        press: () => this.walkJourney(stand, () => this.goToWork(target.map as WorkId)) };
+    }
+    if (target.map !== this.mapId) return;
+    if (target.gate === 'mine') return this.mine.presses()[0];
+    if (target.gate === 'trip') return this.plays.presses().find(p => p.id === this.mapId + ':trip');
+    const id = 'journey:' + step.id;
+    const goal = step.goals.find(g => g.target === target);
+    if (goal?.kind === 'crop' && this.farm) {
+      const mine = this.farm.all.filter(p => p.owner === this.session.profile.id);
+      const plot = mine.find(p => p.crop === goal.id) ?? mine.find(p => !p.crop) ?? mine[0];
+      if (plot) return { id, x: plot.x, y: plot.y, lift: 42, press: () => this.walkTo(plot) };
+    }
+    if (goal?.kind === 'food' && (this.mapId === 'kitchen' || this.mapId === 'campfire')) {
+      const box = cookSpot(this.mapId, this.mapId === 'campfire' ? 'campfire' : cookBook.foods.find(f => f.id === goal.id)?.station) ?? KITCHEN_STATIONS[0];
+      const [x, y, , bottom] = box;
+      const foot = { x, y: bottom + 1 };
+      return { id, x, y, lift: 42, foot, press: () => this.walkJourney(foot, () => this.cookKey()) };
+    }
+    const spot = this.eventRoom?.journeySpot(target.spot);
+    const npc = target.npc && this.npcs.all.find(n => n.spec.id === target.npc || talkId(n.spec.id) === target.npc);
+    const point = spot ?? (npc ? npc.spec : target);
+    const { x, y } = point;
+    if (x === undefined || y === undefined) return;
+    const here = { x, y };
+    const open = () => void this.meetStep(step);
+    const foot = spot?.foot ?? [here, { x, y: y+1 }, { x: x+1, y }, { x: x-1, y }, { x, y: y-1 }]
+      .find(t => this.world.isWalkable(t.x,t.y) && !this.world.crossingAt(t.x,t.y));
+    if (!foot) return;
+    return { id, x, y, lift: 46 + this.world.groundLift(x,y), foot,
+      press: () => npc ? this.goNpc(npc) : this.walkJourney(foot, open) };
+  }
+
+
+
   // ───────── 하던 이야기의 할 일(storyGuide.ts) ─────────
   private storyGuide?: StoryGuide;
   /** 다음 자리. 아직 모르면(방의 답을 받는 중) 없다 */
@@ -1628,7 +1802,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (trail) return this.setStory(trail.text, trail.place);
     const room = this.eventRoom;
     if (room?.turning) return this.storyPlace;
+    const step = this.trail?.journey ?? (!this.trail && (!room?.next() || this.roomStep()) ? this.currentStep : undefined);
+    if (step) {
+      const target = destination(step, this.escort);
+      const place = this.stepPress(step, target);
+      const text = journeyText(step);
+      return this.setStory(text, place, { line: step.line, text });
+    }
     const task = storyTaskAt(this.mapId);
+    if (!task && !room?.next() && this.nextAct && guestTasks.lines.includes(this.nextAct)) {
+      return this.setStory(this.nextAct, undefined);
+    }
     const next = room?.next();
     let place = next?.press;
     let text = next?.talk ? '화살표 아래 사람에게 말 걸기' : task?.todo ?? next?.verb ?? '';
@@ -1688,6 +1872,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   /** 다음 자리로 걸어가 그 일을 한다. 갈 길이 없으면 화면이 그 자리로 갔다가 돌아온다 */
   private goStory() {
     if (this.trail) return this.goTrail();
+    if (this.storyPlace?.id === 'journey:work' && this.currentStep) return this.aimStory(this.currentStep.line);
+    if (!this.storyPlace && this.currentStep) return this.aimStory(this.currentStep.line);
+    if (!this.storyPlace && this.nextAct) return this.aimStory(this.nextAct);
     const place = this.storyPlace;
     if (!place || this.turnMotion.busy || this.traveling || this.transit.locked || this.doorPass) return;
     this.endGlance();
@@ -1732,6 +1919,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 퀘스트 목록의 이야기 줄을 눌렀다: 다음 자리까지 걸어간다. 다른 맵이면 넘어가며 이어 걷는다 */
   private aimStory(line: string) {
+    const journey = guestTasks.journeys.find(s => s.line === line);
+    if (journey) {
+      this.journey = journey.id;
+      void this.eventRoom?.showJourney();
+      return this.startTrail({ name: journeyText(journey), journey });
+    }
     const task = readTask(line);
     if (task) this.startTrail({ name: line.slice(0, line.indexOf(' · ')), task });
   }
@@ -1745,7 +1938,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   // ───────── 지금 가는 일(questTrail.ts) ─────────
   private trail?: Trail;
 
-  private startTrail(goal: Pick<Trail, 'name' | 'who' | 'task'>) {
+  private startTrail(goal: Pick<Trail, 'name' | 'who' | 'task' | 'journey'>) {
     if (this.traveling || isRunMap(this.mapId)) return;
     this.trail = { ...goal, walking: false, map: '', passed: new Set(), shut: new Set(), absent: '', retryAt: 0, tries: 0, from: '' };
     this.goTrail();
@@ -1790,6 +1983,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   /** 찾아가는 이야기의 랜드마크 안이거나 그 건물이 선 맵 */
   private get trailStory() {
+    if (this.trail?.journey) return this.journeyMap(this.trail.journey) === this.mapId;
     const map = this.trail?.task?.map;
     return !!map && landmarkMap(this.mapId) === map;
   }
@@ -1811,13 +2005,19 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   }
 
   /** 맵이 바뀌었거나 다시 눌렀을 때 한 번 다음 맵을 찾는다. 길이 없으면 가던 길을 끝내고 false */
+  private journeyMap(step: JourneyStep) {
+    const { map } = destination(step, this.escort);
+    // 작업장에는 포탈이 없다. 창구까지 걸어간 뒤 평소와 같은 길로 들어간다.
+    return isMapId(map) && MAPS[map].work && this.mapId !== map ? 'labor' : map;
+  }
+
   private findTrail(trail: Trail) {
     if (trail.map === this.mapId) return true;
     if (trail.map) trail.shut.clear();
     trail.map = this.mapId;
     trail.retryAt = 0;
     if (trail.walking) trail.passed.add(this.mapId);
-    const next = this.trailStory || this.trailPerson() ? null : wayTo(this.mapId, trail.task ? [trail.task.map] : this.personMaps(trail), trail.shut);
+    const next = this.trailStory || this.trailPerson() ? null : wayTo(this.mapId, trail.journey ? [this.journeyMap(trail.journey)] : trail.task ? [trail.task.map] : this.personMaps(trail), trail.shut);
     if (next === undefined || (next && trail.walking && trail.passed.has(next))) {
       this.loseTrail(trail);
       return false;
@@ -1843,7 +2043,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const { trail } = this;
     if (!trail || !this.findTrail(trail) || this.trailStory) return undefined;
     const { name, who, next } = trail;
-    const to = trail.task ? `${josaRo(name)} 가는 길` : `${name}에게 가는 길`;
+    const to = trail.journey ? journeyText(trail.journey) : trail.task ? `${josaRo(name)} 가는 길` : `${name}에게 가는 길`;
     const press = () => this.goStory();
     if (!next) {
       const at = this.trailPerson()?.at;
@@ -1898,10 +2098,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private walkStory(trail: Trail) {
     const place = this.findStory();
     if (!place) {
+      if (trail.journey && !destination(trail.journey, this.escort).spot) return this.endTrail();
       if (trail.tries >= TRAIL_WAITS * 2) this.restTrail();
       return;
     }
-    if (!place.id.startsWith('door:')) this.endTrail();
+    if (place.id === 'journey:work') trail.next = destination(trail.journey!, this.escort).map as MapId;
+    else if (!place.id.startsWith('door:')) this.endTrail();
     else if (trail.tries >= TRAIL_TRIES) this.restTrail();
     this.pressPlace(place);
     this.glanceUnless(place.foot ?? place, place);
@@ -2695,8 +2897,24 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       play: (scene, valid) => this.playQuest(scene, valid),
     };
     quests.onChange(() => this.refreshNpcMarks());
+    let counts = '', refresh = 0;
+    const journeyStock = () => {
+      if (!guestTasks.journeys.length) return;
+      const next = guestTasks.journeys.flatMap(s => s.goals.map(g => {
+        const n = g.kind === 'stash' ? this.economy.stashCount(g.id)
+          : g.kind === 'crop' && isCropId(g.id) ? this.economy.cropGradeCount(g.id, 'normal')
+          : g.kind === 'food' ? cookBook.count(g.id)
+          : g.kind === 'fish' ? fishBook.get(g.id)?.count ?? 0 : g.have;
+        return g.id + ':' + n;
+      })).join();
+      if (next === counts) return;
+      counts = next;
+      clearTimeout(refresh);
+      refresh = window.setTimeout(() => void guestTodos(), 240);
+    };
     const lastStock = new Map<string, number>();
     const stock = (initial = false) => {
+      journeyStock();
       if (initial) lastStock.clear();
       if (!quests.book) return;
       for (const q of quests.book.active) for (const { kind, what, id } of q.goals) {
@@ -2811,7 +3029,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const cam = this.cameras.main;
     cam.setZoom(savedZoom());
     cam.startFollow(this.me.focus, true);
-    guestTasks.addEventListener('change', () => this.checkTrail());
+    guestTasks.addEventListener('change', () => { this.updateJourney(); this.checkTrail(); });
+    this.updateJourney();
     quests.onChange(() => this.checkTrail());
     guestTasks.addEventListener('aim', (e) => this.aimStory((e as CustomEvent<string>).detail));
     // 건물 자료(건물 문과 방)가 맞물리는지 개발 서버에서만 본다(cityRooms.ts, cityBuildings.ts).
@@ -7080,6 +7299,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (time >= this.npcMarksAt) this.refreshNpcMarks(time);
     for (const avatar of this.others.values()) avatar.update(delta);
     if (this.mates.all.size) this.mates.update(delta);
+    if (this.escort && !this.said.has(this.mapId)) this.escortLine();
     if (!this.traveling && !this.turnMotion.busy) this.trip?.update();
     this.myMate.watch(this.me.tile);
     this.updateVision();
@@ -7277,7 +7497,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.chat.isOpen ||
       this.advField?.levelUpOpen === true ||
       anyModalOpen();
-    return !windowOpen && !this.traveling && !this.down && !this.advBusy && !this.plain?.busy;
+    return !windowOpen && !this.meetingGuest && !this.traveling && !this.down && !this.advBusy && !this.plain?.busy;
   }
 
   private advancePlayer(delta: number) {
@@ -7330,6 +7550,11 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
 
     if (wasMoving) this.readyPortrait();
+    if (this.journeyGoal && !this.route.length) {
+      const { at, open } = this.journeyGoal;
+      this.journeyGoal = undefined;
+      if (at.x === this.me.tile.x && at.y === this.me.tile.y) { open(); return; }
+    }
     // 막 도착했을 때만 탄다. 창을 닫은 뒤 그 자리에서 다시 열리지 않게 한다.
     const portal = wasMoving ? this.world.crossingAt(this.me.tile.x, this.me.tile.y) : undefined;
     if (portal) {
@@ -7909,6 +8134,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
 
   private walkTo(to: Tile) {
     // 걸어서 이어지지 않는 건너편이면 길을 내주는 쪽(오가는 발판)으로 먼저 간다.
+    this.journeyGoal = undefined;
     const goal = (this.road && isRunMap(this.mapId) && this.road.via(to)) || to;
     // 평원에서는 몬스터 곁을 되도록 돌아간다(그 몬스터를 눌렀으면 그대로 간다).
     const { trip } = this;
@@ -8729,7 +8955,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    */
   private travel(to: MapId, onArrive?: () => void, arrival?: Tile, onFoot = false, veiled = false) {
     // 가던 길이 아닌 곳으로 넘어간다: 저절로 걷기는 여기까지다
-    if (this.trail && to !== this.trail.next && !(this.trailStory && landmarkMap(to) === this.trail.task!.map)) this.restTrail();
+    if (this.trail && to !== this.trail.next && !(this.trailStory && landmarkMap(to) === this.trail.task?.map)) this.restTrail();
     if (VIEW3D_ON) {
       this.transit.closeView();
       this.eventRoom?.closeView();
@@ -8763,6 +8989,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.clearMap(to);
       this.showMap(to);
       this.me.teleport(tile);
+      this.journeyGoal = undefined;
+      if (this.escort && !this.escort.bubbles?.[to] && to !== this.escort.end?.map && landmarkMap(to) !== landmarkMap(this.escort.place.map)) this.setEscort();
+      this.showEscort();
       this.showMyMate();
       this.myMate.arrived();
       if (!onFoot) this.keys.releaseDirections();
@@ -8775,6 +9004,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           if (this.world === world) void this.enterSigns(to);
         }, () => undefined);
       }
+      if (guestTasks.journeys.length) void changed.then(() => guestTodos());
       if (quests.book) void changed.then(() => quests.changed('visit'));
       if (to === 'plains' || leaving) {
         const world = this.world;
@@ -10301,6 +10531,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private storyUse() {
     const place = this.seated ? undefined : this.storyPlace;
     if (!place) return undefined;
+    if (place.id.startsWith('journey:')) return this.currentStep?.hand?.button ?? '말걸기';
     if (place.id.startsWith('who:')) return `${this.trail?.name}에게 가기`;
     const next = this.trail?.next ? undefined : this.eventRoom?.next();
     if (next) return next.talk ? '말걸기' : next.verb;
@@ -11547,6 +11778,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private talkTo(npc: Npc) {
     this.npcGoal = null;
     this.stopWork();
+    const step = guestTasks.journeys.find(s => s.place.map === this.mapId && (s.place.npc === npc.spec.id || s.place.npc === talkId(npc.spec.id)));
+    if (step) return void this.meetStep(step);
     if (npc.spec.id === 'orchardist' && this.orchard?.first) {
       void this.orchard.meet();
       return;
@@ -11751,6 +11984,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   async replayHeart(npc: string, seq: number) {
     const root = document.getElementById('hud');
     if (!root || this.npcTalk || anyModalOpen()) return;
+    if (seq === 0 && npc.startsWith('visitor_')) {
+      const { replayJourney } = await import('./landmarkGuests/journey');
+      if (await replayJourney(this.guestHost(), npc)) return;
+    }
     const scene = await heartBook.again(npc, seq);
     if (!scene || this.npcTalk || anyModalOpen()) return;
     this.keys.releaseDirections();
@@ -12038,6 +12275,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (this.traveling || this.transit.locked) return [];
     const story = this.findStory();
     const list = [
+      ...guestTasks.journeys.flatMap(step => step.id !== this.escort?.id && step.place.map === this.mapId ? this.stepPress(step, step.place) ?? [] : []),
       ...(this.eventRoom?.presses() ?? []),
       ...this.landmarkPresses(),
       ...(this.looks?.presses() ?? []),
@@ -13378,6 +13616,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     const avatar = new Avatar(this, `mate-${note.id}`, tile, undefined, key, undefined, look);
+    if (note.id === this.escort?.id) avatar.sprite.setAlpha(Math.min(.85, .45 + (this.escort.clear ?? 55) / 200));
     if (this.mapId === 'campfire') avatar.setNight(CAMP_NIGHT_TINT);
     avatar.setMoonlight(this.daylight.moonlit);
     avatar.floorLift = this.floorLiftAt;

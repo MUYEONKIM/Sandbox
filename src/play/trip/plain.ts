@@ -190,9 +190,10 @@ export function openRunFight(host: PlainWindowHost, run: TripRun, back: string, 
 }
 
 /** 전투 창. fresh면 막 닿은 전투라 들어오는 소리와 군주의 등장을 보인다. result는 서버의 결과를 받아 닫기 바로 전에 할 일을 준다(아직이면 null) */
-function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>, help: HelpId = 'plains'): PlainWindow {
+export function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>, help: HelpId = 'plains', guest?: { absent: string; closed(): void; auto(shell: TripShell): () => string | null }): PlainWindow {
   const shell = tripShell(host.parent, '전투', { help, cover: host.cover, guide: true });
   const { modal, say } = shell;
+  const auto = guest?.auto(shell);
   let screen: TripScreen | null = null;
   let done = false;
   /** 결과는 서버가 정한다. 끊겨 있으면 닿을 때까지 기다린다(전투는 서버에 남아 있어 창을 닫아도 잃지 않는다) */
@@ -219,7 +220,7 @@ function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: b
     screen = null;
     if (!run.state) return void settle();
     done = false;
-    screen = tripScreen(shell.root, run, { onPlace: nothing, onGains: nothing, over: () => void settle(), back, fresh, shade: host.shade?.() });
+    screen = tripScreen(shell.root, run, { onPlace: nothing, onGains: nothing, over: () => void settle(), back, fresh, shade: host.shade?.(), more: guest && { absent: guest.absent, auto, headroom: true } });
     fresh = false;
     screen.open();
   };
@@ -231,6 +232,7 @@ function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: b
     document.removeEventListener('visibilitychange', onHide);
     screen?.destroy();
     run.close();
+    guest?.closed();
   });
   draw();
   return windowOf(shell);

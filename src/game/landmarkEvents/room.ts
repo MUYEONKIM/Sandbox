@@ -1,3 +1,4 @@
+import type { JourneyStep } from '../../net/guestJourney';
 import type Phaser from 'phaser';
 import { VIEW3D_ON } from '../../view3d/on';
 import { lookAround, warmPlace } from '../../view3d/look';
@@ -52,6 +53,8 @@ interface Host {
   meet(guest: Guest, background?: string): Promise<boolean | undefined>;
   /** 이 랜드마크의 이야기를 하던 중인가 */
   story(): boolean;
+  journey(): JourneyStep | undefined;
+  start(step: JourneyStep): void;
 }
 
 const near = (a: Tile,b: Tile) => Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y)) <= 1;
@@ -108,6 +111,33 @@ export class EventRoom {
   private busy = false;
   private pictures?: ReturnType<typeof import('../landmarkGuests/hand').prepare>;
 
+  journeySpot(id?: string) {
+    const spot = this.spots.find(s => s.id === id);
+    if (!spot) return;
+    return { x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, foot: { x: spot.stand[0] + ROOM_AT, y: spot.stand[1] + ROOM_AT } };
+  }
+
+  async showJourney() {
+    const step = this.host.journey();
+    const spot = step && this.journeySpot(step.place.stand ?? step.place.spot);
+    if (!step || !spot) {
+      this.walker?.leave();
+      this.walker = undefined;
+      return;
+    }
+    const { GuestRoom } = await import('../landmarkGuests/room');
+    if (this.stopped || this.host.journey()?.line !== step.line) return;
+    this.walker ??= new GuestRoom({
+      scene: this.host.scene, here: this.host.here, walkable: this.host.walkable, art: this.host.art,
+      kept: tile => this.host.door(tile) || this.spots.some(s => at(this.journeySpot(s.id)!.foot, tile)),
+      watching: () => !anyModalOpen(), meet: () => {},
+    });
+    await this.walker.set({ state: 'act', id: step.id, seq: step.act * 100 + step.step,
+      clear: step.clear ?? 60, meet: () => this.host.start(step) }, spot, spot, spot.foot);
+  }
+
+  private walker?: GuestRoom;
+
   get nextRoom() { return this.visit?.door?.room; }
 
   /** 이야기가 넘어가는 중이다: 다음 자리는 다 넘어간 뒤에 보인다 */
@@ -116,12 +146,12 @@ export class EventRoom {
   /** 이 방에 하던 이야기의 다음 자리가 있다. 그동안 낮에 들른 사람은 보이지 않는다 */
   private get inStory() {
     const guest = this.visit?.guest;
-    return guest?.state === 'act' && (this.ready || guest.seq > 1 || this.host.story());
+    return !!this.host.journey() || guest?.state === 'act' && (this.ready || guest.seq > 1 || this.host.story());
   }
 
   /** 하던 이야기의 다음 자리. 먼저 그 사람의 말을 듣고(talk), 그다음 물건을 만진다 */
   next(): { talk: boolean; verb: string; press: Press } | undefined {
-    if (!this.inStory) return undefined;
+    if (!this.inStory || this.host.journey()) return undefined;
     const { prop } = this;
     if (this.ready && prop) return { talk: false, verb: prop.verb, press: { id: this.pressId(prop), x: prop.x, y: prop.y, lift: this.topOf(prop),
       foot: prop.stand, press: () => void this.tap(prop,NaN,NaN) } };
@@ -162,6 +192,7 @@ export class EventRoom {
       if (!this.stopped && this.visit) this.relayout();
     }).catch(() => {});
     this.spots = spots;
+    void this.showJourney();
     this.script = script;
     const props = Object.values(script[map]).flatMap(([index]) => cues[index] ? [cues[index]![0]] : []);
     if (props.length) await ensureSprites(props);
@@ -379,6 +410,7 @@ export class EventRoom {
 
   relayout() {
     this.guests?.relayout();
+    this.walker?.relayout();
     this.clearBurst();
     this.motion?.stop();
     this.markers.forEach(g => g.destroy());
@@ -727,6 +759,7 @@ export class EventRoom {
     this.modal?.close();
     this.walking?.abort();
     this.guests?.leave();
+    this.walker?.leave();
     this.tale?.close();
     this.veil.clear();
     this.removeWash();
@@ -846,6 +879,11 @@ export class EventRoom {
     this.goal = undefined;
     this.guestGoal = undefined;
     // 말을 다 들은 뒤에는 그 사람을 눌러도 다음 할 일로 간다. 같은 말을 되풀이하지 않는다
+    if (this.walker?.hit(tile,x,y)) {
+      const step = this.host.journey();
+      if (step) this.host.start(step);
+      return true;
+    }
     if (this.ready && this.prop && !at(tile,this.prop) && this.guests?.hit(tile,x,y)) return this.tap(this.prop,NaN,NaN);
     const met = this.ready ? undefined : this.guests?.tap(tile,x,y);
     if (met === 'met') return true;

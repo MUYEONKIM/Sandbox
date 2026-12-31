@@ -1,6 +1,7 @@
 import { isAdventure, isDungeon, isMapId, portalsOf, type MapId, type Portal } from './maps';
 import { isPlainMap } from './plainMaps';
 import { isRunMap } from './runMaps';
+import type { JourneyStep } from '../net/guestJourney';
 import type { StoryTask } from './storyTasks';
 import { VILLA_ROOMS, villaRoomId } from './tower';
 
@@ -14,6 +15,7 @@ export interface Trail {
   name: string;
   /** 찾아가는 이야기. 사람이면 없다 */
   task?: StoryTask;
+  journey?: JourneyStep;
   /** 저절로 걷는 중. 플레이어가 움직이면 꺼지고 화살표와 한 줄만 남는다 */
   walking: boolean;
   /** 길을 찾아 둔 맵. 지금 맵과 다르면 다시 찾는다 */

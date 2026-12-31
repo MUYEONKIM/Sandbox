@@ -1,4 +1,4 @@
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
+import { Shape, ShapeGeometry, MeshBasicMaterial, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial, Vector2, Vector3 as V } from 'three';
 import type { Kit } from '../viewer';
 import { pictures } from './arts';
 import { around, clamp, ease, glsl, hill, smooth, Solid } from '../kit/hill';
@@ -74,6 +74,25 @@ export function build(kit: Kit) {
     const mark = place.glow(0x9fe4ff, h * .8, around(a, wall - .35, y));
     return { card, mark, at: around(a, wall, y), a, y, lit: 0, seen: 0, found: false, lean };
   });
+  // 랜드마크의 손님
+  const shadow = (visible: boolean) => {
+    if (!visible) return;
+    const wing = new Shape();
+    wing.moveTo(-1.15, -.7);
+    wing.quadraticCurveTo(-.58, 1.15, .3, .98);
+    wing.lineTo(.52, 1.24);
+    wing.lineTo(.49, .95);
+    wing.quadraticCurveTo(1.06, .78, 1.46, -.28);
+    wing.quadraticCurveTo(.79, .18, .82, -.62);
+    wing.quadraticCurveTo(.24, -.07, .12, -.75);
+    wing.quadraticCurveTo(-.34, -.23, -1.15, -.7);
+    const mesh = new Mesh(new ShapeGeometry(wing), new MeshBasicMaterial({ color: 0x102034, side: DoubleSide, transparent: true, opacity: .76 }));
+    mesh.position.copy(around(.94, wall + .32, 1.95));
+    mesh.rotation.y = .94;
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    kit.yaw = .94;
+  };
   // 얼음 뒤의 어둠
   const back = new Solid();
   for (const s of [-1, 1]) for (let i = 0; i < 10; i++) {
@@ -136,6 +155,7 @@ export function build(kit: Kit) {
   let self = -1, aim = things[0], yawFrom = 0;
   const from = new Vector2(), ahead = new V();
   return {
+    shadow,
     guide: {
       verb: '등불 비추기',
       spot: () => place.holding ? null : nearest().at,

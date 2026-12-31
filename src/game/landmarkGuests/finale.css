@@ -49,3 +49,21 @@
 #hud .view3d button.finale-act[hidden] {
   display: none;
 }
+
+#hud :is(.view3d,.lm-stage) button.guest-read {
+  position: absolute;
+  bottom: 6%;
+  left: 0;
+  width: 100%;
+  padding: 14px 6%;
+  border: 0;
+  background: #101926e6;
+  color: #fff6db;
+  font: var(--t-body);
+  word-break: keep-all;
+  cursor: pointer;
+}
+.guest-read:not(.waiting)::after {
+  content: ' ▾';
+  color: #ffd986;
+}
