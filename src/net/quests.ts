@@ -71,7 +71,7 @@ class Quests {
   failed?: () => void;
   /** 목록에서 그 부탁의 다음 일을 하러 가려고 눌렀다: 그 사람이나 그 곳까지 걸어간다(GameScene) */
   aim?: (quest: Entry) => void;
-  apply?: (changes: Array<{ kind: string; item: string; left: number; left_stack?: number; label?: string; gain?: number }>) => void;
+  apply?: (changes: Array<{ kind: string; item: string; grade?: 'normal' | 'praise' | 'blame'; left: number; left_stack?: number; label?: string; gain?: number }>) => void;
   async next(scene: QuestScene, picks: Record<string,string>) {
     const { data } = await supabase.rpc('quest_next', { quest: scene.quest, picks: { ...picks, _ticket: scene.ticket } });
     if (!data) this.failed?.();

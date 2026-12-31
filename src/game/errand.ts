@@ -4,7 +4,7 @@ import { goodsCount } from '../net/goods';
 import type { Goal } from '../net/quests';
 import type { JourneyGoal, JourneyPlace } from '../net/guestJourney';
 import type { Economy } from './economy';
-import { formatLeft, gradeOf, isCropId, landPrice, ripeAt, type CropId, type Plot } from './farm';
+import { formatLeft, isCropId, landPrice, ripeAt, type CropId, type Plot } from './farm';
 import { goldText } from './gold';
 import { itemPlace, type QuestPlace } from './questPlaces';
 
@@ -60,12 +60,12 @@ export interface Stock {
 
 const isWant = (kind: string | undefined): kind is Want['kind'] => ['crop', 'food', 'fish', 'stash', 'ore', 'goods'].includes(kind ?? '');
 
-/** 아직 모자란 목표를 지금 가진 수로 다시 센 것 */
+/** 아직 모자란 목표를 지금 가진 수로 다시 센 것. 작물은 등급을 가리지 않는다 */
 function wantOf(goal: Goal | JourneyGoal, { economy, ore }: Stock): Want | undefined {
   const kind = goal.kind === 'item' ? (goal as Goal).what : goal.kind;
   const { id = '', label, count, have } = goal;
   if (!isWant(kind) || have >= count) return undefined;
-  const now = kind === 'crop' ? (isCropId(id) ? economy.cropGradeCount(id, 'normal') : have)
+  const now = kind === 'crop' ? (isCropId(id) ? economy.cropCount(id) : have)
     : kind === 'food' ? (cookBook.loaded ? cookBook.count(id) : have)
     : kind === 'fish' ? (fishBook.get(id)?.count ?? have)
     : kind === 'stash' ? economy.stashCount(id)
@@ -73,8 +73,8 @@ function wantOf(goal: Goal | JourneyGoal, { economy, ore }: Stock): Want | undef
   return { kind, id, label, count, have: now };
 }
 
-/** 작물 여럿을 한 번에: 거두기, 땅, 씨앗, 심기 차례. 모자란 만큼 다 자라는 중이면 기다린다. grade가 있으면 그 등급만 센다 */
-function farmStep(wants: Want[], { economy, plots, blocked }: Stock, now: number, plain: boolean): Pick<Errand, 'farm' | 'until' | 'what'> {
+/** 작물 여럿을 한 번에: 거두기, 땅, 씨앗, 심기 차례. 모자란 만큼 다 자라는 중이면 기다린다 */
+function farmStep(wants: Want[], { economy, plots, blocked }: Stock, now: number): Pick<Errand, 'farm' | 'until' | 'what'> {
   if (!plots) return {};
   const ripe = (plot: Plot) => {
     const crop = plot.crop && economy.cropInfo(plot.crop);
@@ -85,7 +85,7 @@ function farmStep(wants: Want[], { economy, plots, blocked }: Stock, now: number
   for (const { id, count, have } of wants) {
     const info = isCropId(id) ? economy.cropInfo(id) : undefined;
     if (!info) continue;
-    const own = plots.filter((plot) => plot.crop === id && (!plain || gradeOf(plot) === 'normal'));
+    const own = plots.filter((plot) => plot.crop === id);
     const ready = own.filter(ripe);
     if (ready.length) return { farm: { act: 'harvest', plots: ready, name: info.name } };
     growing.push(...own);
@@ -140,7 +140,7 @@ function foodErrands(want: Want, goal: Errand['goal'], stock: Stock, now: number
     }
   } else if (!wants.length) cook({ act: 'start', food: food.id, name: food.name, amount: Math.min(20, left) });
   const crops = wants.filter(({ kind }) => kind === 'crop');
-  if (crops.length) list.push({ kind: 'crop', place: itemPlace('crop', '', economy), goal, wants: crops, of: food.name, ...farmStep(crops, stock, now, false) });
+  if (crops.length) list.push({ kind: 'crop', place: itemPlace('crop', '', economy), goal, wants: crops, of: food.name, ...farmStep(crops, stock, now) });
   for (const need of wants) {
     if (need.kind === 'crop') continue;
     const to = itemPlace(need.kind, need.id, economy);
@@ -164,6 +164,13 @@ function lacking({ needs }: Food, left: number, { economy }: Stock): Want[] {
   });
 }
 
+/** 다 모았는데 서버의 목록이 아직 예전 수인 동안인지 */
+export const gathered = (goals: readonly (Goal | JourneyGoal)[], stock: Stock) => goals.every((goal) => {
+  if (goal.have >= goal.count) return true;
+  const want = wantOf(goal, stock);
+  return !!want && want.have >= want.count;
+});
+
 export function errandsOf(goals: readonly (Goal | JourneyGoal)[], stock: Stock, inMine: boolean, now = Date.now()): Errand[] {
   const list: Errand[] = [];
   const crops: { want: Want; goal: Errand['goal'] }[] = [];
@@ -182,7 +189,7 @@ export function errandsOf(goals: readonly (Goal | JourneyGoal)[], stock: Stock, 
   }
   if (crops.length) {
     const wants = crops.map(({ want }) => want);
-    list.push({ kind: 'crop', place: itemPlace('crop', '', stock.economy), goal: crops[0].goal, wants, ...farmStep(wants, stock, now, true) });
+    list.push({ kind: 'crop', place: itemPlace('crop', '', stock.economy), goal: crops[0].goal, wants, ...farmStep(wants, stock, now) });
   }
   return list;
 }

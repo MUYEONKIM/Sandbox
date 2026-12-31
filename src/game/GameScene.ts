@@ -411,7 +411,7 @@ import { Spotlight } from './spotlight';
 import { StoryGuide } from './storyGuide';
 import { firstRoom, landmarkMap, landmarkPin, readTask, storyTaskAt } from './storyTasks';
 import { questPlace } from './questPlaces';
-import { errandKey, errandsOf, farmWords, needLine, pickErrand, waitLine, type Errand, type Want } from './errand';
+import { errandKey, errandsOf, farmWords, gathered, needLine, pickErrand, waitLine, type Errand, type Stock, type Want } from './errand';
 import { going, shutKey, trailExit, wayTo, type Trail } from './questTrail';
 import { worldDir } from '../iso';
 import {
@@ -2072,6 +2072,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const errand = this.trailErrand(trail);
     if (errand?.until && errand.place?.map === this.mapId) return void this.hud.toast(waitLine(errand));
+    if (!errand && this.gatheredQuest(trail)) return void quests.load();
     this.dropGoals();
     const start = () => {
       trail.walking = trail.begun = true;
@@ -2206,6 +2207,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     if (job) return { text: job.text, rest: !job.busy, place: this.jobPress(job, () => this.goStory()) };
     const errand = this.trailErrand(trail);
     if (errand?.until && !trail.walking) return { text: waitLine(errand), rest: true };
+    const full = errand || trail.walking ? undefined : this.gatheredQuest(trail);
+    if (full) return { text: `${full.cast[full.next]}에게 가기`, rest: true };
     const { name, who, next, place, walking } = trail;
     const to = who ? `${name}에게` : place ? name : josaRo(name);
     const press = () => this.goStory();
@@ -2385,12 +2388,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const seen = this.errandSeen;
     if (seen && seen.of === of && seen.map === this.mapId && seen.seq === this.stockSeq && seen.farm === farm && now < seen.until) return seen.errand;
     if (farm > 0) this.myPlots = this.farm!.all.filter(({ owner }) => owner === this.session.profile.id);
-    const list = errandsOf(of.goals, {
-      economy: this.economy,
-      ore: (id) => this.mine.oreCount(id),
-      plots: this.myPlots,
-      blocked: ({ x, y }) => !!this.farm && !!this.world.heightAt(x, y),
-    }, this.mine.inside, now);
+    const list = errandsOf(of.goals, this.errandStock(), this.mine.inside, now);
     if (!this.myPlots && !this.farm && !this.plotsAsked && list.some(({ kind }) => kind === 'crop')) {
       this.plotsAsked = true;
       void this.session.readFarm().then((plots) => {
@@ -2405,6 +2403,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const until = Math.min(now + 30_000, ...list.flatMap((each) => each.until ?? []));
     this.errandSeen = { of, map: this.mapId, seq: this.stockSeq, farm, until, errand };
     return errand;
+  }
+
+  private errandStock(): Stock {
+    return {
+      economy: this.economy,
+      ore: (id) => this.mine.oreCount(id),
+      plots: this.myPlots,
+      blocked: ({ x, y }) => !!this.farm && !!this.world.heightAt(x, y),
+    };
+  }
+
+  /** 다 모은 부탁: 서버의 목록이 올 때까지(1초쯤) 물건을 구하는 곳 대신 건넬 사람을 말한다 */
+  private gatheredQuest({ key, journey, place }: Trail) {
+    const quest = journey || !place ? undefined : quests.book?.active.find((q) => q.id === key);
+    return quest && !quest.ready && quest.cast[quest.next] && gathered(quest.goals, this.errandStock()) ? quest : undefined;
   }
 
   private trailErrand({ key, journey, place }: Trail) {
@@ -3347,7 +3360,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!guestTasks.journeys.length) return;
       const next = guestTasks.journeys.flatMap(s => s.goals.map(g => {
         const n = g.kind === 'stash' ? this.economy.stashCount(g.id)
-          : g.kind === 'crop' && isCropId(g.id) ? this.economy.cropGradeCount(g.id, 'normal')
+          : g.kind === 'crop' && isCropId(g.id) ? this.economy.cropCount(g.id)
           : g.kind === 'food' ? cookBook.count(g.id)
           : g.kind === 'fish' ? fishBook.get(g.id)?.count ?? 0 : g.have;
         return g.id + ':' + n;
@@ -3366,7 +3379,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       for (const q of quests.book.active) for (const { kind, what, id } of q.goals) {
         if (kind !== 'item' || !id) continue;
         const n = what === 'stash' ? this.economy.stashCount(id)
-          : what === 'crop' && isCropId(id) ? this.economy.cropGradeCount(id, 'normal')
+          : what === 'crop' && isCropId(id) ? this.economy.cropCount(id)
           : what === 'goods' ? goodsCount(id)
           : what === 'food' ? cookBook.count(id) : fishBook.get(id)?.count ?? 0;
         const key = what + ':' + id;
@@ -3385,8 +3398,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     fishBook.onChange(() => { stock(); quests.changed('work'); });
     quests.apply = changes => {
       const rewards = new Set<string>();
-      for (const { kind, item, left, left_stack, label, gain } of changes) {
-        if (kind === 'crop' && isCropId(item)) this.economy.setCropCount(item, 'normal', left, left_stack ?? null);
+      for (const { kind, item, grade, left, left_stack, label, gain } of changes) {
+        if (kind === 'crop' && isCropId(item)) this.economy.setCropCount(item, grade ?? 'normal', left, left_stack ?? null);
         if (kind === 'stash') this.economy.setStashCount(item, left);
         if (kind === 'seed' && isCropId(item)) this.economy.setSeedCount(item, left);
         if (kind === 'potion' && isPotion(item)) this.economy.setPotionCount(item, left);
@@ -11209,16 +11222,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       seed: seedId ? { name: itemName(seedId), count: this.economy.seedCount(cropOfSeed(seedId)) } : null,
       voteNext: plot.crop ? (this.voteNextOf(plot) ?? null) : null,
       anySeed: this.economy.ownedSeeds.length > 0,
-      wanted: plot.owner === this.session.profile.id && this.wantsCrop(plot.crop),
       now,
     };
     return { situation, seedId };
-  }
-
-  /** 이야기나 부탁에 보통 작물로 건네야 하는 것인지 */
-  private wantsCrop(crop: string | null) {
-    const goals = [...guestTasks.journeys, ...(quests.book?.active ?? [])].flatMap(({ goals: list }) => list);
-    return goals.some((goal) => goal.id === crop && (goal.kind === 'crop' || ('what' in goal && goal.what === 'crop')) && goal.have < goal.count);
   }
 
   /**
@@ -11255,7 +11261,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       lines: plotCardLines(situation),
       action: action && FARM_DO_LABEL[action],
       second: second && '비난',
-      tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0, canPraise: !situation.wanted } : null,
+      tend: plot.owner === situation.myId ? { canPlant: !!seedId && this.economy.seedCount(cropOfSeed(seedId)) > 0 } : null,
       blameAll: plot.owner !== situation.myId,
       seeds: showsSeeds(situation) ? this.economy.ownedSeeds : null,
       held: seedId ? cropOfSeed(seedId) : null,
