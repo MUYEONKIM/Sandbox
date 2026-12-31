@@ -58,7 +58,7 @@ export const OLDTEMPLE_ROOMS = {
       { id: 'dig', x: 4, y: 18, stand: [4, 19], face: 'NE' },
       { id: 'fount', x: 8, y: 14, stand: [8, 15], face: 'NE' },
       { id: 'works', x: 8, y: 8, stand: [8, 7], face: 'SW' },
-      { id: 'npc-1', x: 16, y: 8, stand: [17, 8], face: 'NW' },
+      { id: 'npc-1', x: 16, y: 7, stand: [17, 7], face: 'NW' },
       { id: 'npc-2', x: 14, y: 15, stand: [14, 16], face: 'NE' },
       { id: 'npc-3', x: 22, y: 14, stand: [23, 14], face: 'NW' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },

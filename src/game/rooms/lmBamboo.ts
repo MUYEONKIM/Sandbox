@@ -58,7 +58,7 @@ export const BAMBOO_ROOMS = {
       { id: 'bench', x: 17, y: 16, stand: [18, 16], face: 'NW' },
       { id: 'scrolls', x: 13, y: 17, stand: [14, 17], face: 'NW' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 8, stand: [15, 9], face: 'NE' },
+      { id: 'npc-1', x: 11, y: 8, stand: [10, 8], face: 'SE' },
       { id: 'npc-2', x: 14, y: 15, stand: [14, 14], face: 'SW' },
       { id: 'npc-3', x: 21, y: 14, stand: [21, 15], face: 'NE' },
       { id: 'npc-4', x: 6, y: 13, stand: [6, 14], face: 'NE' },

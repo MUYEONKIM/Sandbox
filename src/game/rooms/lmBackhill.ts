@@ -59,7 +59,7 @@ export const BACKHILL_ROOMS = {
       { id: 'fireplace', x: 8, y: 1, stand: [8, 2], face: 'NE' },
       { id: 'bin', x: 15, y: 13, stand: [15, 14], face: 'NE' },
       { id: 'works', x: 6, y: 6, stand: [6, 5], face: 'SW' },
-      { id: 'npc-1', x: 11, y: 5, stand: [11, 4], face: 'SW' },
+      { id: 'npc-1', x: 13, y: 3, stand: [13, 4], face: 'NE' },
       { id: 'npc-2', x: 10, y: 11, stand: [10, 12], face: 'NE' },
       { id: 'npc-3', x: 16, y: 11, stand: [17, 11], face: 'NW' },
       { id: 'npc-4', x: 4, y: 10, stand: [4, 11], face: 'NE' },

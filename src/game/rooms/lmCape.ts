@@ -39,7 +39,7 @@ export const CAPE_ROOMS = {
       ['kroom/barrel', 20, 2, 1, 1], ['ruin/i-crate', 18, 16, 1, 1], ['ruin/i-crate', 19, 16, 1, 1],
       ['ruin/i-crate', 12, 15, 1, 1], ['city/ar-r-lowshelf', 4, 1, 2, 1], ['city/ar-r-lowshelf', 6, 0, 2, 1],
       ['city/ar-r-lowshelf', 10, 16, 2, 1], ['ruin/y-books', 5, 2, 1, 1], ['ruin/y-books', 13, 10, 1, 1],
-      ['city/dr-glass', 0, 14, 2, 1],
+      ['city/dr-glass-x', 0, 14, 1, 2],
       ['city/dr-glass', 16, 0, 2, 1],
       ['land/hl-desk', 18, 9, 2, 1],
       ['ruin/n-lamp', 0, 11, 1, 1],
@@ -56,14 +56,14 @@ export const CAPE_ROOMS = {
       { id: 'range', x: 2, y: 12, stand: [2, 13], face: 'NE' },
       { id: 'meal', x: 5, y: 14, stand: [6, 14], face: 'NW' },
       { id: 'works', x: 7, y: 8, stand: [7, 7], face: 'SW' },
-      { id: 'npc-1', x: 12, y: 7, stand: [12, 8], face: 'NE' },
+      { id: 'npc-1', x: 11, y: 8, stand: [11, 9], face: 'NE' },
       { id: 'npc-2', x: 11, y: 13, stand: [11, 14], face: 'NE' },
       { id: 'npc-3', x: 18, y: 12, stand: [18, 13], face: 'NE' },
       { id: 'npc-4', x: 4, y: 10, stand: [5, 10], face: 'NW' },
       { id: 'find-1', x: 16, y: 6, stand: [16, 5], face: 'SW' },
       { id: 'find-2', x: 8, y: 13, stand: [8, 14], face: 'NE' },
       { id: 'find-3', x: 9, y: 3, stand: [9, 4], face: 'NE' },
-      { id: 'event-meal', x: 1, y: 14, stand: [2, 14], face: 'NW' }, // 섬의 등불
+      { id: 'event-meal', x: 0, y: 14, stand: [1, 14], face: 'NW' }, // 섬의 등불
       { id: 'event-tools', x: 17, y: 0, stand: [18, 0], face: 'NW' }, // 젖은 깃털
       { id: 'event-log', x: 18, y: 9, stand: [18, 10], face: 'NE' }, // 등대 일지
       { id: 'event-range', x: 0, y: 11, stand: [0, 12], face: 'NE' }, // 심지

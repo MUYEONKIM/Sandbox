@@ -48,7 +48,7 @@ export const GLACIER_ROOMS = {
       { id: 'seat', x: 17, y: 15, stand: [18, 15], face: 'NW' },
       { id: 'platform', x: 7, y: 12, stand: [7, 11], face: 'SW' },
       { id: 'works', x: 9, y: 8, stand: [9, 7], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 8, stand: [16, 8], face: 'NW' },
+      { id: 'npc-1', x: 15, y: 6, stand: [16, 6], face: 'NW' },
       { id: 'npc-2', x: 14, y: 14, stand: [14, 15], face: 'NE' },
       { id: 'npc-3', x: 21, y: 12, stand: [21, 11], face: 'SW' },
       { id: 'npc-4', x: 4, y: 14, stand: [4, 13], face: 'SW' },

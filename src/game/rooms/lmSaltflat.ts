@@ -54,7 +54,7 @@ export const SALTFLAT_ROOMS = {
       { id: 'wheel', x: 0, y: 6, stand: [0, 7], face: 'NE' },
       { id: 'seat', x: 20, y: 6, stand: [20, 5], face: 'SW' },
       { id: 'works', x: 7, y: 3, stand: [6, 3], face: 'SE' },
-      { id: 'npc-1', x: 16, y: 4, stand: [16, 5], face: 'NE' },
+      { id: 'npc-1', x: 25, y: 5, stand: [24, 5], face: 'SE' },
       { id: 'npc-2', x: 14, y: 5, stand: [14, 4], face: 'SW' },
       { id: 'npc-3', x: 23, y: 6, stand: [24, 6], face: 'NW' },
       { id: 'npc-4', x: 4, y: 5, stand: [4, 4], face: 'SW' },
@@ -101,9 +101,9 @@ export const SALTFLAT_ROOMS = {
       ['kroom/shelf', 1, 7, 2, 1], ['kroom/shelf', 21, 0, 2, 1], ['city/gt-r-bags', 16, 7, 2, 1],
       ['ruin/u-lamp', 1, 1, 1, 1], ['ruin/u-lamp', 12, 1, 1, 1], ['ruin/u-lamp', 18, 7, 1, 1],
       ['city/dr-rail', 16, 0, 2, 1],
-      ['city/dr-windowseat', 19, 8, 2, 1],
-      ['city/dr-windowseat', 0, 8, 2, 1],
-      ['city/dr-pane', 25, 8, 2, 1],
+      ['city/dr-windowseat', 16, 8, 2, 1],
+      ['city/dr-windowseat', 2, 8, 2, 1],
+      ['city/dr-pane', 23, 0, 2, 1],
       ['ruin/hl-books-open', 26, 2, 1, 1],
     ],
     furniture: [
@@ -121,9 +121,9 @@ export const SALTFLAT_ROOMS = {
       { id: 'beans', x: 26, y: 1, stand: [27, 1], face: 'NW' },
       { id: 'galley', x: 24, y: 7, stand: [24, 8], face: 'NE' },
       { id: 'event-cake', x: 17, y: 0, stand: [17, 1], face: 'NE' }, // 흔들린 손잡이
-      { id: 'event-bar', x: 20, y: 8, stand: [21, 8], face: 'NW' }, // 세 정거장
-      { id: 'event-tea', x: 1, y: 8, stand: [2, 8], face: 'NW' }, // 창가 자리
-      { id: 'event-galley', x: 26, y: 8, stand: [27, 8], face: 'NW' }, // 성에 너머 역
+      { id: 'event-bar', x: 17, y: 8, stand: [18, 8], face: 'NW' }, // 세 정거장
+      { id: 'event-tea', x: 3, y: 8, stand: [4, 8], face: 'NW' }, // 창가 자리
+      { id: 'event-galley', x: 24, y: 0, stand: [25, 0], face: 'NW' }, // 성에 너머 역
       { id: 'event-dinner', x: 1, y: 1, stand: [0, 1], face: 'SE' }, // 역의 불
       { id: 'event-beans', x: 26, y: 2, stand: [27, 2], face: 'NW' }, // 차장의 수첩
     ],

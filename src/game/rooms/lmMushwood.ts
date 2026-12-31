@@ -59,7 +59,7 @@ export const MUSHWOOD_ROOMS = {
       { id: 'seat', x: 2, y: 13, stand: [2, 12], face: 'SW' },
       { id: 'fiddle', x: 5, y: 11, stand: [6, 11], face: 'NW' },
       { id: 'works', x: 6, y: 7, stand: [6, 6], face: 'SW' },
-      { id: 'npc-1', x: 13, y: 6, stand: [13, 7], face: 'NE' },
+      { id: 'npc-1', x: 15, y: 1, stand: [16, 1], face: 'NW' },
       { id: 'npc-2', x: 12, y: 13, stand: [13, 13], face: 'NW' },
       { id: 'npc-3', x: 19, y: 12, stand: [20, 12], face: 'NW' },
       { id: 'npc-4', x: 4, y: 11, stand: [4, 10], face: 'SW' },

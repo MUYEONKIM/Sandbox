@@ -61,7 +61,7 @@ export const WORLDTREE_ROOMS = {
       { id: 'lamp', x: 15, y: 9, stand: [15, 10], face: 'NE' },
       { id: 'nuts', x: 6, y: 16, stand: [7, 16], face: 'NW' },
       { id: 'works', x: 9, y: 8, stand: [9, 7], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 7, stand: [15, 8], face: 'NE' },
+      { id: 'npc-1', x: 23, y: 5, stand: [23, 4], face: 'SW' },
       { id: 'npc-2', x: 14, y: 16, stand: [14, 17], face: 'NE' },
       { id: 'npc-3', x: 21, y: 12, stand: [21, 11], face: 'SW' },
       { id: 'npc-4', x: 7, y: 12, stand: [7, 13], face: 'NE' },

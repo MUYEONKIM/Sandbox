@@ -50,7 +50,7 @@ export const CRYSTAL_ROOMS = {
       { id: 'arch', x: 14, y: 1, stand: [14, 2], face: 'NE' },
       { id: 'pick', x: 8, y: 17, stand: [9, 17], face: 'NW' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 7, stand: [15, 8], face: 'NE' },
+      { id: 'npc-1', x: 22, y: 10, stand: [22, 11], face: 'NE' },
       { id: 'npc-2', x: 15, y: 15, stand: [15, 16], face: 'NE' },
       { id: 'npc-3', x: 20, y: 15, stand: [20, 16], face: 'NE' },
       { id: 'npc-4', x: 7, y: 14, stand: [8, 14], face: 'NW' },

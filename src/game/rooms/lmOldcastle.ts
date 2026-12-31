@@ -63,7 +63,7 @@ export const OLDCASTLE_ROOMS = {
       { id: 'brazier', x: 19, y: 8, stand: [19, 9], face: 'NE' },
       { id: 'table', x: 5, y: 5, stand: [6, 5], face: 'NW' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 14, y: 9, stand: [14, 10], face: 'NE' },
+      { id: 'npc-1', x: 23, y: 11, stand: [23, 12], face: 'NE' },
       { id: 'npc-2', x: 14, y: 14, stand: [14, 13], face: 'SW' },
       { id: 'npc-3', x: 23, y: 14, stand: [24, 14], face: 'NW' },
       { id: 'npc-4', x: 4, y: 12, stand: [4, 13], face: 'NE' },

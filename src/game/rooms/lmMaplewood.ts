@@ -53,7 +53,7 @@ export const MAPLEWOOD_ROOMS = {
       { id: 'basket', x: 8, y: 11, stand: [9, 11], face: 'NW' },
       { id: 'palette', x: 13, y: 2, stand: [13, 3], face: 'NE' },
       { id: 'works', x: 7, y: 6, stand: [7, 5], face: 'SW' },
-      { id: 'npc-1', x: 12, y: 5, stand: [13, 5], face: 'NW' },
+      { id: 'npc-1', x: 11, y: 5, stand: [10, 5], face: 'SE' },
       { id: 'npc-2', x: 11, y: 11, stand: [11, 12], face: 'NE' },
       { id: 'npc-3', x: 16, y: 11, stand: [17, 11], face: 'NW' },
       { id: 'npc-4', x: 4, y: 10, stand: [5, 10], face: 'NW' },

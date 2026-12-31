@@ -54,7 +54,7 @@ export const LAKESIDE_ROOMS = {
       { id: 'bench', x: 10, y: 13, stand: [10, 14], face: 'NE' },
       { id: 'fish', x: 2, y: 8, stand: [3, 8], face: 'NW' },
       { id: 'works', x: 6, y: 6, stand: [6, 5], face: 'SW' },
-      { id: 'npc-1', x: 11, y: 5, stand: [11, 4], face: 'SW' },
+      { id: 'npc-1', x: 11, y: 4, stand: [10, 4], face: 'SE' },
       { id: 'npc-2', x: 10, y: 11, stand: [11, 11], face: 'NW' },
       { id: 'npc-3', x: 16, y: 11, stand: [17, 11], face: 'NW' },
       { id: 'npc-4', x: 4, y: 10, stand: [4, 11], face: 'NE' },

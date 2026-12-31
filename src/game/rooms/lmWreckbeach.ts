@@ -53,7 +53,7 @@ export const WRECKBEACH_ROOMS = {
       { id: 'bench', x: 17, y: 14, stand: [17, 15], face: 'NE' },
       { id: 'wheel', x: 4, y: 17, stand: [4, 18], face: 'NE' },
       { id: 'works', x: 8, y: 9, stand: [8, 8], face: 'SW' },
-      { id: 'npc-1', x: 15, y: 8, stand: [15, 9], face: 'NE' },
+      { id: 'npc-1', x: 15, y: 7, stand: [14, 7], face: 'SE' },
       { id: 'npc-2', x: 15, y: 15, stand: [15, 16], face: 'NE' },
       { id: 'npc-3', x: 21, y: 15, stand: [21, 16], face: 'NE' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },

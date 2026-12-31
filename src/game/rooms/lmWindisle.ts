@@ -61,7 +61,7 @@ export const WINDISLE_ROOMS = {
       { id: 'pulley', x: 6, y: 1, stand: [7, 1], face: 'NW' },
       { id: 'board', x: 4, y: 3, stand: [4, 4], face: 'NE' },
       { id: 'works', x: 5, y: 6, stand: [4, 6], face: 'SE' },
-      { id: 'npc-1', x: 12, y: 6, stand: [13, 6], face: 'NW' },
+      { id: 'npc-1', x: 10, y: 8, stand: [9, 8], face: 'SE' },
       { id: 'npc-2', x: 11, y: 10, stand: [11, 11], face: 'NE' },
       { id: 'npc-3', x: 18, y: 12, stand: [19, 12], face: 'NW' },
       { id: 'npc-4', x: 4, y: 12, stand: [4, 13], face: 'NE' },

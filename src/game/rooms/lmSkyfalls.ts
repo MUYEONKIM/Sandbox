@@ -55,7 +55,7 @@ export const SKYFALLS_ROOMS = {
       { id: 'chime', x: 11, y: 2, stand: [11, 3], face: 'NE' },
       { id: 'prism', x: 18, y: 4, stand: [19, 4], face: 'NW' },
       { id: 'works', x: 9, y: 9, stand: [9, 8], face: 'SW' },
-      { id: 'npc-1', x: 14, y: 9, stand: [14, 10], face: 'NE' },
+      { id: 'npc-1', x: 13, y: 10, stand: [13, 11], face: 'NE' },
       { id: 'npc-2', x: 13, y: 16, stand: [13, 17], face: 'NE' },
       { id: 'npc-3', x: 21, y: 13, stand: [21, 14], face: 'NE' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },
@@ -139,7 +139,7 @@ export const SKYFALLS_ROOMS = {
       ['land/f-seat', 6, 11, 2, 1], ['land/f-seat', 14, 6, 2, 1], ['ruin/f-prism', 9, 3, 1, 1],
       ['ruin/f-vase', 2, 11, 1, 1], ['ruin/f-vase', 13, 2, 1, 1], ['ruin/f-drop', 4, 6, 1, 1],
       ['ruin/f-drop', 8, 10, 1, 1], ['ruin/f-drop', 11, 4, 1, 1],
-      ['city/fc-w-curtain', 0, 7, 2, 1],
+      ['city/fc-w-curtain', 4, 0, 2, 1],
       ['land/f-arbor', 4, 9, 4, 2],
       ['ruin/f-lotus', 9, 1, 1, 1],
       ['ruin/f-lotus', 15, 5, 1, 1],
@@ -149,7 +149,7 @@ export const SKYFALLS_ROOMS = {
       { id: 'wind', x: 3, y: 7, stand: [3, 8], face: 'NE' },
       { id: 'bench', x: 15, y: 6, stand: [16, 6], face: 'NW' },
       { id: 'glass', x: 9, y: 3, stand: [9, 4], face: 'NE' },
-      { id: 'event-wind', x: 1, y: 7, stand: [1, 8], face: 'NE' }, // 휘장
+      { id: 'event-wind', x: 4, y: 0, stand: [4, 1], face: 'NE' }, // 휘장
       { id: 'event-greatbell', x: 7, y: 9, stand: [8, 9], face: 'NW' }, // 흰 비둘기
       { id: 'event-glass', x: 9, y: 1, stand: [9, 2], face: 'NE' }, // 물 위 정원
       { id: 'event-bench', x: 15, y: 5, stand: [16, 5], face: 'NW' }, // 떠오른 꽃잎

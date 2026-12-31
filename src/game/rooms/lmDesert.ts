@@ -57,7 +57,7 @@ export const DESERT_ROOMS = {
       { id: 'rose', x: 5, y: 18, stand: [5, 19], face: 'NE' },
       { id: 'cushion', x: 2, y: 17, stand: [2, 18], face: 'NE' },
       { id: 'works', x: 8, y: 9, stand: [7, 9], face: 'SE' },
-      { id: 'npc-1', x: 14, y: 10, stand: [14, 11], face: 'NE' },
+      { id: 'npc-1', x: 10, y: 8, stand: [9, 8], face: 'SE' },
       { id: 'npc-2', x: 15, y: 16, stand: [15, 17], face: 'NE' },
       { id: 'npc-3', x: 21, y: 16, stand: [21, 17], face: 'NE' },
       { id: 'npc-4', x: 5, y: 13, stand: [5, 14], face: 'NE' },

@@ -59,7 +59,7 @@ export const HOTSPRING_ROOMS = {
       { id: 'cup', x: 5, y: 4, stand: [6, 4], face: 'NW' },
       { id: 'tub', x: 9, y: 15, stand: [9, 16], face: 'NE' },
       { id: 'works', x: 6, y: 8, stand: [5, 8], face: 'SE' },
-      { id: 'npc-1', x: 12, y: 6, stand: [13, 6], face: 'NW' },
+      { id: 'npc-1', x: 12, y: 4, stand: [13, 4], face: 'NW' },
       { id: 'npc-2', x: 12, y: 14, stand: [12, 15], face: 'NE' },
       { id: 'npc-3', x: 18, y: 12, stand: [19, 12], face: 'NW' },
       { id: 'npc-4', x: 4, y: 11, stand: [4, 12], face: 'NE' },

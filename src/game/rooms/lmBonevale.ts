@@ -57,7 +57,7 @@ export const BONEVALE_ROOMS = {
       { id: 'claw', x: 5, y: 16, stand: [5, 17], face: 'NE' },
       { id: 'table', x: 8, y: 15, stand: [9, 15], face: 'NW' },
       { id: 'works', x: 8, y: 8, stand: [8, 7], face: 'SW' },
-      { id: 'npc-1', x: 16, y: 8, stand: [17, 8], face: 'NW' },
+      { id: 'npc-1', x: 21, y: 10, stand: [22, 10], face: 'NW' },
       { id: 'npc-2', x: 15, y: 14, stand: [15, 15], face: 'NE' },
       { id: 'npc-3', x: 21, y: 13, stand: [21, 12], face: 'SW' },
       { id: 'npc-4', x: 6, y: 11, stand: [5, 11], face: 'SE' },

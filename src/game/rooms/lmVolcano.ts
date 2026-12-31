@@ -53,7 +53,7 @@ export const VOLCANO_ROOMS = {
       { id: 'journal', x: 1, y: 8, stand: [0, 8], face: 'SE' },
       { id: 'rock', x: 11, y: 14, stand: [11, 15], face: 'NE' },
       { id: 'works', x: 6, y: 6, stand: [6, 5], face: 'SW' },
-      { id: 'npc-1', x: 11, y: 5, stand: [12, 5], face: 'NW' },
+      { id: 'npc-1', x: 18, y: 5, stand: [18, 4], face: 'SW' },
       { id: 'npc-2', x: 11, y: 11, stand: [12, 11], face: 'NW' },
       { id: 'npc-3', x: 16, y: 11, stand: [16, 12], face: 'NE' },
       { id: 'npc-4', x: 5, y: 11, stand: [6, 11], face: 'NW' },

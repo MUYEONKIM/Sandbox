@@ -101,7 +101,7 @@ export const MISTPEAK_ROOMS = {
       ['ruin/b-basket', 13, 2, 1, 1], ['kroom/shelf', 6, 0, 2, 1], ['kroom/shelf', 8, 0, 2, 1],
       ['kroom/shelf', 10, 0, 2, 1], ['ruin/b-jar', 1, 8, 1, 1], ['ruin/b-jar', 4, 12, 1, 1],
       ['ruin/b-jar', 5, 12, 1, 1],
-      ['city/dr-glass', 0, 11, 2, 1],
+      ['city/dr-glass-x', 0, 11, 1, 2],
       ['city/dr-glass', 12, 0, 2, 1],
       ['city/bf-gate-arch', 0, 5, 2, 2],
       ['city/sc-r-broom', 5, 0, 1, 1],
@@ -116,7 +116,7 @@ export const MISTPEAK_ROOMS = {
       { id: 'meditate', x: 12, y: 2, stand: [12, 3], face: 'NE' },
       { id: 'beat', x: 4, y: 0, stand: [4, 1], face: 'NE' },
       { id: 'tea', x: 9, y: 6, stand: [10, 6], face: 'NW' },
-      { id: 'event-cairn', x: 1, y: 11, stand: [1, 12], face: 'NE' }, // 창의 물무늬
+      { id: 'event-cairn', x: 0, y: 11, stand: [1, 11], face: 'NW' }, // 창의 물무늬
       { id: 'event-meditate', x: 12, y: 0, stand: [12, 1], face: 'NE' }, // 구름 바다
       { id: 'event-gong', x: 0, y: 5, stand: [0, 4], face: 'SW' }, // 바람문
       { id: 'event-tea', x: 1, y: 8, stand: [2, 8], face: 'NW' }, // 차통
