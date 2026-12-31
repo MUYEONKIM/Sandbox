@@ -83,9 +83,9 @@ export function build(kit: Kit) {
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `${glsl}uniform vec4 rings[10];uniform vec3 hues[10];varying vec3 w;
       void main(){vec3 k=vec3(0.);float far=length(w.xz-cameraPosition.xz);
-        float wob=(noise(w.xz*2.2+time*.4)-.5)*.35;
-        for(int i=0;i<10;i++){vec4 o=rings[i];if(o.z>5.)continue;float d=length(w.xz-o.xy)+wob,r=o.z*3.4;
-          for(int j=0;j<3;j++){float e=d-r+float(j)*.95;k+=hues[i]*o.w*exp(-e*e*(34./(1.+o.z*1.6)))*(1.-float(j)*.3)*smoothstep(5.,.4,o.z)*step(0.,r-float(j)*.95);}
+        float wob=(noise(w.xz*2.2+time*.4)-.5)*.1;
+        for(int i=0;i<10;i++){vec4 o=rings[i];if(o.z>5.)continue;float d=length(w.xz-o.xy)+wob,r=o.z*.58;
+          for(int j=0;j<3;j++){float e=d-r+float(j)*.95;k+=hues[i]*o.w*exp(-e*e*140.)*(1.-float(j)*.3)*smoothstep(5.,3.4,o.z)*step(0.,r-float(j)*.95);}
           k+=hues[i]*o.w*exp(-d*d*1.6)*exp(-o.z*2.4)*.5;}
         vec2 q=vec2(w.x*1.4,w.z*3.4);float s=smoothstep(.13,.0,abs(noise(q+vec2(time*.3,time*.5))-noise(q*1.6-vec2(time*.35,0.))));
         k+=vec3(.42,.32,.72)*s*.16*smoothstep(26.,3.,far);
@@ -104,7 +104,7 @@ export function build(kit: Kit) {
   const play = (i: number) => {
     const o = crystals[i];
     o.lit = 1; o.sing = 1; last = i; joy = Math.min(1, joy + .16);
-    ripple(i, .95);
+    ripple(i, 1.3);
     place.bell(o.freq, .075);
     place.note(o.freq, { long: 2.8, gain: .06, rise: .012 });
     song.push({ i, t: u.time.value });
@@ -160,7 +160,7 @@ export function build(kit: Kit) {
       for (let k = reply.length - 1; k >= 0; k--) {
         const r = reply[k];
         r.wait -= dt;
-        if (r.wait < 0) { reply.splice(k, 1); drops[r.i].lit = 1; ripple(r.i, .4); place.bell(crystals[r.i].freq * 2, .028); }
+        if (r.wait < 0) { reply.splice(k, 1); drops[r.i].lit = 1; ripple(r.i, 1.15); place.bell(crystals[r.i].freq * 2, .028); }
       }
       // 셋을 울리면 동굴이 밝은 채로 남는다
       joy = !kit.acted && struck > 2 ? ease(joy, 1, 1.2, dt) : Math.max(0, joy - dt * .07);
@@ -182,7 +182,7 @@ export function build(kit: Kit) {
       spark.uniforms.alpha.value = joy * .8;
       dust.uniforms.alpha.value = .5 + joy * .3;
       camera.position.set(0, 1.55, narrow ? 1.75 : .85);
-      place.look([-1.25, 1.25], [-.36, .4], 62, 50, 0, .03);
+      place.look([-1.25, 1.25], [-.36, .4], 62, 50, 0, kit.acted ? .03 : -.12);
       air(.04, 230 + 40 * Math.sin(t * .3));
       water(.008 + .004 * Math.sin(t * .8), 1200);
     },
