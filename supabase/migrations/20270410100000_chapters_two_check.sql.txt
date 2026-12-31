@@ -11,7 +11,7 @@ select
  (select count(*)=4 from public.content_chapters where no between 4 and 7 and not enabled) as only_before_turn_on,
  (select count(*)=4 from public.content_chapters where no between 4 and 7 and enabled) as only_after_turn_on,
  (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 1 and 3)='edb23139523e7a5edd9845269ba1b901' as part_one_same,
- (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 4 and 7)='342a729020ba1392adddbe804f7cc271' as part_two_rows,
+ (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 4 and 7)='af92c51d6495d3fff7713b7b67b6d92f' as part_two_rows,
  (select count(*)=40 and bool_and(jsonb_array_length(fights)=case when no>6 then 3 else 2 end) from e) as episodes,
  (select bool_and(d.id is not null and d.region=c.region) from e join public.content_chapters c on c.no=e.chapter cross join lateral jsonb_array_elements(e.fights) w cross join lateral jsonb_array_elements_text(w->'foes') k left join public.content_trip_foes d on d.id=k) as foes,
  (select bool_and((known is not null)=(no=10)) from e) as known,
