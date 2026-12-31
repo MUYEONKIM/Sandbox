@@ -73,7 +73,7 @@ window.addEventListener('popstate', () => {
   if (returning) setTimeout(() => (returning = false));
 });
 
-export function tripShell(parent: HTMLElement, title: string, { help, cover, calm, guide }: { help?: HelpId; cover?: (on: boolean) => void; calm?: boolean; /** ? 안에 처음 안내 다시 보기를 둔다 */ guide?: boolean }): TripShell {
+export function tripShell(parent: HTMLElement, title: string, { help, cover, calm, guide, back }: { back?: (close: () => void) => () => void; help?: HelpId; cover?: (on: boolean) => void; calm?: boolean; /** ? 안에 처음 안내 다시 보기를 둔다 */ guide?: boolean }): TripShell {
   void inkFont();
   const modal = new Modal(parent, 'trip', title);
   const stage = element('trip-stage', modal.box);
@@ -133,19 +133,22 @@ export function tripShell(parent: HTMLElement, title: string, { help, cover, cal
   modal.box.addEventListener('keydown', inside);
 
   // 뒤로 가기는 창만 닫는다: 열 때 기록 한 칸을 쌓고, 다른 길로 닫으면 그 칸을 되돌린다.
-  let stacked = true;
-  stackBack();
+  // 이어서 대화를 열면 그 대화와 같은 뒤로 가기 기록을 쓴다.
+  const release = back?.(() => modal.close());
+  let stacked = !release;
+  if (stacked) stackBack();
   const onBack = () => {
     // 앞 창의 되돌리기가 이 창의 칸을 지웠다: 다시 쌓는다
     if (returning) return history.pushState({ trip: 1 }, '');
     stacked = false;
     modal.close();
   };
-  window.addEventListener('popstate', onBack);
+  if (stacked) window.addEventListener('popstate', onBack);
   cover?.(true);
   modal.whenClosed(() => {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('popstate', onBack);
+    release?.();
     if (stacked) unstackBack();
     after();
     cover?.(false);

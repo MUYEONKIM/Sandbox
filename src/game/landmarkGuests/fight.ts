@@ -1,6 +1,7 @@
 import '../../play/trek/window.css';
 import { TRIP_AUTO } from '../../play/trip/fight';
 import { botNext, botTurn } from '../tripBot';
+import { closeOnBack } from '../../view3d/look';
 import { sound } from '../../sound/engine';
 import { journeyFight, journeyMoves, type JourneyFight, type JourneyKey } from '../../net/guestJourney';
 import { TripError } from '../../net/trip';
@@ -33,7 +34,7 @@ export async function battle(host: PlainWindowHost, key: JourneyKey, alive: () =
       if (row.status === 'on') return null;
       return () => resolve(row.status === 'won');
     }, 'plains', {
-      absent, closed: () => resolve(null),
+      absent, back: closeOnBack, closed: () => resolve(null),
       auto(shell) {
         let on = false, turn = -1;
         let plan: string[] = [];

@@ -190,8 +190,8 @@ export function openRunFight(host: PlainWindowHost, run: TripRun, back: string, 
 }
 
 /** 전투 창. fresh면 막 닿은 전투라 들어오는 소리와 군주의 등장을 보인다. result는 서버의 결과를 받아 닫기 바로 전에 할 일을 준다(아직이면 null) */
-export function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>, help: HelpId = 'plains', guest?: { absent: string; closed(): void; auto(shell: TripShell): () => string | null }): PlainWindow {
-  const shell = tripShell(host.parent, '전투', { help, cover: host.cover, guide: true });
+export function fightWindow(host: PlainWindowHost, run: TripRun, back: string, fresh: boolean, result: () => Promise<(() => void) | null>, help: HelpId = 'plains', guest?: { absent: string; back(close: () => void): () => void; closed(): void; auto(shell: TripShell): () => string | null }): PlainWindow {
+  const shell = tripShell(host.parent, '전투', { help, cover: host.cover, guide: true, back: guest?.back });
   const { modal, say } = shell;
   const auto = guest?.auto(shell);
   let screen: TripScreen | null = null;
