@@ -142,6 +142,8 @@ export interface PlotSituation {
   voteNext: number | null;
   /** 가진 씨앗이 하나라도 있는지(씨앗 고르기 줄을 띄울지) */
   anySeed: boolean;
+  /** 구해다 줄 내 작물: 칭찬이나 비난을 받으면 부탁의 수에 들지 않으므로 권하지 않는다 */
+  wanted?: boolean;
   now: number;
 }
 
@@ -152,7 +154,7 @@ export function showsCard(plot: Plot | undefined, myId: string): plot is Plot {
 
 /** 칭찬·비난을 지금 누를 수 있는지: 자라는 중이고 30분이 지났거나 모름 */
 function canVote(s: PlotSituation) {
-  return !!s.crop && s.now < ripeAt(s.plot, s.crop) && !(s.voteNext !== null && s.voteNext > s.now);
+  return !!s.crop && !s.wanted && s.now < ripeAt(s.plot, s.crop) && !(s.voteNext !== null && s.voteNext > s.now);
 }
 
 /** 든 씨앗을 이 칸에 심을 수 있는지 */
@@ -284,6 +286,8 @@ export class FarmField {
   private readonly crops = new Map<number, Phaser.GameObjects.Image>();
   private readonly marks = new Map<number, Phaser.GameObjects.Image>();
   private nextCheck = 0;
+  /** 칸이 바뀔 때마다 는다 */
+  version = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -299,12 +303,14 @@ export class FarmField {
 
   upsert(plot: Plot) {
     this.plots.set(key(plot.x, plot.y), plot);
+    this.version++;
     this.draw(plot, Date.now());
   }
 
   remove(x: number, y: number) {
     const k = key(x, y);
     this.plots.delete(k);
+    this.version++;
     this.clearCell(k);
   }
 

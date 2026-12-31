@@ -21,6 +21,8 @@ export interface Trail {
   journey?: JourneyStep;
   /** 찾아가는 부탁의 곳. 사람이나 이야기면 없다 */
   place?: QuestPlace;
+  /** 하러 가던 일(errand.ts errandKey). 지나는 맵에서 다른 일로 바뀌지 않게 한다 */
+  kept?: string;
   /** 걸어서 닿지 않는 작업장이라 노동청 직원에게 간다 */
   desk?: boolean;
   /** 한 번이라도 걸었다. 끝낸 부탁의 다음 일은 눌러야 걷는다 */

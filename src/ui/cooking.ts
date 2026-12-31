@@ -53,11 +53,11 @@ export class CookWindow {
     cookBook.onChange(() => this.paint());
   }
 
-  open(place: CookPlace, food?: string) {
+  open(place: CookPlace, food?: string, amount = 1) {
     if (this.modal || anyModalOpen()) return;
     this.place = place;
     this.picked = food ?? null;
-    this.amount = 1;
+    this.amount = amount;
     this.message = '';
     const modal = new Modal(this.root, 'cook-window', place === 'campfire' ? '굽기' : '요리').help('cooking');
     this.modal = modal;

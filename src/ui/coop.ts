@@ -32,6 +32,7 @@ export class CoopWindow extends PurchaseWindow {
   private readonly fieldLine: HTMLElement;
   private myField: Plot[] = [];
   private readonly cropList: HTMLElement;
+  private readonly seedRows = new Map<string, HTMLElement>();
   private readonly sellButton: HTMLButtonElement;
   private myPlots = 0;
 
@@ -61,6 +62,7 @@ export class CoopWindow extends PurchaseWindow {
     for (const crop of economy.crops) {
       if (isRegionCrop(crop.id)) continue;
       const row = element('shop-stat', seedList);
+      this.seedRows.set(crop.id, row);
       const icon = element('shop-tool-icon', row, 'img') as HTMLImageElement;
       icon.src = paintItem(`seed_${crop.id}` as SeedId).toDataURL();
       icon.alt = '';
@@ -135,6 +137,22 @@ export class CoopWindow extends PurchaseWindow {
     void this.refreshLand();
   }
 
+  /** 씨앗을 사러 왔다: 그 줄들에 테두리를 두른다. 창을 닫으면 없어진다 */
+  want(crops: readonly string[] = []) {
+    let first = true;
+    for (const [id, row] of this.seedRows) {
+      const on = crops.includes(id);
+      row.classList.toggle('quest-place', on);
+      if (on && first) row.scrollIntoView({ block: 'center' });
+      if (on) first = false;
+    }
+  }
+
+  override close() {
+    super.close();
+    this.want();
+  }
+
   private async refreshLand() {
     const plots = await this.actions.loadFarm();
     if (!plots) return;
@@ -187,7 +205,7 @@ export class CoopWindow extends PurchaseWindow {
    * 땅 사고팔기 지도(2026-11-16부터 게임과 같은 마름모 농장, src/ui/landMap.ts). 빈 땅을 골라 사거나 내 땅을 골라 판다.
    * 누르면 한 칸, 끌면 두 칸을 모서리로 하는 격자 네모를 고른다. 작물이나 블록이 있는 내 땅, 남의 땅, 길은 건너뛴다.
    */
-  private async openLandMap() {
+  async openLandMap() {
     const [plots, blocks] = await Promise.all([this.actions.loadFarm(), this.actions.loadBlocks()]);
     if (!plots || !blocks) return;
     const modal = new Modal(this.hostRoot, 'land-map', '농장 땅').help('landMap');

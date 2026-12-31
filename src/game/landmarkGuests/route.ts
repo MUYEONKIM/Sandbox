@@ -1,7 +1,5 @@
 import { guestTasks, guestTodos, type Hand } from '../../net/landmarkEvents';
 import type { JourneyStep } from '../../net/guestJourney';
-import { isMapId, MAPS, type WorkId } from '../maps';
-import type { QuestPlace } from '../questPlaces';
 
 export function guestName(person: { id: string; hand?: Hand }) {
   const value = 'guestName' in person ? person.guestName
@@ -14,17 +12,6 @@ export function progress(step: JourneyStep) {
 }
 
 export const missingGoal = (step: JourneyStep) => step.goals.find(g => g.have < g.count);
-
-/** 일감이 있는 곳만 부탁과 같은 안내를 쓴다. 입구까지 가는 걸음은 따로 둔다. */
-export function journeyWork(step: JourneyStep): QuestPlace | undefined {
-  const goal = missingGoal(step);
-  const target = goal?.target;
-  if (!target || target.gate || !isMapId(target.map) || (goal.kind !== 'stash' && goal.kind !== 'fish')) return;
-  const { map } = target;
-  const work = MAPS[map].work ? map as WorkId : undefined;
-  if (!work && goal.kind !== 'fish') return;
-  return { map, name: MAPS[map].name, work, fish: goal.kind === 'fish' ? true : undefined };
-}
 
 export function destination(step: JourneyStep, walking?: JourneyStep) {
   if (walking?.id === step.id && step.kind === 'walk' && step.end) return step.end;
