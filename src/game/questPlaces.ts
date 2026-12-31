@@ -10,6 +10,8 @@ export interface QuestPlace {
   map: MapId;
   /** 걸어서 이어지지 않으면 노동청 창에서 고르는 작업장 */
   work?: WorkId;
+  /** 물고기: 자원이 아니라 낚싯대를 던져 잡는다 */
+  fish?: true;
   /** 원정: 그 맵의 돌문 앞까지 */
   trip?: true;
 }
@@ -36,7 +38,7 @@ function placeOf({ kind, id = '', what, map, label }: Goal, economy: Economy): Q
   }
   if (kind !== 'item') return undefined;
   if (what === 'crop') return at('farm');
-  if (what === 'fish') return Object.hasOwn(FISH_MAPS, id) ? at(FISH_MAPS[id]) : at('fishing', 'fishing');
+  if (what === 'fish') return { ...(Object.hasOwn(FISH_MAPS, id) ? at(FISH_MAPS[id]) : at('fishing', 'fishing')), fish: true };
   if (what === 'food') return at(cookBook.foods.find((food) => food.id === id)?.station === 'campfire' ? 'campfire' : 'kitchen');
   if (what === 'goods') {
     const yard = goodsKind(id);
@@ -46,8 +48,11 @@ function placeOf({ kind, id = '', what, map, label }: Goal, economy: Economy): Q
   return work && at(work, work);
 }
 
-/** 아직 안 한 첫째 목표의 곳. 다 했거나 정해진 곳이 없으면 없다 */
+/** 아직 안 한 첫째 목표. 다 했으면 없다 */
+export const questGoal = (quest: Entry) => (quest.ready ? undefined : quest.goals.find((g) => g.have < g.count));
+
+/** 첫째 목표를 하러 가는 곳. 다 했거나 정해진 곳이 없으면 없다 */
 export function questPlace(quest: Entry, economy: Economy) {
-  const goal = quest.ready ? undefined : quest.goals.find((g) => g.have < g.count);
+  const goal = questGoal(quest);
   return goal && placeOf(goal, economy);
 }
