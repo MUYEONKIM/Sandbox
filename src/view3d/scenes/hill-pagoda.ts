@@ -148,7 +148,7 @@ export function build(kit: Kit) {
     m.visible = false;
     scene.add(m);
     const side = i % 2 ? 1 : -1;
-    return { m, beat, size, bank, side, wait: .1 + i * .54, from: new V(side * (.35 + rand() * .8), -2.8 - rand(), -7 - rand() * 3), go: 0, pace: .16 + rand() * .03, big: 1.65 + rand() * .4, flap: rand() * 6 };
+    return { m, beat, size, bank, side, wait: .12 + i * .84, from: new V(.64 + side * (.42 + rand() * .15), .8, -9 - rand() * 2), go: 0, pace: .084 + rand() * .008, big: .8 + rand() * .16, flap: rand() * 6 };
   });
   const leaves = place.motes(70, new V(18, 12, 16), { at: new V(0, 0, -8), color: dark ? 0x7ea0a8 : 0xa9cf6a, alpha: .85, size: .09, sway: 1.1, speed: new V(.7, -.5, .1) });
 
@@ -236,8 +236,9 @@ export function build(kit: Kit) {
         c.m.visible = k > 0 && k < 1.1;
         if (!c.m.visible) continue;
         const turn = k * 2.2;
-        c.m.position.set(c.from.x - c.side * Math.sin(turn) * 2.8, c.from.y + 9 * smooth(0, .83, k) + k * 4, c.from.z - k * 6);
-        c.size.value = c.big;
+        // 종과 오른쪽 기둥 사이의 하늘을 따라 두 줄로 오른다.
+        c.m.position.set(c.from.x + Math.sin(turn) * .18, c.from.y + k * (5.1 + k * 7), c.from.z - k * 5);
+        c.size.value = c.big * Math.min(1, k * 14);
         c.flap += dt * (k < .5 ? 8.5 : 4.6 + 2 * Math.sin(k * 9));
         c.beat.value = c.flap;
         c.bank.value = -c.side * Math.cos(turn) * .32;
