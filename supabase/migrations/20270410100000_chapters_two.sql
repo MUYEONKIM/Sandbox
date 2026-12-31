@@ -31,17 +31,57 @@ begin
  if level>=cap then used:=greatest(0,more-rest); rest:=0; end if;
 end $$;
 
--- 상한을 셈하던 네 곳을 같은 함수로. 본문이 생각한 것과 다르면 아무것도 바꾸지 않고 멈춘다
+-- 빠르기: 챕터는 trek_snapshot에서 나의 마을 힘과 짝만 쓴다. 동료마다의 힘을 셈하지 않고 그 둘만 같은 식으로 낸다
+create or replace function public.chapter_town(uid uuid, roster jsonb)
+returns jsonb language sql stable set search_path='' as $$
+ select jsonb_build_object('me',jsonb_build_object('atk',public.trek_town((g.v->>'atk')::int),'hp',public.trek_town((g.v->>'hp')::int)),
+  'pairs',coalesce(case when public.run_setting('pairs',0)=1 then (
+   select jsonb_agg(jsonb_build_object('id',z.id,'who',array[z.a,z.b],'name',z.name,'need',4,'effect',z.effect,
+    'pct',100+public.run_setting('pair_heart_pct',5)*(
+     greatest(0,(roster->z.a->>'hearts')::int-z.hearts)+greatest(0,(roster->z.b->>'hearts')::int-z.hearts))) order by z.id)
+    from public.content_hero_pairs z
+    where z.enabled and roster ? z.b and roster->z.a->'pairs' @> jsonb_build_array(jsonb_build_object('id',z.id))) end,'[]'))
+ from public.profiles p cross join lateral (select public.hero_grow(p.str,p.def,p.agi,p.luk,p.max_hp,(select max(x.level)::int from public.gear x where x.player=p.id)) v) g
+ where p.id=uid;
+$$;
+-- 싸움에서 하는 말. run_lines와 같은 글을 함께 가는 사람의 것만 모은다
+create or replace function public.chapter_lines(uid uuid, land text, roster jsonb)
+returns jsonb language sql stable set search_path='' as $$
+ with said as materialized (
+  select x.who,x.slot,x.region,jsonb_agg(x.text order by x.id) list from public.content_trip_lines x
+  where x.enabled and roster ? x.who and x.who<>all((select public.guest_hidden(uid))::text[]) group by 1,2,3
+ ), stage as materialized (
+  select g.id,case when coalesce((select b.beaten ? g.id from public.player_plains b where b.player=uid),false) then 'boss_beat'
+   else (array['boss','boss_two','boss_more'])[1+least(2,(select count(*) from public.player_runs r where r.player=uid and r.land=g.id and public.run_fought(r,true)))::int] end slot
+  from public.content_plain_regions g where g.enabled or g.id=land
+ ), boss as materialized (select * from said where slot like 'boss%'),
+ lord as (
+  select distinct on(q.who,q.id) q.who,q.id,q.list from (
+   select b.who,g.id,b.list,b.slot<>g.slot other,false wide from boss b join stage g on g.id=b.region where b.slot in (g.slot,'boss')
+   union all select b.who,g.id,b.list,b.slot<>g.slot,true from boss b cross join stage g where b.region is null and b.slot in (g.slot,'boss')) q
+  order by q.who,q.id,q.other,q.wide
+ )
+ select jsonb_object_agg(q.who,q.slots) from (select p.who,jsonb_object_agg(p.slot,p.list) slots from (
+  select s.who,s.slot||case when s.region='plain' then '' else '_'||s.region end slot,s.list from said s join stage g on g.id=s.region where s.slot not like 'boss%'
+  union all select l.who,'boss_'||l.id,l.list from lord l) p group by p.who) q;
+$$;
+
+-- 상한을 셈하던 네 곳을 같은 함수로, 느린 두 셈을 위의 것으로. 본문이 생각한 것과 다르면 아무것도 바꾸지 않고 멈춘다
 do $patch$
 declare x text[]; pairs text[][]:=array[
  ['chapter_heroes',$a$ select jsonb_object_agg(r.k,public.chapter_level($a$,$a$ with e as materialized (select public.chapter_reach(uid) reach)
  select jsonb_object_agg(r.k,public.chapter_level($a$],
  ['chapter_heroes',$a$'cap',public.chapter_cap(g.grade))$a$,$a$'cap',public.chapter_cap(g.grade,e.reach))$a$],
  ['chapter_heroes',$a$ cross join lateral (select public.chapter_cap_of(r.k,roster) cap) c$a$,$a$ cross join e cross join lateral (select public.chapter_cap_of(r.k,roster,e.reach) cap) c$a$],
- ['chapter_snapshot',$a$snap#>'{bare,me}');$a$,$a$snap#>'{bare,me}'); reach int:=public.chapter_reach(uid);$a$],
+ ['chapter_snapshot',$a$public.trek_snapshot(uid,roster)$a$,$a$public.chapter_town(uid,roster)$a$],
+ ['chapter_snapshot',$a$public.chapter_boost(roster,snap#>'{bare,me}');$a$,$a$public.chapter_boost((select jsonb_object_agg(k,roster->k) from unnest(who) k),snap->'me'); reach int:=public.chapter_reach(uid);$a$],
  ['chapter_snapshot',$a$coalesce(l.xp,0),public.chapter_cap_of(k,roster),$a$,$a$coalesce(l.xp,0),public.chapter_cap_of(k,roster,reach),$a$],
  ['chapter_snapshot',$a$'cap',public.chapter_cap_of(k,roster),$a$,$a$'cap',public.chapter_cap_of(k,roster,reach),$a$],
  ['chapter_feed',$a$public.chapter_cap_of(who,roster)$a$,$a$public.chapter_cap_of(who,roster,public.chapter_reach(uid))$a$],
+ ['chapter_feed',$a$public.trek_snapshot(uid,roster)#>'{bare,me}'$a$,$a$public.chapter_town(uid,roster)->'me'$a$],
+ ['chapter_fork',$a$public.trek_snapshot(uid,roster)#>'{bare,me}'$a$,$a$public.chapter_town(uid,roster)->'me'$a$],
+ ['chapter_open',$a$public.trek_snapshot(uid,roster)#>'{bare,me}'$a$,$a$public.chapter_town(uid,roster)->'me'$a$],
+ ['chapter_open',$a$public.run_lines(uid,coalesce(p.land,'plain'))$a$,$a$public.chapter_lines(uid,coalesce(p.land,'plain'),roster)$a$],
  ['chapter_settle',$a$cap int; kind text$a$,$a$cap int; reach int; kind text$a$],
  -- 군주를 이겨 다음 챕터가 열리면 그 판의 경험치부터 새 상한으로 센다
  ['chapter_settle',$a$ foreach k in array p.team loop
@@ -66,9 +106,9 @@ declare x text[]; pairs text[][]:=array[
  ['chapter_settle',$a$t.moves @> '[{"t":"big"}]')$a$,$a$t.moves @? '$[*] ? (@.t=="big" && @.brk>0)')$a$]];
  name text; was text; def text;
 begin
- foreach name in array array['chapter_heroes','chapter_snapshot','chapter_feed','chapter_settle'] loop
+ foreach name in array array['chapter_heroes','chapter_snapshot','chapter_feed','chapter_fork','chapter_open','chapter_settle'] loop
   select replace(pg_get_functiondef(p.oid),chr(13),'') into strict def from pg_proc p where p.pronamespace='public'::regnamespace and p.proname=name;
-  continue when position('chapter_reach' in def)>0;
+  continue when def ~ 'chapter_(reach|town)';
   foreach x slice 1 in array pairs loop
    continue when x[1]<>name;
    was:=def; def:=replace(def,x[2],x[3]);
@@ -87,7 +127,7 @@ returns text[] language sql set search_path='' as $$
  select array_agg(no||' '||name order by no) from x;
 $$;
 do $$ declare f record; begin
- for f in select p.oid::regprocedure id from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('chapter_reach','chapter_cap','chapter_cap_of','chapter_part') loop
+ for f in select p.oid::regprocedure id from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('chapter_reach','chapter_cap','chapter_cap_of','chapter_part','chapter_town','chapter_lines') loop
   execute format('revoke all on function %s from public, anon, authenticated',f.id);
  end loop;
 end $$;

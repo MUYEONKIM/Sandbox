@@ -1,0 +1,28 @@
+-- 읽기만 한다. 챕터 원정 2부의 SQL 둘을 넣은 뒤 모든 칸이 true여야 한다.
+-- 다른 것은 둘뿐이다: only_before_turn_on은 chapter_part(2,true)를 부르기 전까지만, only_after_turn_on은 부른 뒤에만 true다.
+-- 이 파일을 쓰면 1부의 확인(20270409100000_chapters_check.sql.txt)은 쓰지 않는다. 챕터와 장면의 수가 달라 거기서는 false가 나온다.
+begin read only;
+with e as (select * from public.content_episodes where chapter between 4 and 7 and enabled),
+f as (select p.oid,p.proname,p.pronargs,replace(pg_get_functiondef(p.oid),chr(13),'') def,
+  p.proname in ('chapter_open','chapter_start','chapter_moves','chapter_next','chapter_quit','chapter_done','chapter_feed','chapter_box','chapter_fork','chapter_forks','chapter_story','chapter_told') call
+  from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'chapter\_%')
+select
+ (select count(*) filter(where no in (1,2,3))=3 and count(*) filter(where no between 4 and 7 and part=2 and rich)=4 and count(*) filter(where no>7)=7 from public.content_chapters where no<=3 and enabled or no between 4 and 7 or no>7 and not enabled) as chapters,
+ (select count(*)=4 from public.content_chapters where no between 4 and 7 and not enabled) as only_before_turn_on,
+ (select count(*)=4 from public.content_chapters where no between 4 and 7 and enabled) as only_after_turn_on,
+ (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 1 and 3)='edb23139523e7a5edd9845269ba1b901' as part_one_same,
+ (select md5(string_agg(concat_ws('|',chapter,no,title,line,fights,turns,xp,before,after,known,bg,gift,hints),'/' order by chapter,no)) from public.content_episodes where chapter between 4 and 7)='342a729020ba1392adddbe804f7cc271' as part_two_rows,
+ (select count(*)=40 and bool_and(jsonb_array_length(fights)=case when no>6 then 3 else 2 end) from e) as episodes,
+ (select bool_and(d.id is not null and d.region=c.region) from e join public.content_chapters c on c.no=e.chapter cross join lateral jsonb_array_elements(e.fights) w cross join lateral jsonb_array_elements_text(w->'foes') k left join public.content_trip_foes d on d.id=k) as foes,
+ (select bool_and((known is not null)=(no=10)) from e) as known,
+ (select bool_and(cardinality(hints)=2 and array_position(hints,'') is null) from e where no in (5,10)) as hints,
+ (select count(*)=138 and not bool_or(enabled) from public.content_story_scenes where section='episode') as scenes,
+ (select bool_and(s.id is not null and (s.section='episode' or s.enabled)) from e cross join lateral unnest(e.before||e.after||coalesce(e.known,'{}')) k left join public.content_story_scenes s on s.id=k) as scene_ids,
+ (select count(*)=4 and bool_and(p.hero is not null and g.hero is not null) from public.content_chapters c left join public.content_hero_people p on p.region=c.region left join public.content_chapter_growth g on g.hero=p.hero where c.no between 4 and 7) as mates,
+ (select count(*)=4 from public.content_settings where key ~ '^chapter\.shard_(elite|boss)_[67]$' and enabled) as shards,
+ (select count(*)=5 from f where proname in ('chapter_heroes','chapter_snapshot','chapter_feed','chapter_settle') and def ~ 'chapter_reach' or proname='chapter_cap_of' and pronargs=3) and not exists(select from f where proname='chapter_cap_of' and pronargs=2) as cap_one_place,
+ (select public.chapter_cap(0,10)=20 and public.chapter_cap(0,70)=70 and public.chapter_cap(3,70)=80 and public.chapter_cap(5,140)=140) as cap_values,
+ (select count(*)=4 from f where proname in ('chapter_open','chapter_snapshot','chapter_feed','chapter_fork') and def ~ 'chapter_town' and def !~ 'trek_snapshot|run_lines') as light,
+ (select def ~ '@\.brk>0' from f where proname='chapter_settle') as break_hint,
+ (select count(*) filter(where call)=12 and count(*) filter(where proname='chapter_part')=1 and bool_and(has_function_privilege('authenticated',oid,'execute')=call and not has_function_privilege('anon',oid,'execute')) from f) as grants;
+rollback;

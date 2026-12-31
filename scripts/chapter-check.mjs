@@ -29,8 +29,9 @@ ok('시험판이 꺼짐', psql(`select value from content_settings where key='tr
 
 let book = await rpc('chapter_open()');
 sample.open = book;
-const team = book.team;
-ok('처음 편성 다섯', team.length === 5 && team[0] === 'me', team.join());
+ok('처음 편성 다섯', book.team.length === 5 && book.team[0] === 'me', book.team.join());
+// 챕터의 사람은 아래에서 지웠다가 다시 만나므로 처음부터 있는 여섯과 간다
+const team = ['me', 'barista', 'doctor', 'explorer', 'smith'];
 ok('첫 에피소드', isDeepStrictEqual(book.now, { chapter: 1, no: 1 }) && book.episodes.length === 70 && book.chapters.length === 14);
 ok('모두 레벨 1', Object.values(book.heroes).every((h) => h.level === 1));
 const CAP = { R: 20, SR: 40, SSR: 60, UR: 80, UIR: 110, SPR: 140 };
@@ -105,6 +106,9 @@ console.log('합류', joined.join(' | '));
 ok('감자 수프 셋', soup() === soups + 3, `${soups} → ${soup()}`);
 // 되풀이: 싸우지 않고 그 수만큼 이긴 결과가 바로 온다. 결과를 보기 전에 다시 보내면 같은 판을 돌려준다
 const xpOf = (e) => JSON.parse(psql(`select xp from content_episodes where chapter=${e.chapter} and no=${e.no}`));
+// 이기는 동안 상한에 닿았을 수 있어 레벨을 낮추고 센다. 끝나면 되돌린다
+const levels = (n) => psql(`update player_hero_levels set level=${n},xp=0 where player='${me}' and hero=any(${arr(team)});`);
+levels(60);
 let left = 30, plays = 0;
 while (left > 0) {
   const c = 1 + (plays % 3), n = 1 + (plays * 3) % 10, call = `chapter_start(${c},${n},${arr(team)},true,${left <= 5 ? 1 : 5})`, times = left <= 5 ? 1 : 5;
@@ -118,13 +122,14 @@ while (left > 0) {
   if (used !== 30 - left) ok('쓴 되풀이', false, `${used} ${30 - left}`);
   await rpc(`chapter_done('${run.id}')`);
 }
+levels(level);
 ok('하루 서른 번', left === 0 && plays === 10, `${left} ${plays}`);
 await refuse('오늘은 끝', `chapter_start(1,1,${arr(team)},true,1)`, 'no more today');
 // 상자, 먹이기, 갈래
 const box = await rpc('chapter_box(1,10)'); ok('상자', !!box.gear && box.box.got); await refuse('상자를 다시', 'chapter_box(1,10)', 'bad box');
 sample.box = box;
-psql(`insert into food_stock(player,food,count) values('${me}','potato_soup',5) on conflict(player,food) do update set count=5; insert into player_hero_levels(player,hero,level) values('${me}','barista',9) on conflict(player,hero) do update set level=9,xp=0,meals=0;`);
-const low = 'barista';
+psql(`insert into food_stock(player,food,count) values('${me}','potato_soup',5) on conflict(player,food) do update set count=5; insert into player_hero_levels(player,hero,level) values('${me}','chef',9) on conflict(player,hero) do update set level=9,xp=0,meals=0;`);
+const low = 'chef';
 const fed = await rpc(`chapter_feed('${low}','potato_soup',2)`); sample.fed = fed; ok('먹이기', fed.food.count === 3 && fed.gain.now.level * 1e6 + fed.gain.now.xp > fed.gain.was.level * 1e6 + fed.gain.was.xp && fed.hero.meals === 2);
 await refuse('하루 세 끼', `chapter_feed('${low}','potato_soup',2)`, 'full today');
 await refuse('없는 요리', `chapter_feed('${low}','st_hotteok',1)`, 'bad food');
