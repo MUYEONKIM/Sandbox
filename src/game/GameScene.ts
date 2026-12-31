@@ -1755,6 +1755,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       if (!host.alive() || anyModalOpen()) return;
       const done = await playJourney(host, step, this.escort?.id === step.id);
       if (!host.alive() || !done) return;
+      if (done.speaker) {
+        this.storyContacts.add(done.speaker);
+        try { localStorage.setItem(this.contactKey(done.speaker), '1'); } catch { /* 이번 접속 동안 기억한다. */ }
+      }
       const next = guestTasks.journeys.find(s => s.id === step.id);
       this.nextAct = next ? undefined : guestTasks.lines.find(line => !lines.includes(line) && readTask(line));
       await this.eventRoom?.refresh();
@@ -12396,7 +12400,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.hud.toast(`+${goldText(earned)}`);
       void this.economy.refreshDiscountsAgain();
     });
-    const { lines, asked } = this.opening(id, !!intro || !!favor, () => [this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow(), !start.first && this.sharedQuest(id))]);
+    const { lines, asked } = this.opening(id, !!intro || !!favor, () => [this.npcs.dialogLine(npc.spec.id, start.points, start.firstToday, this.serverNow(), this.metInStory(id) || (!start.first && this.sharedQuest(id)))]);
     this.keys.releaseDirections();
     handle = openNpcTalk(root, {
       title: npc.spec.name,
@@ -12431,6 +12435,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     });
     this.npcTalk = handle;
     this.talkingNpc = npc;
+  }
+
+  private readonly storyContacts = new Set<string>();
+
+  private contactKey(id: string) {
+    return `guest-talk-${this.session.profile.id}-${id}`;
+  }
+
+  private metInStory(id: string) {
+    if (this.storyContacts.has(id)) return true;
+    try { return localStorage.getItem(this.contactKey(id)) === '1'; } catch { return false; }
   }
 
   /** 그 사람이 나온 부탁을 하는 중이거나 끝냈다 */
