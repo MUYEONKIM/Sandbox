@@ -98,7 +98,8 @@ export function build(kit: Kit) {
   }
   const lamps = [[34, 5.4], [108, -5.6], [222, 5.6], [284, -6], [404, 6], [478, -7.5]].map(([s, x]) => ({ at: point(s, x).add(new V(0, -.1, 0)), h: 3.4, flip: x > 0 }));
   // 굵은 줄기의 잘린 위쪽은 큰 소나무의 가지로 덮는다
-  for (const t of trunks) pines.push({ at: t.at.clone().add(new V(0, 4.2, 0)), h: 17 });
+  // 같은 자리에 세우면 두 그림이 한 면에 겹쳐 줄무늬가 생긴다: 썰매가 오는 쪽(+z)으로 조금 앞에 둔다
+  for (const t of trunks) pines.push({ at: t.at.clone().add(new V(0, 4.2, .5)), h: 17 });
   place.crowd('snow-pine', pines, { sway: .05 });
   place.crowd('snow-bent', bent, { sway: .03 });
   place.crowd('snow-rock', rocks);
