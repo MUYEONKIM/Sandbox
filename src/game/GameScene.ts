@@ -1571,6 +1571,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
             closed: result => { unhook(); resolve(result); },
           });
           const unhook = closeOnBack(() => modal.close());
+          // 확대한 그림이 뒤에 남아 있다: 지문에서는 그림만, 말하는 줄에서는 그림을 물리고 사람을 세운다(heartScene.css)
+          if (background) modal.box.classList.add('act-after');
           const figure = modal.box.querySelector<HTMLElement>('.vn-char');
           if (figure) figure.style.opacity = String(guest.clear / 100);
         });

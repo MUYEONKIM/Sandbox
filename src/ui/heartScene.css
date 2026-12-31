@@ -96,3 +96,8 @@
     animation-timing-function: step-end;
   }
 }
+
+/* 손을 댄 다음의 이야기(GameScene meetGuest): 지문에서는 확대한 그림만, 말하는 줄에서는 그림을 어둡게 물리고 사람만 세운다 */
+.act-after .vn-bg { transition:filter .3s }
+.act-after:not(:has(> .hs-aside)) .vn-bg { filter:brightness(.32) blur(3px) }
+.act-after:has(> .hs-aside) .vn-char { visibility:hidden }
