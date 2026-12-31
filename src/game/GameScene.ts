@@ -10992,6 +10992,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
           openHeartReplay(root, scene, {
             camp: true,
             skip: true,
+            late: true,
             me: this.session.profile.nickname,
             slot: scene.slot === 'any' ? heartBook.slotNow() : scene.slot,
             portraitOf: chapterPortrait,

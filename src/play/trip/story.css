@@ -77,6 +77,13 @@
   18%, 75% { opacity: 1; }
 }
 
+/* 챕터 원정의 이야기: 제목은 얼굴을 가리지 않는 곳에(넓은 화면은 왼쪽 위, 휴대폰은 가슴 아래). 글의 끝은 다음 표시의 자리를 비운다 */
+.ch-tale .hs-title { left: 34px; transform: none; }
+.ch-tale .vn-text::after { content: ''; display: inline-block; width: 1.6em; }
+@media (max-width: 699px) {
+  .ch-tale .hs-title { left: 50%; top: 60%; transform: translateX(-50%); }
+}
+
 /* 지나간 이야기 */
 #app:has(.vn-log) { z-index: 3; }
 .vn-log {

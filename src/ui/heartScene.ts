@@ -129,6 +129,8 @@ export interface HeartPlayOptions {
   brisk?: boolean;
   /** [건너뛰기]만 둔다(눌러서 넘기는 원정 이야기) */
   skip?: boolean;
+  /** 처음 말하는 줄까지 배경만 보인다: 지문에서 뒤에 오는 사람이 미리 서 있지 않는다(챕터 원정) */
+  late?: boolean;
   /** 내 닉네임 */
   me: string;
   /** 장면의 때(배경 색) */
@@ -171,14 +173,14 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     if (found) screen.setBackdrop(found.url, found.tint ?? 'transparent');
   };
 
-  let speaker = scene.npc;
+  let speaker = o.late ? '' : scene.npc;
   screen.clear();
   screen.setWaiting(false);
   screen.setMood(null);
   /** 둘의 장면이면 두 사람이 나란히 선다. 그림의 이름은 장면의 제목이다 */
   const both = o.camp ? duoOf(script) : null;
   const duo = both ? createDuo(box, both, scene.title, o.portraitOf) : null;
-  screen.setPortrait(duo ? undefined : o.portraitOf(speaker));
+  screen.setPortrait(duo || !speaker ? undefined : o.portraitOf(speaker));
   if (scene.backdrop) setBackdrop(scene.backdrop);
   // 장면 제목이 화면 위쪽에 잠깐 떴다 사라진다
   const title = element('hs-title', box);
@@ -356,14 +358,14 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     app.dataset.at = 'camp';
     const main = element('', app, 'main');
     main.id = 'screen';
-    box = element('talk one hs-replay', main, 'section');
+    box = element(`talk one hs-replay${o.late ? ' ch-tale' : ''}`, main, 'section');
     shell.root.append(style, app);
   } else box.parentElement!.classList.add('vn-talk-layer');
   const screen = createVnScreen(root, box, {
     dot: o.dot,
     backdrop: o.backdrop,
     tint: o.tint,
-    portrait: shell && duoOf(scene.script) ? undefined : o.portraitOf(scene.npc),
+    portrait: o.late || (shell && duoOf(scene.script)) ? undefined : o.portraitOf(scene.npc),
     ...(shell
       ? { camp: { logButton: shell.button('기록', '기록'), skipButton: o.skip ? shell.button('건너뛰기', '건너뛰기') : undefined } }
       : { cover: o.cover, still: o.still }),
