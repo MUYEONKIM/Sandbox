@@ -170,11 +170,25 @@ export function build(kit: Kit) {
   place.grab(tug, { down() { held = 1; whistle(); }, up() { held = 0; } });
   const rumble = place.noise('lowpass', 130, .8), air = place.noise('bandpass', 800, .5), hiss = place.noise('highpass', 1900), hoof = place.noise('bandpass', 210, 2);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(v: number, o = 0) { time = v * loop; goal = open = o; stopAt = v > .5 && v < .62 ? 0 : 70; }, whistle, gallop(v: number) { gallop = 16 - v; run = v; } } });
+  // 스스로 줄을 당긴다: 줄이 먼저 내려오고 기적이 운다
+  let self = -1;
+  const mark = new V();
   return {
+    guide: {
+      verb: '기적 줄 당기기',
+      spot: () => held ? null : tug.getWorldPosition(mark),
+      act() { place.touch(); held = 1; self = 0; },
+    },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
       time = (time + dt) % loop;
+      if (self >= 0) {
+        const before = self;
+        self += dt;
+        if (before < .4 && self >= .4) whistle();
+        if (self > 1.2) { self = -1; held = 0; }
+      }
       const p = time / loop;
       const water = smooth(.2, .28, p) * (1 - smooth(.92, .99, p)), dark = smooth(.62, .74, p) * (1 - smooth(.88, .99, p));
       const near = smooth(.47, .52, p) * (1 - smooth(.6, .66, p)), speed = (13 - 8.2 * near) * kit.motion;

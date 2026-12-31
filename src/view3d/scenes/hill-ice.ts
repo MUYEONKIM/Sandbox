@@ -72,7 +72,7 @@ export function build(kit: Kit) {
     card.rotation.set(0, a, lean, 'YXZ');
     card.material.uniforms.tint.value.set(.86, .96, 1.12);
     const mark = place.glow(0x9fe4ff, h * .8, around(a, wall - .35, y));
-    return { card, mark, at: around(a, wall, y), y, lit: 0, seen: 0, found: false, lean };
+    return { card, mark, at: around(a, wall, y), a, y, lit: 0, seen: 0, found: false, lean };
   });
   // 얼음 뒤의 어둠
   const back = new Solid();
@@ -131,7 +131,16 @@ export function build(kit: Kit) {
   });
   const air = place.noise('lowpass', 240, .5), flameSound = place.noise('bandpass', 800, 2);
   if (import.meta.env.DEV) Object.assign(kit.layer, { hill: { set(x: number, y: number, yaw = kit.yaw) { finger.set(x, y); kit.yaw = yaw; }, get found() { return things.filter(o => o.found).length; } } });
+  // 지금 보는 쪽에서 가장 가까운 것. 스스로 비출 때는 그리로 등불과 고개를 옮긴다
+  const nearest = () => things.reduce((best, o) => Math.abs(o.a - kit.yaw) + Math.abs(o.y - eye) * .3 < Math.abs(best.a - kit.yaw) + Math.abs(best.y - eye) * .3 ? o : best);
+  let self = -1, aim = things[0], yawFrom = 0;
+  const from = new Vector2(), ahead = new V();
   return {
+    guide: {
+      verb: '등불 비추기',
+      spot: () => place.holding ? null : nearest().at,
+      act() { place.touch(); aim = nearest(); from.copy(finger); yawFrom = kit.yaw; self = 0; },
+    },
     update(_: number, dt: number) {
       place.update(dt);
       const t = u.time.value;
@@ -140,9 +149,18 @@ export function build(kit: Kit) {
       if (place.holding) {
         const edge = Math.max(0, Math.abs(finger.x) - .5) * 2;
         kit.yaw -= Math.sign(finger.x) * edge * 1.15 * dt;
+      } else if (self >= 0) {
+        self += dt;
+        kit.yaw = yawFrom + (aim.a - yawFrom) * smooth(0, 1.2, self);
       } else if (!place.touched) { finger.set((camera.aspect < .85 ? -.1 : -.42) + Math.sin(t * .5) * .16, .02 + Math.sin(t * .37) * .14); }
       place.look([-1.5, 1.5], [-.3, .3], 66, 50);
       camera.updateMatrixWorld();
+      if (self >= 0) {
+        ahead.copy(aim.at).project(camera);
+        const k = smooth(0, 1.2, self);
+        finger.set(from.x + (ahead.x - from.x) * k, from.y + (ahead.y - from.y) * k);
+        if (self > 3 || place.holding) self = -1;
+      }
       to.set(finger.x, finger.y, .5).unproject(camera).sub(camera.position).normalize();
       const flat = Math.max(.35, Math.hypot(to.x, to.z));
       hold.copy(to).multiplyScalar(1.3).add(camera.position);
