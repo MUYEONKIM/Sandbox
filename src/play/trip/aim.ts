@@ -107,7 +107,8 @@ export function shelter(R: TripRun, ids: readonly string[], act: (id: string) =>
   const best = bestOf(R, ids.map((id) => [id]), act)?.[0];
   if (!best) return;
   const rules = { ...R.rules, items: [] };
-  return botAfter(rules, R.s, [act(best)], 14) >= botAfter(rules, R.s, [], 14) ? best : undefined;
+  // 방패를 먼저 정하면 남은 갈래가 줄어 같은 수로는 방패가 실제보다 좋아 보인다. 지키지 않는 쪽을 세 배 더 이어 본다
+  return botAfter(rules, R.s, [act(best)], 14) >= botAfter(rules, R.s, [], 42) ? best : undefined;
 }
 function bestOf(R: TripRun, all: readonly string[][], act: (id: string) => string): string[] | null {
   if (all.length < 2) return all[0] ?? null;
