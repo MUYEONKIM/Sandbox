@@ -117,6 +117,10 @@ export class EventRoom {
     return { x: spot.x + ROOM_AT, y: spot.y + ROOM_AT, foot: { x: spot.stand[0] + ROOM_AT, y: spot.stand[1] + ROOM_AT } };
   }
 
+  journeyPerson(step: JourneyStep) {
+    return this.host.journey()?.line === step.line ? this.walker?.press() : undefined;
+  }
+
   async showJourney() {
     const step = this.host.journey();
     const spot = step && this.journeySpot(step.place.stand ?? step.place.spot);

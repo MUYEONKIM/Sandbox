@@ -1782,7 +1782,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     }
     const spot = this.eventRoom?.journeySpot(target.spot);
     const npc = target.npc && this.npcs.all.find(n => n.spec.id === target.npc || talkId(n.spec.id) === target.npc);
-    const point = spot ?? (npc ? npc.spec : target);
+    const person = spot && step.kind !== 'hand' && step.kind !== 'view' && this.eventRoom?.journeyPerson(step);
+    const point = person || spot || (npc ? npc.spec : target);
     const { x, y } = point;
     if (x === undefined || y === undefined) return;
     const here = { x, y };
@@ -1933,6 +1934,10 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const journey = guestTasks.journeys.find(s => s.line === line);
     if (journey) {
       this.journey = journey.id;
+      if (isRunMap(this.mapId)) {
+        if (destination(journey, this.escort).gate !== 'trip') this.askHillReturn(line);
+        return;
+      }
       void this.eventRoom?.showJourney();
       return this.startTrail({ key: line, name: journeyText(journey), journey });
     }
@@ -8552,13 +8557,21 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
    * 언덕 맵 [귀환하기](2026-12-22): 확인 창 뒤 시작마을로 간다. 서는 칸은 뒷산에서 걸어 돌아왔을 때와 같은 뒷산 길목 앞(arrivalFor, (49, 3))이다.
    * 창을 연 사이에 맵을 옮겼거나 쓰러졌으면 가지 않는다.
    */
-  private askHillReturn() {
+  private returningTo?: string;
+
+  private askHillReturn(journey?: string) {
     const ready = () => isHillMap(this.mapId) && !this.traveling && !this.down && !this.advBusy;
     if (!ready() || anyModalOpen()) return;
     // 갈림길에서는 돌아가면 그 판이 끝난다(2026-12-29 사용자 "귀환하기 하면 그 판은 끝인것이다")
     const { road } = this;
     if (road?.going) {
-      confirmHillReturn(document.getElementById('hud')!, () => ready() && void road.quit(), '이번 판을 끝낼까요?');
+      confirmHillReturn(document.getElementById('hud')!, () => {
+        if (!ready()) return;
+        this.returningTo = journey;
+        void road.quit().finally(() => {
+          if (!this.traveling) this.returningTo = undefined;
+        });
+      }, '이번 판을 끝낼까요?');
       return;
     }
     confirmHillReturn(document.getElementById('hud')!, () => {
@@ -9088,6 +9101,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
       this.traveling = false;
       onArrive?.();
+      const line = this.returningTo;
+      this.returningTo = undefined;
+      if (line && to === DEFAULT_MAP && guestTasks.journeys.some(s => s.line === line)) this.aimStory(line);
     };
     // 주방 안 소품 그림은 처음 들어갈 때 읽는다(2026-12-24). 화면이 어두워지는 동안 읽고, 덜 읽혔으면 다 읽은 뒤에 들어간다.
     if (to === DEFAULT_MAP && !this.textures.exists(this.fieldTextureKey(savedTurn(to)))) prepareVillageField();
