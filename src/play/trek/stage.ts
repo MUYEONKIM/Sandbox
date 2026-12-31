@@ -1,6 +1,5 @@
 import { TripError } from '../../net/trip';
 import type { TrekView } from '../../net/trek';
-import { sound } from '../../sound/engine';
 import type { TripRun } from '../trip/run';
 import type { TripShell } from '../trip/shell';
 import type { TripKit } from '../trip/kit';
@@ -67,4 +66,3 @@ export function pageOf(at: string, html: string, cls = '') {
 export const click = (el: ParentNode, q: string, run: (b: HTMLButtonElement) => void) => {
   for (const b of el.querySelectorAll<HTMLButtonElement>(q)) b.addEventListener('click', () => run(b));
 };
-export const tapSound = () => sound.play('ui_click');
