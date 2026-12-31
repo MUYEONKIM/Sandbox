@@ -2,6 +2,7 @@ import type { Hunt } from '../../game/landmarkGuests/route';
 import type { HeartScene } from '../../net/heartScene';
 import { TripError } from '../../net/trip';
 import { sound } from '../../sound/engine';
+import { readyBackdrop } from '../../ui/heartScene';
 import { watchHelp } from '../../ui/help';
 import { chapterHelp } from '../../ui/helpText';
 import { Modal } from '../../ui/modal';
@@ -212,7 +213,9 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   async function tell(scene: HeartScene) {
     telling = true;
     try {
-      return await host.tell(scene);
+      // 배경을 받은 뒤에 연다: 어두운 바탕에서 글이 먼저 나오다 그림으로 바뀌지 않는다
+      await readyBackdrop(scene, scene.slot === 'any' ? 'day' : scene.slot);
+      return modal.isOpen ? await host.tell(scene) : null;
     } finally {
       telling = false;
     }
