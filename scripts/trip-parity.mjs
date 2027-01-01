@@ -16,6 +16,7 @@
 //   아직 넣지 않은 SQL로 보려면 PLAIN_SQL=<파일>(begin·commit 없는 것). 되돌리는 트랜잭션 안에서만 쓴다
 // 조각 번호가 다르면 다른 판을 돌린다. 1,000판 이상은 나눠 함께 돌린다: for i in 1 2 3 4; do node scripts/trip-parity.mjs 300 $i & done; wait
 // 내용 표(content_trip_*)나 규칙을 고치면 둘 다 다시 돌린다.
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -37,13 +38,14 @@ const psql = (input) => {
   if (out.status !== 0) throw new Error(out.stderr || out.error?.message);
   return out.stdout.trim();
 };
-const mode = ['trek', 'rates', 'plain', 'balance', 'grade'].includes(process.argv[2]) ? process.argv[2] : '';
+// node scripts/trip-parity.mjs previews 600 11,12,13,14  장비와 특성을 바꾸며 예고와 실제 사건, 서버의 상태를 함께 본다.
+const mode = ['previews', 'trek', 'rates', 'plain', 'balance', 'grade'].includes(process.argv[2]) ? process.argv[2] : '';
 const setup = process.env.PLAIN_SQL ? readFileSync(process.env.PLAIN_SQL, 'utf8') : '';
 /** 되돌리는 트랜잭션 안에서 묻는다 */
 const ask = (sql) => psql(`begin;\nset client_min_messages = error;\n${setup}\n${sql}\nrollback;`).split('\n').filter((l) => l.startsWith('{') || l.startsWith('['));
 let R = JSON.parse(psql('select public.trip_rules();'));
 const rates = mode === 'rates';
-let r0 = 20261226 + 7919 * +(process.argv[mode ? 4 : 3] ?? 1);
+let r0 = 20261226 + 7919 * +(process.argv[mode === 'previews' ? 5 : mode ? 4 : 3] ?? 1);
 const rand = () => (r0 = (r0 * 16807) % 2147483647) / 2147483647;
 const int = (n) => Math.floor(rand() * n);
 const one = (list) => list[int(list.length)];
@@ -174,7 +176,141 @@ function oneFight(spot, how, bags, items) {
   return fightOut(plainStart(spot, spot.step, party, 1 + int(2147483645), heroes, bag, items ? Object.fromEntries(R.items.map((it) => [it.id, it.n])) : {}), how);
 }
 
-if (mode === 'trek') {
+if (mode === 'previews') {
+  // 챕터 전투에서 매 차례 마지막으로 쓴 스킬의 예고와 적 차례의 사건, 서버의 차례 뒤 상태를 모두 견준다.
+  const { load, keysOf, made, episodes, rulesOf } = await import('./chapter-sim.mjs');
+  const lands = (process.argv[4] ?? '11,12,13,14').split(',').map(Number);
+  const n = +(process.argv[3] ?? 600);
+  process.env.ME = process.env.GRADE = '5';
+  load(lands.flatMap((c) => keysOf(0, c * 10, c)));
+  const mates = Object.keys(made.get(keysOf(0, lands[0] * 10, lands[0])[0]).heroes).filter((id) => id !== 'me').sort();
+  // 같은 장비라도 1단계, 둘째 효과가 열리는 2단계, 마지막 5단계를 바꿔 낀다. 수치는 gear_rules에서 읽는다.
+  const pieces = JSON.parse(ask(`with items as (
+    select c.id,c.slot,l.level,jsonb_object_agg(k.code,jsonb_build_object('id',c.id,'strength',l.strength,'level',l.level,
+      'wide',l.level=5 and k.pos=1 and jsonb_array_length(c.effects)=2)) filter(where k.code is not null) effects
+    from public.content_run_gear c cross join public.content_gear_levels l
+    left join lateral jsonb_array_elements_text(c.effects) with ordinality k(code,pos)
+      on k.pos=1 or k.pos=2 and l.level>=2 or k.pos=3 and l.level=5
+    where l.level in (1,2,5) group by c.id,c.slot,l.level
+  ) select jsonb_agg(jsonb_build_object('slot',slot,'id',id,'level',level,'gear',public.gear_rules('{}',
+    jsonb_build_object('me',jsonb_build_object('atk',1000,'hp',1000),'loadout',jsonb_build_object('me',
+      jsonb_build_object('gear',jsonb_build_object('effects',coalesce(effects,'{}'))))))#>'{gear,me}') order by id,level) from items;`)[0]);
+  const slots = ['weapon', 'coat', 'accessory'].map((slot) => pieces.filter((g) => g.slot === slot));
+  const checkServer = (rows) => {
+    const result = ask(`create temp table replays (v jsonb) on commit drop;
+copy replays from stdin;
+${rows.map((x) => JSON.stringify(x).replaceAll('\\', '\\\\')).join('\n')}
+\\.
+select jsonb_build_array(v->'index',i) from replays cross join lateral generate_series(0,jsonb_array_length(v->'moves')-1) i
+ where public.trip_play(v->'rules',v->'states'->i,array(select jsonb_array_elements_text(v->'moves'->i))) is distinct from v->'states'->(i+1);`);
+    assert.deepEqual(result, [], '서버와 달라진 판·차례');
+  };
+  for (const c of lands) {
+    const list = episodes.filter((e) => e.chapter === c);
+    const worn = new Set(), seen = new Set(), counts = {};
+    const rows = [];
+    let turns = 0;
+    for (let i = 0; i < n; i++) {
+      const e = list[i % list.length], step = int(e.fights.length), f = e.fights[step];
+      const ids = ['me', mates[i % mates.length], one(mates.filter((id) => id !== mates[i % mates.length]))];
+      const levels = Object.fromEntries(ids.map((id) => [id, c * 10]));
+      R = rulesOf(0, levels, e);
+      for (const [j, id] of ids.entries()) {
+        seen.add(id);
+        const gear = R.gear[id] = {};
+        for (const slot of slots) if (slot.length) {
+          const g = slot[(3 * i + j) % slot.length];
+          worn.add(g.id + ':' + g.level);
+          Object.assign(gear, g.gear);
+        }
+      }
+      const s = plainStart({ kind: R.steps[step].always[0], foes: f.foes, power: R.steps[step].early }, step, ids.slice(1), 1 + int(2147483645), {}, R.gifts.map((g) => g.id), {});
+      // 적과 우리가 모두 조금 다친 판도 둔다. 체력이 가득 차면 흡혈 사건이 오지 않는다.
+      for (const p of [...s.party, ...s.fight.foes]) p.hp = Math.ceil(p.hp * (0.4 + rand() * 0.6));
+      const row = { index: i, rules: R, states: [copy(s)], moves: [] };
+      for (let t = 0; t < 6 && s.phase === 'fight'; t++) {
+        const batch = [];
+        for (let j = 0; j < 3 && s.phase === 'fight'; j++) {
+          const move = one(skills(s));
+          if (!move || (j && rand() < 0.2)) break;
+          const [, id, at] = move.split(':');
+          const sip = T.tripSipsBy(R, s, id, at), heat = T.tripHeats(R, s, id, at), brand = T.tripBrands(R, s, id, at);
+          const echo = T.tripEchoes(R, s, id, at), stars = T.tripLights(R, s, id);
+          const links = T.tripLinks(R, s, id, at);
+          const ev = tripPlay(R, s, move);
+          batch.push(move);
+          if (sip) assert.deepEqual(sip, T.tripSips(R, s));
+          if (heat?.sure) assert.deepEqual(heat, { ...T.tripHeat(R, s), sure: true });
+          if (brand?.sure && s.phase === 'fight') {
+            const after = copy(s);
+            tripPlay(R, after, 't');
+            if (after.phase === 'fight') assert.equal(brand.who, after.fight.brand ?? null);
+          }
+          if (echo && tripSkill(R, s, id).to !== 'random') assert.deepEqual(echo, T.tripEcho(R, s).last);
+          // 마지막 적이 먼저 쓰러지면 별을 켜지 않고 이긴다.
+          if (stars && s.phase === 'fight') assert.equal(stars.at, ev.find((x) => x.e === 'star')?.at);
+          if (links && tripSkill(R, s, id).to !== 'random') assert.deepEqual(links.shine, ev.filter((x) => x.e === 'shine').map((x) => ({ i: x.i, n: x.n + x.block })));
+        }
+        if (s.phase === 'fight') {
+          const sip = T.tripSips(R, s), scale = T.tripScale(R, s), heat = T.tripHeat(R, s), brand = T.tripBrand(R, s);
+          const sand = T.tripSand(R, s), press = T.tripPress(R, s), echo = T.tripEcho(R, s), sky = T.tripSky(R, s), storm = T.tripStorm(R, s);
+          const hp = new Map(s.party.map((p) => [p.id, p.hp]));
+          const events = tripPlay(R, s, 't');
+          const next = s.phase === 'fight' ? s.fight : null;
+          for (const x of events) counts[x.e] = (counts[x.e] ?? 0) + 1;
+          batch.push('t');
+          turns++;
+          if (sip) {
+            let lost = 0;
+            for (const a of events) {
+              if (a.e === 'hurt') {
+                lost += hp.get(a.who) - a.hp;
+                hp.set(a.who, a.hp);
+              } else if (a.e === 'bloom' && a.bud) hp.set(a.who, hp.get(a.who) + a.n);
+            }
+            assert.equal(sip.reduce((sum, x) => sum + x.lost, 0), lost);
+            for (const x of sip) assert.equal(x.n, events.find((a) => a.e === 'sip' && a.i === x.i)?.n ?? 0);
+          }
+          if (scale) assert.equal(scale.next, next?.scale ?? null);
+          if (brand && next) assert.equal(brand.next, next.brand ?? null);
+          if (heat) {
+            assert.equal(heat.next, next?.heat ?? null);
+            const at = events.findIndex((x) => x.e === 'erupt');
+            assert.equal(heat.erupts, at >= 0);
+            if (heat.erupts) {
+              const damage = (kind) => events.slice(at).filter((x) => x.e === kind).map(({ e, ...rest }) => rest);
+              assert.deepEqual(heat.party, damage('hurt'));
+              assert.deepEqual(heat.foes, damage('blast'));
+            }
+          }
+          if (sand) {
+            assert.deepEqual(sand.next, next ? s.party.filter((h) => h.sunk).map((h) => h.id) : []);
+            assert.deepEqual(sand.bury, events.filter((a) => a.e === 'bury').map(({ i, who }) => ({ i, who })));
+          }
+          if (press && next) assert.equal(press.deep, next.press);
+          if (echo) {
+            const ring = events.find((a) => a.e === 'echo');
+            assert.deepEqual(echo.last?.foes, ring?.foes);
+            assert.deepEqual(echo.last?.to, ring?.to);
+          }
+          const crash = events.find((x) => x.e === 'crash'), bolt = events.find((x) => x.e === 'bounce' || x.e === 'bolt');
+          if (crash) assert.equal(sky.comet.n, crash.n);
+          if (bolt) {
+            const def = R.heroes[bolt.who].def ?? 100;
+            assert.equal(storm.bolt.who, bolt.who);
+            assert.equal(bolt.n + bolt.block, bolt.e === 'bounce' ? storm.bolt.back : Math.round(storm.bolt.n * 100 / def));
+          }
+        }
+        row.states.push(copy(s));
+        row.moves.push(batch);
+      }
+      rows.push(row);
+      if (rows.length === 80 || i + 1 === n) checkServer(rows.splice(0));
+    }
+    console.log(c, '판', n, '차례', turns, '장비·단계', worn.size, '/', pieces.length, '사람', seen.size, '사건', JSON.stringify(counts));
+    if (3 * n >= Math.max(...slots.map((slot) => slot.length))) assert.equal(worn.size, pieces.length);
+  }
+} else if (mode === 'trek') {
   // 가상의 장비와 필살기가 있는 빈 자리도 검증한다. 모든 변경은 마지막에 원복한다.
   const count = +(process.argv[3] ?? 60);
   const fixtures = ask(`

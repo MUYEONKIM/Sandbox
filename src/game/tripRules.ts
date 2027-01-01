@@ -745,12 +745,20 @@ export function tripSips(r: TripRules, s: TripState) {
   let now: (typeof foes)[number] | undefined;
   for (const e of tripPlay(r, c, 't')) {
     if (e.e === 'swing' || e.e === 'drink') now = foes.find((x) => x.i === e.i);
-    else if (e.e === 'hurt' && now) {
-      now.lost += hp.get(e.who)! - e.hp;
+    else if (e.e === 'hurt') {
+      if (now) now.lost += Math.min(hp.get(e.who)!, e.n);
       hp.set(e.who, e.hp);
-    } else if (e.e === 'sip') now!.n = e.n;
-    // 그 공격에 딸린 일이 끝나면(다음 적, 불, 새 차례) 더 세지 않는다
-    else if (!['down', 'bind', 'sap', 'poison', 'wet'].includes(e.e)) now = undefined;
+    } else if (e.e === 'bloom' && e.bud) {
+      // 맞은 뒤 바로 회복하면 다음 타격은 그만큼 회복한 체력에서 시작한다.
+      hp.set(e.who, hp.get(e.who)! + e.n);
+    } else if (e.e === 'sip') {
+      const foe = foes.find((x) => x.i === e.i);
+      if (foe) foe.n = e.n;
+      now = undefined;
+    } else if (now && (('i' in e && e.i !== now.i) || e.e === 'balk' || e.e === 'bolt' || e.e === 'crash' || e.e === 'erupt' || e.e === 'burned' || e.e === 'turn')) {
+      // 체력이 가득 차면 sip이 없다. 장비와 특성은 한 공격의 타격 사이에도 끼므로 공격이 끝날 때만 놓는다.
+      now = undefined;
+    }
   }
   for (const x of foes) x.full = pct(x.lost, x.big ? (r.cfg.drink ?? rate) : rate);
   return foes;
