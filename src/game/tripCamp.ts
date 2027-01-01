@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { assetUrl } from '../assetUrl';
 import { ensureSprites, spriteViews, type SpriteName } from '../art/sprites';
 import { depthOf, gridToWorld, viewTurn } from '../iso';
 import { heartBook } from '../net/heartScene';
@@ -19,6 +20,20 @@ import type { Tile } from './world';
  * 시작마을의 원정대 야영지(2026-12-28): 모험하기 길가의 돌문과 천막, 지도 탁자, 짐수레, 모닥불. 서버 설정(trip.on)이 켜져 있을 때만
  * GameScene.raiseTripGate가 맵에 들어온 뒤에 이 파일과 그림을 읽어 세운다. 자리는 모두 시작마을 칸이고, 그림은 앞이 +y를 본다.
  */
+
+/** 원정 창의 코드를 처음 읽는 동안에도 창 안의 모닥불을 먼저 보인다. */
+export function waitForTrip(parent: HTMLElement) {
+  const url = (name: string) => `url(${assetUrl(`${import.meta.env.BASE_URL}sprites/trip/${name}.webp`)})`;
+  const hold = document.createElement('div');
+  hold.setAttribute('role', 'status');
+  hold.setAttribute('aria-label', '동료 원정');
+  hold.style.cssText = `position:absolute;inset:0;z-index:50;display:grid;place-items:center;pointer-events:auto;background:linear-gradient(#0f0b0a80,#0f0b0a80),${url('bg-camp-ruin')} center/cover #0f0b0a`;
+  const fire = document.createElement('i');
+  fire.style.cssText = `width:clamp(64px,14vh,120px);aspect-ratio:1;background:linear-gradient(#ffe9a6,#ffb347 40%,#f0641c 78%,#c8341b);mask:${url('way-marks')} 0 100%/300% 200% no-repeat`;
+  hold.append(fire);
+  parent.append(hold);
+  return hold;
+}
 
 /** 여러 칸을 차지하는 것(왼쪽 위 칸과 크기). pass는 지나갈 수 있는 칸 */
 const PROPS: readonly (Building & { pass?: Tile })[] = [

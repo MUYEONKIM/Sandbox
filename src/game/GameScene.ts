@@ -10784,13 +10784,17 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const run = () => {
       if (coming) return;
       coming = true;
+      const hold = camp.waitForTrip(document.getElementById('hud')!);
       void this.readyPlain()
         .then(async (plain) => {
           // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
           const road = this.readyRoad().then((r) => r.gate());
           if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(camp.CAMP_SPOTS[0]);
         })
-        .finally(() => (coming = false));
+        .finally(() => {
+          hold.remove();
+          coming = false;
+        });
     };
     for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
     this.campGate = { world, open: run };

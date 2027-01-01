@@ -101,3 +101,9 @@
 .act-after .vn-bg { transition:filter .3s }
 .act-after:not(:has(> .hs-aside)) .vn-bg { filter:brightness(.32) blur(3px) }
 .act-after:has(> .hs-aside) .vn-char { visibility:hidden }
+#hud .vn-talk .hs-options { align-items: center; }
+#hud .vn-talk .hs-options .vn-choice,
+#hud .vn-talk .hs-options .vn-choice:active:not(:disabled) {
+  width: fit-content;
+  max-width: 100%;
+}

@@ -126,6 +126,10 @@ export class Saga {
   }
   private adopt(run: ChapterRun | null, rules?: TripRules | null) {
     this.run = run;
+    if (run?.end?.rise) {
+      this.skills = null;
+      this.branches.delete('me');
+    }
     if (rules) this.rules = rules;
     this.front = [...(run?.front ?? [])];
   }
@@ -135,6 +139,7 @@ export class Saga {
     if (this.closed || !book) return;
     this.book = book;
     this.adopt(book.run, book.rules);
+    if (!this.episode(this.at)) this.at = { ...book.now };
     const mine = this.team.filter((id) => book.heroes[id]);
     if (mine.length < 2) this.team = [...book.team];
   }
@@ -162,22 +167,23 @@ export class Saga {
   }
   /** 그만두는 중에는 저절로도 수를 두지 않는다 */
   leaving = false;
-  /** 하던 전투를 멈추고 둔 수를 다 보낸 뒤에 그만둔다. 그 수로 에피소드가 끝났으면 그만두지 않고 false(결과를 본다) */
-  async quit(): Promise<boolean> {
+  /** 싸움은 창이 멈춰 두었다. 마지막 수까지 서버가 받기 전에는 재전송을 끊지 않는다. */
+  async quit(): Promise<'quit' | 'end' | 'pending'> {
     const { id, stage } = this.r;
     if (stage === 'fight' && this.fighting) {
       const { trip, run, shut } = this.fighting;
+      await trip.flush();
+      if (trip.pending) await trip.flush();
+      if (trip.pending) return 'pending';
       trip.close();
-      await trip.flush();
-      await trip.flush();
       shut();
       const ended = run();
       if (ended) this.adopt(ended);
-      if (ended?.stage === 'end') return false;
+      if (ended?.stage === 'end') return 'end';
     }
     const got = await this.send(() => chapterQuit(id));
     this.adopt(got.run, got.rules);
-    return true;
+    return got.run.status === 'quit' ? 'quit' : 'end';
   }
   /** 막 이긴 것까지 센 부탁의 수가 왔다 */
   counted: Promise<unknown> = Promise.resolve();
@@ -240,13 +246,9 @@ export class Saga {
     }));
   }
 
-  /** 막 군주를 이겨 나의 등급이 올랐으면 새로 열린 기술들. 떠날 때의 등급은 판의 규칙에 있다 */
-  async learned(): Promise<HeroBook['moves'][string][]> {
-    const was = this.rules?.heroes.me.level;
-    this.skills = null;
-    const book = await this.moves();
-    if (!book || was === undefined) return [];
-    return Object.values(book.moves).filter((m) => m.hero === 'me' && m.grade > was && m.grade <= book.roster.me.level).sort((a, b) => a.pos - b.pos);
+  /** 이긴 때의 결과를 그대로 쓴다. 다른 판에서 오른 등급은 섞이지 않는다. */
+  learned() {
+    return this.run?.end?.rise?.moves ?? [];
   }
 
   /** 기술 넷을 바꾼다. 먼저 바뀐 모습으로 두고, 거절되면 되돌린다 */

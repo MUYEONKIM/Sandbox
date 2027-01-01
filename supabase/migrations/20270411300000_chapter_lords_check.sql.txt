@@ -17,5 +17,7 @@ select
  (select coalesce(bool_and((m.heroes#>>'{me,level}')::int=(select max(g.grade) from public.content_hero_ranks g where g.wins<=l.n)),true) from mine m join lords l using(id)) as my_grade_by_lords,
  (select coalesce(bool_and(t.heroes ? k),true) from mine m join team t using(id) cross join lateral jsonb_object_keys(m.heroes) k
    where exists(select from public.content_hero_moves v where v.hero=k and v.forks is not null)) as everyone_with_forks_listed,
- (select coalesce(bool_and(exists(select from public.content_hero_moves v where v.hero=k and v.forks is not null)),true) from team t cross join lateral jsonb_object_keys(t.heroes) k) as nobody_else_listed;
+ (select coalesce(bool_and(exists(select from public.content_hero_moves v where v.hero=k and v.forks is not null)),true) from team t cross join lateral jsonb_object_keys(t.heroes) k) as nobody_else_listed,
+ (select level=70 and rest=10 and used=0 from public.chapter_grow(70,10,10,70)) as kept_xp_at_cap,
+ (select prosrc like '%prior_grade%' and prosrc like '%chapter_reach(uid)%' and prosrc like '%chapter_cap_of(k,mine,reach)%' and prosrc like '%''rise'',rise%' from pg_proc where oid='public.chapter_settle(public.player_chapter_runs,integer,integer,integer,integer)'::regprocedure) as boss_rank;
 rollback;
