@@ -851,6 +851,9 @@ const ward = (r: TripRules, p: TripHero, n: number) => {
   const def = r.heroes[p.id]?.def;
   return def ? Math.floor((n * 100 + Math.floor(def / 2)) / def) : n;
 };
+/** 모두를 때릴 때 서 있는 사람 가운데 가장 크게 맞을 수. 한 사람을 노릴 때처럼 방패는 따로 센다. */
+export const tripMost = (r: TripRules, s: TripState, n: number, volt = false) =>
+  tripUp(s).reduce((max, p) => Math.max(max, ward(r, p, zap(r, n, volt && p.wet))), 0);
 /** 그 사람이 받을 피해(번개 공격이면 젖은 것까지) */
 export const tripBlow = (r: TripRules, s: TripState, f: TripFoe, p: TripHero) =>
   ward(r, p, zap(r, tripPower(r, s, f), p.wet && (tripFull(r, f) || r.foes[f.kind].moves[f.move].volt)));

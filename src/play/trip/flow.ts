@@ -56,21 +56,21 @@ export const PACE = {
 
 /** 누른 스킬은 한 사람에 하나씩 둔다. 맨 뒤에 쓸 것은 기력을 먼저 떼어 둔다. */
 export class Orders {
-  private list: { who: string; id: string; end?: boolean }[] = [];
+  private list: { who: string; id: string; end?: boolean; first?: boolean }[] = [];
   get size() {
     return this.list.length;
   }
   /** 담았으면 true, 같은 것을 다시 눌러 거뒀으면 false. 같은 사람의 다른 것은 그 자리에서 바뀐다 */
-  press(who: string, id: string, end = false): boolean {
+  press(who: string, id: string, end = false, first = false): boolean {
     const i = this.list.findIndex((x) => x.who === who);
-    if (this.list[i]?.id === id) {
+    if (!first && this.list[i]?.id === id) {
       this.list.splice(i, 1);
       return false;
     }
-    if (i < 0) this.list.push({ who, id, end });
-    else this.list[i] = { who, id, end };
-    // 맨 뒤에 쓸 것은 늘 줄의 끝이다
-    this.list.sort((a, b) => +!!a.end - +!!b.end);
+    if (i < 0) this.list.push({ who, id, end, first });
+    else this.list[i] = { who, id, end, first };
+    // 비늘을 누른 순서대로 먼저, 평소 예약, 메아리 순이다.
+    this.list.sort((a, b) => +!!a.end - +!!b.end || +!!b.first - +!!a.first);
     return true;
   }
   /** 몇 번째인지(1부터). 없으면 0 */

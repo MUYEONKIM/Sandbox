@@ -12,7 +12,7 @@ export function botActs(r: TripRules, s: TripState): string[] {
 }
 
 /** 판의 좋고 나쁨 */
-function worth(r: TripRules, s: TripState): number {
+export function botWorth(r: TripRules, s: TripState): number {
   if (s.won === false) return -1e4 * (r.cfg.unit ?? 1);
   // 수가 큰 판(챕터 원정)에서도 쓰러짐, 묶임 같은 것의 무게가 같게
   const u = r.cfg.unit ?? 1;
@@ -40,7 +40,7 @@ export function botTurn(r: TripRules, s: TripState, tries = 40, rand: () => numb
       tripPlay(r, t, m);
     }
     if (t.phase === 'fight') tripPlay(r, t, 't');
-    const v = worth(r, t);
+    const v = botWorth(r, t);
     if (v > top) [top, best] = [v, plan];
   }
   return best;
@@ -81,7 +81,7 @@ export function chapterTurn(r: TripRules, s: TripState, rand: () => number = Mat
     if (t.phase === 'fight') tripPlay(r, t, 't');
     // 이번 차례에 쓰러진 사람이 있으면 필살기를 쓴 데 가점을 주지 않는다.
     const fell = t.party.some((p, j) => p.hp <= 0 && s.party[j].hp > 0);
-    const v = worth(r, t) + (fell ? 0 : 10 * used * (r.cfg.unit ?? 1));
+    const v = botWorth(r, t) + (fell ? 0 : 10 * used * (r.cfg.unit ?? 1));
     if (v > top) [top, best] = [v, plan];
   }
   return best;
@@ -101,7 +101,7 @@ export function botAfter(r: TripRules, s: TripState, first: readonly string[], t
     t.seed = 1 + Math.floor(rand() * 2147483645);
     for (let list = botActs(r, t); t.phase === 'fight' && list.length && rand() >= 0.08; list = t.phase === 'fight' ? botActs(r, t) : []) tripPlay(r, t, list[Math.floor(rand() * list.length)]);
     if (t.phase === 'fight') tripPlay(r, t, 't');
-    top = Math.max(top, worth(r, t));
+    top = Math.max(top, botWorth(r, t));
   }
   return top;
 }
@@ -127,7 +127,7 @@ export function botLast(r: TripRules, s: TripState, last: string, tries = 6, ran
     }
     if (t.phase === 'fight') tripPlay(r, t, botNext(r, t, [last]));
     if (t.phase === 'fight' && t.fight!.turn === s.fight!.turn) tripPlay(r, t, 't');
-    const v = worth(r, t);
+    const v = botWorth(r, t);
     if (v > out.value) Object.assign(out, { value: v, plan });
   }
   return out;

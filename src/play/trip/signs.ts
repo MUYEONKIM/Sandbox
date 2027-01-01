@@ -3,6 +3,7 @@
  * 열쇠는 kit.ts의 GLYPH와 같고, 두 번째 칸은 표시 곁에 적힌 수를 받는다. 수가 없는 표시는 빈 글이 온다.
  */
 const each = (n: string) => (n.includes('×') ? `${n.split('×')[0]}씩 ${n.split('×')[1]}번` : `${n}만큼`);
+const all = (n: string) => `모두를 때립니다. 많게는 ${each(n)} 다칩니다.`;
 const SIGNS: Record<string, readonly [string, (n: string) => string]> = {
   // 우리와 적에게 걸린 것
   guard: ['방패', (n) => `피해를 ${n}만큼 먼저 막습니다. 다음 차례에 사라집니다.`],
@@ -25,7 +26,7 @@ const SIGNS: Record<string, readonly [string, (n: string) => string]> = {
   // 적이 이번에 할 일
   hit: ['공격', (n) => `한 사람을 ${each(n)} 때립니다.`],
   big: ['큰 공격', (n) => `한 사람을 ${each(n)} 때립니다.`],
-  all: ['모두 공격', (n) => `모두를 ${each(n)} 때립니다.`],
+  all: ['모두 공격', all],
   brk: ['주황 눈금', () => '때릴 때마다 하나씩 지워집니다. 모두 없애면 휘청하고, 하려던 일이 멈춥니다.'],
   fly: ['날기', () => '피해가 덜 들어갑니다. 깃털만큼 맞히면 떨어집니다.'],
   broken: ['휘청', () => '이번 차례에는 움직이지 못하고, 더 아프게 맞습니다.'],
@@ -48,8 +49,8 @@ const SIGNS: Record<string, readonly [string, (n: string) => string]> = {
   coil: ['몸 말기', () => '다음 차례에는 비늘이 벌어지지 않습니다.'],
   bury: ['파묻기', () => '이 사람은 다음 차례에 발이 빠집니다.'],
   deepen: ['더 깊게', () => '다음 차례의 수압을 더 올립니다.'],
-  discharge: ['방전', (n) => `모두를 ${each(n)} 때립니다.`],
-  comet: ['별 부르기', (n) => `별이 떨어지면 모두 ${each(n)} 다칩니다.`],
+  discharge: ['방전', all],
+  comet: ['별 부르기', (n) => `별이 떨어지면 모두가 많게는 ${each(n)} 다칩니다.`],
   rewind: ['되감기', () => '체력을 차례가 시작될 때로 되돌립니다.'],
   rain: ['비', () => '비를 맞은 사람이 젖습니다.'],
   drum: ['북', (n) => `번개가 ${n.replace('+', '')}만큼 세집니다.`],
@@ -97,6 +98,7 @@ export function signAt(at: Element, plan: (foe: number) => string | null, flow =
     const foe = box.closest<HTMLElement>('.foe')?.dataset.foe;
     const kind = plan(foe === undefined ? -1 : +foe);
     const num = [...box.querySelectorAll('b')].map(text).find((t) => /^[+−]?\d/.test(t)) ?? '';
+    if (kind === 'echo' && box.querySelector('.every')) return ['되풀이', all(num)] as const;
     const it = kind ? line({ key: DOES[kind] ?? kind, n: num }, flow) : undefined;
     // 끊을 눈금이 있는 큰 공격에는 멈추는 길도
     return it && flow && kind === 'big' && box.querySelector('.pips:not(.wing)') ? ([it[0], `${it[1]} 주황 눈금을 모두 없애면 멈춥니다.`] as const) : it;

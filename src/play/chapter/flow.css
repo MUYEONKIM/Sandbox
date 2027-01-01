@@ -43,7 +43,8 @@
 .ch-tip > span:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; color: var(--glow); } .ch-tip b { font-weight: 400; } .ch-tip > span:first-child > b { font-size: 19px; color: #ffd98a; } .ch-tip .w { font-size: 16px; }
 /* 적의 머리 위 예고와 발밑의 이름 사이에 설명과 예약 알림을 둔다. */
 .flow .sign-note, .flow .ch-tip { z-index: 12; bottom: calc(100% + var(--note-lift)); }
-.flow .sign-note { translate: -50% 50%; }
+.flow .sign-note { translate: -50% 50%; background: linear-gradient(90deg, #120b0900, #120b09 5%, #120b09 95%, #120b0900); }
+.flow .sign-note.on { z-index: 22; }
 .flow .hud:has(.ch-tip.on) .sign-note { visibility: hidden; }
 .flow .ch-tip { translate: 0 50%; }
 /* 첫 사람이 뛰어올라도 예측 수가 기력과 겹치지 않도록 기술 칸과 시작을 맞춘다. */
@@ -118,7 +119,6 @@
   .flow:is(.nest, .volcanic, .court, .manor) .foe .in-plan { padding: 4px 7px; }
 }
 /* 금빛 비늘의 칼과 기술 칸의 표시는 동시에 하나만 나온다. */
-.flow:is(.nest, .volcanic, .court, .manor) .sign-note { z-index: 21; }
 .flow .dr-scale { pointer-events: auto; cursor: pointer; z-index: 2; }
 .ch-scale { display: none; }
 .ch-strike .dr-open .ch-scale { display: grid; place-items: center; position: absolute; inset: -4px; font-size: 26px; color: #fff9ce; filter: drop-shadow(0 1px 2px #381200) drop-shadow(0 0 2px #381200); }

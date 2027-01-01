@@ -1,7 +1,7 @@
 import './help.css';
 import { element } from './dom';
 import { sound } from '../sound/engine';
-import { helpOf, type HelpId } from './helpText';
+import { helpOf, type HelpId, type HelpText } from './helpText';
 
 /**
  * 콘텐츠 '?' 단추와 설명 판(2026-12-05, 공유 노트 plan-help-1205.md). 글은 helpText.ts 한 파일이다.
@@ -11,7 +11,7 @@ import { helpOf, type HelpId } from './helpText';
  */
 
 /** 글 id, 또는 누른 순간의 글 id를 주는 함수(모험 창 탭·인벤토리 큰 탭처럼 지금 보이는 것에 따라 글이 바뀌는 곳). null이면 아무것도 하지 않는다. */
-export type HelpSource = HelpId | (() => HelpId | null);
+export type HelpSource = HelpId | (() => HelpId | { id: HelpId; text: HelpText } | null);
 
 /**
  * 단추 자리(help.css):
@@ -140,10 +140,9 @@ export interface HelpMore {
   run: () => void;
 }
 
-function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement, more?: HelpMore) {
+function open(button: HTMLButtonElement, id: HelpId, anchor: HTMLElement, more?: HelpMore, text = helpOf(id)) {
   const p = ensurePanel();
   for (const close of others) close();
-  const text = helpOf(id);
   titleEl!.textContent = text.title;
   bodyEl!.replaceChildren(
     ...text.lines.map((line) => {
@@ -194,15 +193,16 @@ export function helpButton(parent: HTMLElement, source: HelpSource, { place: at 
   button.addEventListener('click', (e) => {
     // 접힌 제목 줄·창 바깥 누름으로 넘기지 않는다.
     e.stopPropagation();
-    const id = typeof source === 'function' ? source() : source;
-    if (!id) return;
+    const topic = typeof source === 'function' ? source() : source;
+    if (!topic) return;
+    const id = typeof topic === 'string' ? topic : topic.id;
     const target = anchor ?? parent;
     // 같은 단추(다시 그려 새로 만든 같은 자리 단추 포함)를 다시 누르면 닫는다.
     if (panel && !panel.hidden && (shownBy === button || (shownId === id && anchorEl === target))) {
       closeHelp();
       return;
     }
-    open(button, id, target, more);
+    open(button, id, target, more, typeof topic === 'string' ? undefined : topic.text);
   });
   parent.append(button);
   return button;

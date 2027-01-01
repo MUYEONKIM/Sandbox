@@ -91,6 +91,8 @@ export type HelpId =
 export interface HelpText {
   title: string;
   lines: readonly string[];
+  /** 같은 글을 싸움에서 열면 이 차례로 읽는다. */
+  fighting?: readonly string[];
 }
 
 /** 원정의 전투. 걷는 여정과 갈림길의 글이 함께 쓴다 */
@@ -126,13 +128,13 @@ const RULE = {
   echo: '메아리: 차례마다 마지막으로 쓴 명령이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 같은 적에게 가고, 그 적이 쓰러졌으면 체력이 가장 많은 적에게 갑니다. 명령을 쓴 사람의 얼굴에 고리가 남고, 울릴 곳에 숫자가 보입니다. 아이템은 울리지 않습니다.',
   again: '되풀이: 앞 차례에 한 공격을 되풀이하는 적이 있습니다. 같은 사람을 같은 횟수만큼 때리고 피해는 줄어듭니다. 큰 공격을 끊으면 그 공격은 되풀이하지 못합니다.',
   press: '수압: 차례마다 20%씩 올라 100%에서 멈추고, 그만큼 우리와 적의 때림이 모두 커집니다. 다음 차례의 수압을 더 올리는 적이 있습니다. 불, 방패, 회복은 커지지 않습니다.',
-  brand: '낙인: 차례를 마칠 때, 그 차례에 기술로 준 피해의 합이 가장 큰 사람에게 찍힙니다. 다음 차례에는 한 사람을 노리는 적이 모두 그 사람을 노립니다. 불과 아이템은 세지 않고, 합이 같으면 앞사람입니다. 아무도 때리지 않으면 찍히지 않습니다.',
+  brand: '낙인: 차례를 마칠 때 그 차례에 가장 세게 때린 사람에게 찍힙니다. 방패에 막힌 피해도 더합니다. 다음 차례에는 한 사람을 노리는 적이 모두 그 사람을 노립니다. 불과 아이템은 세지 않고, 합이 같으면 앞사람입니다. 아무도 때리지 않으면 찍히지 않습니다.',
   verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
-  sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다.',
-  drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 닳은 체력의 두 배를 되찾습니다. 큰 공격처럼 끊을 수 있습니다.',
-  heat: '열기: 때리는 기술은 한 칸 올리고, 때리지 않는 기술은 한 칸 내립니다. 한 칸마다 양쪽의 공격이 12%씩 세집니다. 적이 모두 움직인 뒤 금이 다 달아올랐으면 땅이 터져 양쪽 모두 최대 체력의 20%를 잃고 열기는 사라집니다. 방패로 막을 수 있습니다.',
+  sip: '흡혈: 적이 할 일에 이번 공격으로 되찾을 체력이 적혀 있습니다.',
+  drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 큰 공격처럼 끊을 수 있습니다.',
+  heat: '열기: 때리는 기술은 한 칸 올리고, 때리지 않는 기술은 한 칸 이상 내립니다. 한 칸마다 양쪽의 공격이 12%씩 세집니다. 적이 모두 움직인 뒤 금이 다 달아올랐으면 땅이 터져 양쪽 모두 최대 체력의 20%를 잃고 열기는 사라집니다. 방패로 막을 수 있습니다.',
   stoke: '불 돋우기: 불씨를 부는 적이 열기를 두 칸 올립니다. 큰 공격처럼 끊을 수 있습니다. 차례가 끝날 때 땅이 터지면 체력 줄의 잿빛 획만큼 더 다칩니다.',
-  scale: '역린: 금빛으로 벌어진 비늘을 때리면 피해가 커집니다. 살아남은 적은 성이 나서 다음 공격이 한 번 세집니다. 성은 겹치지 않으며, 공격을 끊어도 남습니다. 닫힌 비늘이 보이는 적이 다음 차례에 벌어집니다. 혼자 남으면 한 차례씩 쉽니다.',
+  scale: '역린: 금빛으로 벌어진 비늘을 때리면 피해가 커집니다. 살아남은 적은 성이 나서 다음 공격이 한 번 세집니다. 성은 겹치지 않으며, 공격을 끊어도 남습니다. 닫힌 비늘은 다음 내 차례에 벌어집니다. 혼자 남으면 한 차례씩 쉽니다.',
   coil: '몸 말기: 둥글게 감긴 꼬리는 몸을 말겠다는 표시입니다. 적이 몸을 말면 다음 차례에는 어느 적의 비늘도 벌어지지 않습니다.',
   mire: '모래늪: 한 차례 동안 기술을 한 번도 쓰지 않은 사람은 다음 차례에 발이 빠집니다. 빠진 사람의 다음 기술은 기력이 1 더 들고, 한 번 쓰면 빠져나옵니다. 아이템은 기술로 세지 않습니다. 첫 차례에는 빠지지 않습니다.',
   bury: '파묻기: 꺼지는 모래 표식 옆의 사람은 기술을 썼어도 다음 차례에 발이 빠집니다. 피해는 없고, 다른 사람이 앞에 서도 대신하지 못합니다.',
@@ -159,9 +161,8 @@ const crossroad = (...rules: string[]): HelpText => ({
 });
 
 /** 챕터 원정(2026-12-31). 싸움의 줄은 helpOf가 네 기술의 것으로 바꾼다. rules는 고른 챕터의 땅 규칙 */
-const chapter = (...rules: string[]): HelpText => ({
-  title: '동료 원정',
-  lines: [
+const chapter = (...rules: string[]): HelpText => {
+  const map = [
     '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 마지막은 14챕터입니다.',
     '에피소드 하나에 싸움이 둘이고, 일곱째부터는 셋입니다. 체력은 다음 싸움까지 이어지고, 에피소드가 끝나면 모두 찹니다. 쓰러진 사람은 다음 싸움에서 체력의 4분의 1로 일어납니다.',
     '다섯이 함께 갑니다. 앞의 셋이 싸우고 뒤의 둘은 기다립니다. 편성에서도, 싸움과 싸움 사이에서도 두 사람을 차례로 누르면 자리가 바뀝니다.',
@@ -180,13 +181,15 @@ const chapter = (...rules: string[]): HelpText => ({
     '갈림길: 지도에서 길을 골라 가는 원정입니다. 규칙과 보상은 전과 같고, 레벨은 들지 않습니다.',
     '마을 부탁의 사냥은 여기서 이긴 것도 셉니다. 그 몬스터가 나오는 에피소드에 느낌표가 붙습니다.',
     '창을 닫거나 접속이 끊겨도 하던 싸움은 남습니다. 돌문에서 이어 합니다.',
+  ];
+  const fight = [
     '싸움: 스스로 이어집니다. 세 사람이 한 번씩 움직이면 적이 움직이고, 다시 우리 차례입니다. 다음에 움직일 사람의 얼굴에 주황 테가 찹니다. 설명이나 물음이 떠 있으면 멈춥니다.',
     '표시: 싸움에서 적이나 동료 곁의 표시를 누르면 이름과 하는 일이 보입니다.',
     // 챕터에는 물건이 없다
     ...tripFight('').filter((line) => !line.startsWith('아이템:')),
-    ...rules,
-  ],
-});
+  ];
+  return { title: '동료 원정', lines: [...map, ...fight, ...rules], fighting: [...rules, ...fight, ...map] };
+};
 
 export const HELP_TEXT: Record<HelpId, HelpText> = {
   // ── 처음 길잡이와 내 정보 ──
@@ -262,10 +265,10 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
     RULE.again,
   ),
   chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
-  chapterDragon: chapter(`${RULE.scale} 비늘에 칼 표시가 뜨면 눌러서 그 적을 세게 때릴 수 있습니다.`, RULE.coil),
-  chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시가 붙은 스킬을 누르면 한 칸 내립니다.`, RULE.stoke),
+  chapterDragon: chapter(`${RULE.scale} 금빛 비늘을 누르면 그 적에게 가장 센 공격이 먼저 나갑니다. 칼은 지금 때리면 좋다는 표시입니다.`, RULE.coil),
+  chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시가 붙은 스킬을 누르면 열기가 내려갑니다.`, RULE.stoke),
   chapterHell: chapter(RULE.brand, `${RULE.verdict} 판결봉이 붙은 방패를 누르면 낙인 찍힌 사람을 지킵니다.`),
-  chapterCastle: chapter(`${RULE.sip} 적이 할 일에 이번에 되찾을 양이 나옵니다.`, `${RULE.drink} 잔이 붙은 스킬을 누르면 방패로 피해를 줄이거나 공격을 끊습니다.`),
+  chapterCastle: chapter(RULE.sip, `${RULE.drink} 잔이 붙은 스킬을 누르면 방패로 피해를 줄이거나 공격을 끊습니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
@@ -856,9 +859,12 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 /** 갈림길의 글은 지역마다 그 지역의 전투 규칙이 더해진다 */
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
-/** 챕터의 글은 고른 챕터의 땅 규칙이 끝에 붙는다 */
+/** 지도에서는 챕터부터, 싸움에서는 그 땅의 규칙부터 읽는다. */
 const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar', bone: 'chapterBone', cave: 'chapterCave', abyss: 'chapterAbyss', dragon: 'chapterDragon', volcano: 'chapterVolcano', hell: 'chapterHell', castle: 'chapterCastle' };
-export const chapterHelp = (land = ''): HelpId => CHAPTER_HELP[land] ?? 'chapter';
+export function chapterHelp(land = '', fighting = false) {
+  const id = CHAPTER_HELP[land] ?? 'chapter';
+  return fighting ? { id, text: helpOf(id, true) } : id;
+}
 
 /** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
 const FOUR: Readonly<Record<string, readonly string[]>> = {
@@ -917,11 +923,11 @@ const CROSSROADS = [
   '창을 닫거나 접속이 끊겨도 판은 남습니다. 돌문에서 이어 합니다.',
   '지도: 지도 단추를 누르면 챕터 지도로 돌아갑니다. 떠난 뒤에는 갈림길 지도가 열립니다.',
 ];
-export const helpOf = (id: HelpId): HelpText => {
+export const helpOf = (id: HelpId, fighting = false): HelpText => {
   const text = HELP_TEXT[id];
   const ours = id.startsWith('chapter');
   const fours = (lines: readonly string[]) => lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]);
-  if (ours) return { ...text, lines: fours(text.lines).flatMap((line) => {
+  if (ours) return { ...text, lines: fours(fighting && text.fighting ? text.fighting : text.lines).flatMap((line) => {
     const own = Object.keys(FLOW).find((k) => line.startsWith(k));
     return own === '명령:' ? [FLOW[own], AIM] : own ? [FLOW[own]] : [line];
   }) };
