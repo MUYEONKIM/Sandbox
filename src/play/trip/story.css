@@ -107,6 +107,7 @@
   /* 둘의 그림(pair.css의 joint, 6)보다 위 */
   z-index: 7;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   background: var(--ink);
 }
@@ -119,7 +120,7 @@
   padding: calc(16px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
 }
 .vn-log-title { color: var(--honey); font: 400 28px/44px var(--head); }
-.vn-log-list { overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.vn-log-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none; }
 .vn-log-line { margin-top: 20px; font-size: clamp(17px, 2.6vw, 22px); overflow-wrap: anywhere; }
 .vn-log-who { color: var(--honey); }
 .vn-log-mine { text-align: right; }

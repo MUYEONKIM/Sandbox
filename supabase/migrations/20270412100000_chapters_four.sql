@@ -74,3 +74,7 @@ insert into public.content_episodes(chapter,no,title,line,fights,turns,xp,before
  (14,10,'성의 주인','["긴 식탁에 켜진 촛불.", "성의 주인이 자리에서 일어난다."]','[{"foes":["walkarmor","bloodbats"],"atk":90,"hp":42},{"foes":["housekeeper","butler"],"atk":90,"hp":54},{"foes":["vampire"],"atk":118,"hp":84}]',14,4220,'{castle.1,castle.2}','{castle.3,namekeeper.1,home.1,home.2}','{castle.3,e14.10.b,home.1,home.2}','land-castle',array['흡혈귀 군주의 들이켜기는 때려서 주황 눈금을 모두 없애면 끊깁니다.','흡혈귀 군주가 모두를 때리면 우리에게서 닳은 체력을 더한 만큼 되찾습니다. 방패로 막은 만큼은 되찾지 못합니다.']::text[])
 on conflict(chapter,no) do update set title=excluded.title,line=excluded.line,fights=excluded.fights,turns=excluded.turns,xp=excluded.xp,
  before=excluded.before,after=excluded.after,known=excluded.known,bg=excluded.bg,hints=excluded.hints;
+
+-- 갈림길과 챕터에서 함께 읽는 장면. 첫 대사 바로 앞 지문에서 얼굴이 보인다.
+update public.content_story_scenes set script=jsonb_set(script,'{1,세움}','"namekeeper"')
+ where id='namekeeper.1' and script#>>'{1,지문}'='(얼굴이 처음으로 똑똑히 보인다.)' and not (script->1 ? '세움');

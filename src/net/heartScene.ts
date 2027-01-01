@@ -17,6 +17,8 @@ export interface HeartLine {
   글?: string;
   이름표?: string;
   지문?: string;
+  /** 대사를 기다리지 않고 이 지문부터 그림을 보일 사람 */
+  세움?: string;
   표정?: string;
   누가?: string;
   말투별?: Record<string, string>;

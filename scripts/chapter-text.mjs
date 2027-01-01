@@ -17,12 +17,10 @@ update public.content_story_scenes s set backdrop=v.backdrop from (values
 ${placed.map((e) => ` (${q(e.id)},${q(e.backdrop)})`).join(',\n')}
 ) v(id,backdrop) where s.id=v.id and s.section='episode';
 ` : '';
-// 11-1 뒤에서 그대로 이어 읽는 기존 두 장면. 항구가 보이는 첫 줄 뒤에 창고로 들어간다.
-const harbor = scenes.some((e) => e.use?.includes('harbor.1') && e.use.includes('harbor.2')) ? `
--- 11-1 뒤. 첫 지문은 바깥, 둘째 지문부터는 난로가 있는 실내다.
-update public.content_story_scenes set script=jsonb_insert(script,'{1}','{"배경":"kitchen"}')
- where id='harbor.1' and script#>>'{1,지문}' like '(안에는 난로%';
-update public.content_story_scenes set backdrop='kitchen',
+// 11-1 뒤에 이어 읽는 항구의 기존 장면.
+const harbor = scenes.some((e) => e.use?.includes('harbor.2')) ? `
+-- 해솔이 바다에서 건진 편지다.
+update public.content_story_scenes set
  script=jsonb_set(script,'{0,지문}',to_jsonb('(편지 건지는 자 해솔이 건진 편지를 다시 편다. 이번에는 끝까지 읽지 못한다.)'::text))
  where id='harbor.2' and script#>>'{0,지문}' like '(편지 건지는 자 해솔이 성에 보낸 편지를 다시%';
 ` : '';
