@@ -22,6 +22,10 @@ export type HelpId =
   | 'chapterBone'
   | 'chapterCave'
   | 'chapterAbyss'
+  | 'chapterDragon'
+  | 'chapterVolcano'
+  | 'chapterHell'
+  | 'chapterCastle'
   | 'crossroad'
   | 'crossMarsh'
   | 'crossForest'
@@ -124,7 +128,7 @@ const RULE = {
   press: '수압: 차례마다 20%씩 올라 100%에서 멈추고, 그만큼 우리와 적의 때림이 모두 커집니다. 다음 차례의 수압을 더 올리는 적이 있습니다. 불, 방패, 회복은 커지지 않습니다.',
   brand: '낙인: 차례를 마칠 때, 그 차례에 기술로 준 피해의 합이 가장 큰 사람에게 찍힙니다. 다음 차례에는 한 사람을 노리는 적이 모두 그 사람을 노립니다. 불과 아이템은 세지 않고, 합이 같으면 앞사람입니다. 아무도 때리지 않으면 찍히지 않습니다.',
   verdict: '판결: 낙인 찍힌 사람만 치는 센 공격입니다. 다른 사람이 앞에 서도 대신 맞지 못하고, 방패는 막습니다. 큰 공격처럼 끊을 수 있고, 낙인 찍힌 사람이 없으면 빗나갑니다.',
-  sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다. 적의 체력 줄에 이어진 옅은 획과 숫자가 이번 차례에 되찾을 양입니다.',
+  sip: '흡혈: 적의 공격이 끝나면, 그 공격으로 우리에게서 실제로 닳은 체력만큼 그 적이 체력을 되찾습니다. 방패로 막은 만큼은 되찾지 못하고, 불과 독으로 닳은 것은 세지 않습니다.',
   drink: '들이켜기: 잔 표식이 붙은 센 공격입니다. 닳은 체력의 두 배를 되찾습니다. 큰 공격처럼 끊을 수 있습니다.',
   heat: '열기: 때리는 기술은 한 칸 올리고, 때리지 않는 기술은 한 칸 내립니다. 한 칸마다 양쪽의 공격이 12%씩 세집니다. 적이 모두 움직인 뒤 금이 다 달아올랐으면 땅이 터져 양쪽 모두 최대 체력의 20%를 잃고 열기는 사라집니다. 방패로 막을 수 있습니다.',
   stoke: '불 돋우기: 불씨를 부는 적이 열기를 두 칸 올립니다. 큰 공격처럼 끊을 수 있습니다. 차례가 끝날 때 땅이 터지면 체력 줄의 잿빛 획만큼 더 다칩니다.',
@@ -158,7 +162,7 @@ const crossroad = (...rules: string[]): HelpText => ({
 const chapter = (...rules: string[]): HelpText => ({
   title: '동료 원정',
   lines: [
-    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 10챕터까지 있습니다.',
+    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 마지막은 14챕터입니다.',
     '에피소드 하나에 싸움이 둘이고, 일곱째부터는 셋입니다. 체력은 다음 싸움까지 이어지고, 에피소드가 끝나면 모두 찹니다. 쓰러진 사람은 다음 싸움에서 체력의 4분의 1로 일어납니다.',
     '다섯이 함께 갑니다. 앞의 셋이 싸우고 뒤의 둘은 기다립니다. 편성에서도, 싸움과 싸움 사이에서도 두 사람을 차례로 누르면 자리가 바뀝니다.',
     '경험치는 다섯이 똑같이 받습니다. 레벨이 오르면 공격력, 방어력, 체력이 저절로 오릅니다. 내 캐릭터도 같습니다.',
@@ -258,6 +262,10 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
     RULE.again,
   ),
   chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
+  chapterDragon: chapter(`${RULE.scale} 비늘에 칼 표시가 뜨면 눌러서 그 적을 세게 때릴 수 있습니다.`, RULE.coil),
+  chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시가 붙은 스킬을 누르면 한 칸 내립니다.`, RULE.stoke),
+  chapterHell: chapter(RULE.brand, `${RULE.verdict} 판결봉이 붙은 방패를 누르면 낙인 찍힌 사람을 지킵니다.`),
+  chapterCastle: chapter(`${RULE.sip} 적이 할 일에 이번에 되찾을 양이 나옵니다.`, `${RULE.drink} 잔이 붙은 스킬을 누르면 방패로 피해를 줄이거나 공격을 끊습니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
@@ -271,7 +279,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   crossCave: crossroad(RULE.echo, RULE.again),
   crossAbyss: crossroad(RULE.press),
   crossHell: crossroad(RULE.brand, RULE.verdict),
-  crossCastle: crossroad(RULE.sip, RULE.drink),
+  crossCastle: crossroad(`${RULE.sip} 적의 체력 줄에 이어진 옅은 획과 숫자가 이번 차례에 되찾을 양입니다.`, RULE.drink),
   crossDragon: crossroad(RULE.scale, RULE.coil),
   crossVolcano: crossroad(RULE.heat, RULE.stoke),
   crossBone: crossroad(RULE.mire, RULE.bury),
@@ -849,7 +857,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 /** 챕터의 글은 고른 챕터의 땅 규칙이 끝에 붙는다 */
-const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar', bone: 'chapterBone', cave: 'chapterCave', abyss: 'chapterAbyss' };
+const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar', bone: 'chapterBone', cave: 'chapterCave', abyss: 'chapterAbyss', dragon: 'chapterDragon', volcano: 'chapterVolcano', hell: 'chapterHell', castle: 'chapterCastle' };
 export const chapterHelp = (land = ''): HelpId => CHAPTER_HELP[land] ?? 'chapter';
 
 /** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
