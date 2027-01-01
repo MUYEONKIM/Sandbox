@@ -78,10 +78,10 @@ export function matePage(stage: Stage, first?: string): Page {
   const crew = () => skills?.roster[who];
   /** 그 자리에 지금 든 기술 */
   const held = (at: number) => (at < 4 ? crew()?.skills[at] : (crew()?.special ?? Object.values(skills?.moves ?? {}).find((m) => m.hero === who && m.act === 'special')?.id));
-  /** 아직 안 열린 기술의 때. 나는 등급 대신 갈림길에서 이긴 군주의 수로 열린다 */
+  /** 아직 안 열린 기술의 때. 나는 등급 대신 챕터와 갈림길에서 이긴 군주의 수로 열린다 */
   const opens = (grade: number) => {
     const rank = skills!.ranks.find((x) => x.grade === grade);
-    return who === 'me' ? `갈림길 군주 ${rank?.wins ?? 0}명을 이기면 열림` : `${rank?.label ?? ''}에 열림`;
+    return who === 'me' ? `군주 ${rank?.wins ?? 0}명을 이기면 열림` : `${rank?.label ?? ''}에 열림`;
   };
   /** 그 기술의 갈래들과 고른 것 */
   const branch = (id: string): { pos: number; list: ChapterFork[]; now?: ChapterFork } | null => {
@@ -129,7 +129,7 @@ export function matePage(stage: Stage, first?: string): Page {
     const grade = skills?.ranks.find((x) => x.label === h.up!.grade)?.grade;
     const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === grade).sort((a, b) => a.pos - b.pos);
     const best = grade === 5 && Object.values(skills?.moves ?? {}).some((m) => m.hero === who && m.act === 'special' && m.fine);
-    const kind = (act: string) => (act === 'trait' ? '특성' : act === 'special' ? '필살기' : act === 'attack' ? '공격' : act === 'guard' ? '방어' : '스킬');
+    const kind = (act: string) => (act === 'trait' ? '특성' : act === 'special' ? '필살기' : '기술');
     // 지금 챕터의 권장 레벨이 등급의 상한보다 높으면 올려도 상한은 그대로다
     const text = [...(h.up.cap > h.cap ? [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`] : []), '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(best ? ['필살기가 더 세집니다'] : [])];
     return `<span>${h.up.grade}이 되면</span>${text.map((x) => `<span>${x}</span>`).join('')}`;

@@ -240,6 +240,15 @@ export class Saga {
     }));
   }
 
+  /** 막 군주를 이겨 나의 등급이 올랐으면 새로 열린 기술들. 떠날 때의 등급은 판의 규칙에 있다 */
+  async learned(): Promise<HeroBook['moves'][string][]> {
+    const was = this.rules?.heroes.me.level;
+    this.skills = null;
+    const book = await this.moves();
+    if (!book || was === undefined) return [];
+    return Object.values(book.moves).filter((m) => m.hero === 'me' && m.grade > was && m.grade <= book.roster.me.level).sort((a, b) => a.pos - b.pos);
+  }
+
   /** 기술 넷을 바꾼다. 먼저 바뀐 모습으로 두고, 거절되면 되돌린다 */
   async pick(book: HeroBook, who: string, picks: HeroPicks) {
     const was = book.roster;

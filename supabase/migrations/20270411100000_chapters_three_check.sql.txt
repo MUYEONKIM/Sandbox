@@ -19,7 +19,7 @@ select
  (select bool_and(cardinality(hints)=2 and array_position(hints,'') is null) from e where no in (5,10)) as hints,
  (select count(*)=197 and not bool_or(enabled) from public.content_story_scenes where section='episode') as scenes,
  (select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id !~ '^e(8|9|10)\.')='843068353d62a1a2477b0c99d31024ba' as old_scenes_same,
- (select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id ~ '^e(8|9|10)\.')='538f69833d1993de9cbbda9c3250bdcb' as new_scenes,
+ (select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id ~ '^e(8|9|10)\.')='54207a34dfbc933569e7b20cc0975d19' as new_scenes,
  (select after='{ch3.1}' and known is null from public.content_episodes where chapter=8 and no=1) as after_8_1,
  (select after='{letterdiver.1,ch3.2}' and known='{e10.10.b,ch3.2}' from public.content_episodes where chapter=10 and no=10) as after_10_10,
  (select bool_and(s.id is not null and (s.section='episode' or s.enabled)) from e cross join lateral unnest(e.before||e.after||coalesce(e.known,'{}')) k left join public.content_story_scenes s on s.id=k) as scene_ids,

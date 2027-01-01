@@ -1,0 +1,21 @@
+-- 20270411300000_chapter_lords.sql을 넣은 뒤 읽기 전용으로 확인한다. 칸마다 참이면 맞다.
+begin read only;
+with f as (select p.oid::regprocedure::text as sig,p.prosrc,p.provolatile,p.prosecdef,p.proconfig,p.proacl from pg_proc p
+  where p.oid in ('public.hero_list(uuid)'::regprocedure,'public.trek_roster(uuid)'::regprocedure)),
+people as materialized (select id from auth.users where id in (select player from public.player_heroes union select player from public.player_plains union select player from public.player_chapters)),
+mine as materialized (select u.id,public.hero_list(u.id) as heroes from people u),
+lords as materialized (select u.id,count(distinct x.land) as n from people u left join lateral (
+  select jsonb_object_keys(p.beaten) as land from public.player_plains p where p.player=u.id
+  union all select c.region from public.player_chapters q join public.content_chapters c on c.no=q.chapter where q.player=u.id and q.no=10 and q.wins>0) x on true group by u.id),
+team as materialized (select id,public.trek_roster(id) as heroes from people)
+select
+ (select prosrc like '%public.player_chapters x join public.content_chapters%' and prosrc like '%x.no=10 and x.wins>0%' from f where sig='hero_list(uuid)') as chapter_lords_counted,
+ (select prosrc like '%m.hero=k and m.forks is not null%' and prosrc not like '%skills%' from f where sig='trek_roster(uuid)') as roster_by_person,
+ (select count(*)=2 and bool_and(provolatile='s' and not prosecdef and proconfig=array['search_path=""']) from f) as same_kind,
+ (select bool_and(not has_function_privilege(r,sig,'execute')) from f cross join (values('anon'),('authenticated')) z(r)) as closed_to_players,
+ (select array_agg(wins order by grade)=array[0,2,5,7,10,14] from public.content_hero_ranks) as ranks_same,
+ (select coalesce(bool_and((m.heroes#>>'{me,level}')::int=(select max(g.grade) from public.content_hero_ranks g where g.wins<=l.n)),true) from mine m join lords l using(id)) as my_grade_by_lords,
+ (select coalesce(bool_and(t.heroes ? k),true) from mine m join team t using(id) cross join lateral jsonb_object_keys(m.heroes) k
+   where exists(select from public.content_hero_moves v where v.hero=k and v.forks is not null)) as everyone_with_forks_listed,
+ (select coalesce(bool_and(exists(select from public.content_hero_moves v where v.hero=k and v.forks is not null)),true) from team t cross join lateral jsonb_object_keys(t.heroes) k) as nobody_else_listed;
+rollback;

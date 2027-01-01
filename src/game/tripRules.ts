@@ -239,7 +239,7 @@ export interface TripRules {
   /** 첫 쉼터에서 먹은 뒤의 보정(만분율). 최대 체력은 서버가 이미 더했다. */
   lunch?: Record<string, { dmg: number; shield: number }>;
   gear?: Record<string, Record<string, TripGear>>;
-  heroes: Record<string, { name: string; hp: number; /** 방어력(백분율). 적의 공격이 100/def로 준다. 없으면 그대로 */ def?: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
+  heroes: Record<string, { name: string; hp: number; /** 방어력(백분율). 적의 공격이 100/def로 준다. 없으면 그대로 */ def?: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; /** 등급의 번호(0이 R) */ level?: number; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
   /** 데려갈 수 있는 사람(차례대로) */
   crew: string[];
   skills: Record<string, TripSkill>;

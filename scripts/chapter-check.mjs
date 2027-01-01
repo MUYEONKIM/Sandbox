@@ -83,6 +83,10 @@ await refuse('아직 못 볼 이야기', `chapter_story('e1.2.a')`, 'no story');
 const quit = await rpc(`chapter_quit('${start.run.id}')`); ok('그만두기', quit.run.status === 'quit' && quit.run.end.heroes.every((h) => isDeepStrictEqual(h.was, h.now)));
 await refuse('끝난 판의 명령', `chapter_moves('${start.run.fight.run.id}',0,array['t'])`, 'run over');
 let joined = [];
+// 나의 등급: 챕터의 군주만 이긴 사람으로 만든다(갈림길에서 이긴 땅을 비운다)
+psql(`update player_plains set beaten='{}' where player='${me}'`);
+const wins = JSON.parse(psql(`select jsonb_agg(wins order by grade) from content_hero_ranks`)), myGrade = () => +psql(`select hero_list('${me}')#>>'{me,level}'`), want = (n) => wins.findLastIndex((w) => n >= w);
+ok('군주를 이기기 전의 나의 등급', myGrade() === 0);
 // 끝낸 챕터의 사람: 처음 만나거나(레벨이 챕터 × 10), 2는 이미 25라 그대로, 나머지는 함께하지만 낮아서 오른다
 const mates = JSON.parse(psql(`select jsonb_object_agg(c.no,p.hero) from content_chapters c join content_hero_people p on p.region=c.region where c.no<11`));
 const known = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((c) => !fresh.includes(c));
@@ -101,6 +105,7 @@ for (let c = 1; c <= 10; c++) for (let n = 1; n <= 10; n++) {
     const h = JSON.parse(psql(`select jsonb_build_object('level',l.level,'xp',l.xp,'cap',chapter_cap(p.grade,chapter_reach('${me}'))) from player_hero_levels l join player_heroes p using(player,hero) where player='${me}' and hero='${mates[c]}'`)), want = c === 2 ? [25, 7] : [Math.min(h.cap, c * 10), 0];
     ok(`${c}챕터 동료의 레벨`, isDeepStrictEqual([h.level, h.xp], want) && run.end.joined.includes(mates[c]) === fresh.includes(c), `${h.level} ${h.xp}`);
   }
+  if (n === 10) ok(`군주 ${c}명 뒤의 나의 등급`, myGrade() === want(c) && run.end.won, `${myGrade()} ≠ ${want(c)}`);
   ok(`${c}-${n} 닫기`, await rpc(`chapter_done('${run.id}')`) === null && await rpc(`chapter_done('${run.id}')`) === null);
 }
 console.log('합류', joined.join(' | '));
@@ -185,6 +190,27 @@ for (const e of book.episodes) for (const id of [...e.before, ...e.after]) {
   if (/^e/.test(id)) for (const x of talk(t.script)) if (x in book.foes) foes.add(x);
 }
 console.log('말하는 적', foes.size, [...foes].map((x) => book.foes[x]).join(', '));
+// 갈림길에서 이긴 땅과 합쳐 세고, 같은 땅은 한 번만 센다
+{
+  const land = (c) => psql(`select region from content_chapters where no=${c}`), beat = (list) => psql(`insert into player_plains(player,beaten) values('${me}','${JSON.stringify(Object.fromEntries(list.map((x) => [x, 1])))}') on conflict(player) do update set beaten=excluded.beaten`);
+  beat([land(1), land(2)]); ok('같은 땅은 한 번만', myGrade() === want(10));
+  beat([11, 12, 13, 14].map(land)); ok('갈림길의 땅 넷을 더하면', myGrade() === want(14), `${myGrade()}`);
+  psql(`update player_plains set beaten='{}' where player='${me}'`);
+}
+// 갈래가 없는 위쪽 네 기술만 끼운 사람도 떠나고, 싸우고, 갈래를 고른다
+{
+  const who = mates[1], set = JSON.parse(psql(`update player_heroes set grade=5 where player='${me}' and hero='${who}'; select hero_list('${me}')#>'{${who},learned}'`).split('\n').at(-1));
+  const top = JSON.parse(psql(`select jsonb_agg(id order by array_position(array[5,6,8,7],pos)) from content_hero_moves where hero='${who}' and pos between 5 and 8`));
+  ok('위쪽 넷은 갈래가 없음', top.every((id) => set.includes(id)) && psql(`select count(*) from content_hero_moves where id=any(${arr(top)}) and forks is not null`) === '0');
+  const kinds = JSON.parse(psql(`select jsonb_object_agg(id,act) from content_hero_moves where id=any(${arr(top)})`)), picks = [...top.filter((x) => kinds[x] === 'attack'), ...top.filter((x) => kinds[x] === 'skill'), ...top.filter((x) => kinds[x] === 'guard')];
+  await rpc(`hero_equip('${who}',${arr(picks)})`);
+  const seen = await rpc('chapter_open()'); ok('위쪽 넷만 끼운 동료가 목록에 있음', !!seen.heroes[who] && !!(await rpc(`trek_roster('${me}')`).catch(() => JSON.parse(psql(`select trek_roster('${me}')`))))[who]);
+  const { run, first } = await episode(1, 1, ['me', who, ...team.slice(1, 4)]);
+  ok('그 동료와 싸우고 결과까지', isDeepStrictEqual(first.rules.heroes[who].skills, picks) && run.end.heroes.some((h) => h.id === who), JSON.stringify(first.rules.heroes[who]?.skills));
+  await rpc(`chapter_done('${run.id}')`);
+  const f = await rpc(`chapter_forks('${who}')`); ok('그 동료의 갈래', f.skills.length >= 3 && f.skills.every((x) => x.forks.length));
+  book = await rpc('chapter_open()');
+}
 // 상한: 등급이 낮아도 지금 챕터의 권장 레벨까지. 챕터를 꺼도 레벨과 경험치는 그대로다
 ok('상한이 챕터를 따름', Object.values(book.heroes).every((h) => h.cap === Math.max(CAP[h.grade] ?? 0, h.id === 'me' ? h.cap : 100) && h.cap >= 100 && (!h.up || h.up.cap === Math.max(CAP[h.up.grade], 100))), JSON.stringify(Object.values(book.heroes).map((h) => [h.id, h.grade, h.cap, h.up])));
 {

@@ -90,6 +90,20 @@ export function endPage(stage: Stage): Page {
     line.innerHTML = list.map(huntText).join('') + to.map((name) => `<span>${name}에게 가기</span>`).join('');
   };
   guestTasks.addEventListener('change', drawHunt, { signal });
+  /** 군주를 처음 이겨 나의 등급이 올랐으면 새로 열린 기술의 이름 한 줄 */
+  const drawMine = async () => {
+    if (!end.won || again || run.no !== 10 || end.had[0]) return;
+    const list = await saga.learned();
+    if (!list.length || signal.aborted) return;
+    let box = el.querySelector('.ch-loot');
+    if (!box) el.querySelector('.ch-acts')!.prepend((box = Object.assign(document.createElement('div'), { className: 'ch-loot' })));
+    const line = document.createElement('span');
+    line.className = 'ch-new mine';
+    line.innerHTML = `${ink('stroke', 5, '--c:var(--clot)')}<small>나</small>${list.map((m) => `<span><small>새 ${m.act === 'trait' ? '특성' : m.act === 'special' ? '필살기' : '기술'}</small><b>${m.name}</b></span>`).join('')}`;
+    const last = [...box.querySelectorAll('.ch-new')].at(-1);
+    if (last) last.after(line);
+    else box.prepend(line);
+  };
   /** 바로 앞의 이긴 에피소드: 오늘 되풀이할 수 있을 때만 */
   const before = saga.book.episodes.filter((e) => e.wins && (e.chapter < at.chapter || (e.chapter === at.chapter && e.no < at.no))).at(-1);
   const ready = saga.team.find((id) => saga.hero(id));
@@ -200,7 +214,7 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
+    ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), Promise.race([drawMine(), wait(500)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map.size();
       map.aim(run.no);
