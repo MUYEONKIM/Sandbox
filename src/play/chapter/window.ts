@@ -24,7 +24,7 @@ import { endPage } from './end';
 import { matePage } from './mate';
 import { betweenPage } from './between';
 import { fightPage } from './fight';
-import { tellAll } from './story';
+import { finale, tellAll } from './story';
 import { talesPage } from './tales';
 import { teamPage } from './team';
 import { calm, failText, wait, type Page, type Place, type Stage } from './stage';
@@ -83,6 +83,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   shell.above = () => telling || quitAsk?.isOpen === true;
   const leave = shell.button('그만두기', '이번 에피소드 그만두기', askQuit);
   const back = shell.button('지도', '챕터 지도로', () => {
+    if (finale(saga?.run)) return page?.toBook?.();
     sound.play('ui_click');
     // 결과에서는 그 결과를 닫고 지도로 간다
     if (saga?.run?.stage === 'end') {
@@ -149,8 +150,9 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const run = saga!.run;
     const holder = { hold: (_ms: number) => undefined as void };
     const stage: Stage = { saga: saga!, shell, halts, halt, signal: mark.signal, hold: (ms) => holder.hold(ms), ask: (work) => ask(work, mark.signal), next: (p, h) => void show(p, h), say, asked, hunts, tell, crossroads, close: () => modal.close() };
-    // 싸움 앞의 이야기와 이긴 뒤의 이야기는 다음 화면보다 먼저다. 한 번 보인 것은 다시 보이지 않는다
-    const scenes = run?.stage === 'fight' ? run.before : run?.stage === 'end' ? (run.end?.after ?? []) : [];
+    // 집에 돌아가는 이야기는 결과를 본 뒤 지도를 누를 때 시작한다.
+    const ending = finale(run);
+    const scenes = run?.stage === 'fight' ? run.before : run?.stage === 'end' && !ending ? (run.end?.after ?? []) : [];
     const key = `${run?.id}:${run?.stage}`;
     if (scenes.length && told !== key) {
       if (gone) gone.el.inert = true;
@@ -159,7 +161,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
       if (mine !== turn || !modal.isOpen) return;
     }
     // 새로 온 사람의 이름은 만남 장면을 본 뒤에 정해진다
-    if (run?.stage === 'end' && run.end?.joined.some((id) => !saga!.hero(id))) {
+    if (!ending && run?.stage === 'end' && run.end?.joined.some((id) => !saga!.hero(id))) {
       await saga!.reload().catch(() => undefined);
       if (mine !== turn || !modal.isOpen) return;
     }
@@ -270,7 +272,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     unwatch();
     quitAsk?.close();
     ends.abort();
-    if (page?.el.dataset.at === 'ch-end') saga?.seen();
+    if (page?.el.dataset.at === 'ch-end' && !finale(saga?.run)) saga?.seen();
     page?.close?.();
     saga?.close();
     sound.overlay(null);

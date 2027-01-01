@@ -196,6 +196,17 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   /** 둘의 장면이면 두 사람이 나란히 선다. 그림의 이름은 장면의 제목이다 */
   const both = o.camp ? duoOf(script) : null;
   const duo = both ? createDuo(box, both, scene.title, o.portraitOf) : null;
+  const voice = (line: HeartLine) => (line.누가 === '동료' && scene.companion) || line.누가 || scene.npc;
+  if (o.late && !duo) {
+    // 지문이나 선택지를 읽는 동안 다음 화자의 그림을 받아 둔다. 화면에는 첫 대사에서만 세운다.
+    const prepare = (line: HeartLine) => {
+      if (line?.글 || line?.사람별 || line?.말투별) o.portraitOf(voice(line));
+    };
+    for (const line of script) {
+      prepare(line);
+      for (const option of line?.고르기 ?? []) option?.답?.forEach(prepare);
+    }
+  }
   screen.setPortrait(duo || !speaker ? undefined : o.portraitOf(speaker));
   if (scene.backdrop) setBackdrop(scene.backdrop);
   // 장면 제목이 화면 위쪽에 잠깐 떴다 사라진다
@@ -225,7 +236,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     const value = aside ? line.지문 : companion ? companionText(line, companion) : line.글;
     if (typeof value !== 'string' || !value) return true;
     if (!aside) {
-      const who = companion || line.누가 || scene.npc;
+      const who = voice(line);
       if (who !== speaker) {
         speaker = who;
         if (!duo) screen.setPortrait(o.portraitOf(who));
@@ -245,10 +256,11 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     return o.alive();
   };
   /** 고르는 말을 띄우고 고른 것을 준다. 닫히면 풀리지 않는다 */
-  const choose = (options: HeartOption[]) =>
+  const choose = (options: HeartOption[], lasting: boolean) =>
     new Promise<HeartOption>((done) => {
       const list = document.createElement('div');
       list.className = o.camp ? 'vn-choice-list opts' : 'vn-choice-list hs-options';
+      if (o.late && lasting) list.classList.add('hs-kept');
       const ready = performance.now() + 600;
       for (const option of options) {
         const button = element(o.camp ? 'vn-choice ember' : 'vn-choice', list, 'button') as HTMLButtonElement;
@@ -276,7 +288,10 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       continue;
     }
     if (line.지어부르기 === 'namekeeper') {
+      // 마을에서 지은 이름은 바뀌지 않는다. 처음 적을 때는 건너뛰어도 바로 다음 부름을 듣는다.
+      if (o.late && scene.again) continue;
       given = await chooseName(screen, o.place);
+      if (o.late) skipping = false;
       if (!o.alive()) return null;
       picks.이름지기 = given;
       memory.지은이름 = given ? '있음' : '없음';
@@ -288,7 +303,7 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
       if (!options.length) continue;
       const lasting = options.some((option) => option.적기 || option.다음);
       if (skipping && !lasting) continue;
-      const asked = choose(options);
+      const asked = choose(options, lasting);
       const picked = lasting ? await asked : await orSkip(asked);
       if (!o.alive()) return null;
       if (!picked) {
@@ -386,20 +401,20 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     box = element(`talk one hs-replay${o.late ? ' hs-late' : ''}`, main, 'section');
     shell.root.append(style, app);
   } else box.parentElement!.classList.add('vn-talk-layer');
+  const camp = shell ? { logButton: shell.button('기록', '기록'), skipButton: o.skip ? shell.button('건너뛰기', '건너뛰기') : undefined } : null;
   const screen = createVnScreen(root, box, {
     dot: o.dot,
     backdrop: o.backdrop,
     tint: o.tint,
     portrait: o.late || (shell && duoOf(scene.script)) ? undefined : o.portraitOf(scene.npc),
-    ...(shell
-      ? { camp: { logButton: shell.button('기록', '기록'), skipButton: o.skip ? shell.button('건너뛰기', '건너뛰기') : undefined } }
-      : { cover: o.cover, still: o.still }),
+    ...(camp ? { camp } : { cover: o.cover, still: o.still }),
     close: () => modal.close(),
     alive: () => modal.isOpen,
   });
   // 평소 대화처럼 휴대폰 자판이 올라온 동안 보이는 높이를 쓴다.
   const view = scene.script.some((line) => line?.지어부르기) ? window.visualViewport : null;
   const place = () => {
+    if (o.late && camp?.skipButton) camp.skipButton.hidden = !!box.querySelector('.hs-name, .hs-kept');
     const keyboard = view && window.innerHeight - view.height * view.scale > 120 && box.querySelector('.hs-name input:focus');
     screen.place(view && keyboard ? { top: view.offsetTop, height: view.height } : null);
   };

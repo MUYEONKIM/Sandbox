@@ -13,6 +13,7 @@ import { lootHtml, tellGear } from './loot';
 import { chapterMap } from './map';
 import { DEF, figureArt, gauge, goals, huntText, num, push, ratio, short, standing, TO } from './parts';
 import { calm, click, pageOf, wait, type Page, type Stage } from './stage';
+import { finale, tellAll } from './story';
 
 /** 결과가 열린 뒤 누르기를 받기까지. 단추도 그때 나온다 */
 const HOLD_MS = 1300;
@@ -34,6 +35,7 @@ export function endPage(stage: Stage): Page {
   const { saga, shell, signal } = stage;
   const run = saga.r;
   const end = run.end!;
+  const ending = finale(run);
   const at = { chapter: run.chapter, no: run.no };
   const chapter = saga.chapter(run.chapter)!;
   const opened = end.opened.episode;
@@ -68,7 +70,7 @@ export function endPage(stage: Stage): Page {
   if (end.rise?.fine) mine.push('<span><b>필살기 강화</b></span>');
   const news = [
     ...(end.opened.chapter ? [`<span class="ch-new">${ink('stroke', 3, '--c:var(--clot)')}<b>${end.opened.chapter}챕터 ${saga.chapter(end.opened.chapter)?.name ?? ''}</b><small>열림</small></span>`] : []),
-    ...end.joined.map((id) => `<span class="ch-new">${ink('stroke', 4, '--c:var(--clot)')}<b>${saga.name(id) || end.heroes.find((h) => h.id === id)?.name || ''}</b><small>합류</small></span>`),
+    ...(ending ? [] : end.joined).map((id) => `<span class="ch-new">${ink('stroke', 4, '--c:var(--clot)')}<b>${saga.name(id) || end.heroes.find((h) => h.id === id)?.name || ''}</b><small>합류</small></span>`),
     ...(mine.length ? [`<span class="ch-new mine">${ink('stroke', 5, '--c:var(--clot)')}<small>나</small>${mine.join('')}</span>`] : []),
   ].join('');
   // 팀에 없는 사람의 조각과 장비는 아래 한 줄에
@@ -78,7 +80,7 @@ export function endPage(stage: Stage): Page {
   const el = pageOf(
     'ch-end',
     `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${worth ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}<p class="ch-hunt" hidden></p></header>
-    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${!map ? push('to-book red', '지도', 5) : end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
+    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${!map || ending ? push('to-book red', '지도', 5) : end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
   el.classList.toggle('lost', !end.won);
@@ -134,10 +136,21 @@ export function endPage(stage: Stage): Page {
     sound.play('run_take');
     press(b);
     b.classList.add('on');
+    let finished = false;
     if (await stage.ask(async () => {
+      if (ending) {
+        el.classList.add('ch-home');
+        const finishedStory = await tellAll(stage, end.after, async () => {
+          await saga.reload();
+          if (!signal.aborted) await welcome();
+        });
+        if (!finishedStory) return;
+      }
       await saga.done();
       await then();
-    })) return true;
+      finished = true;
+    }) && finished) return true;
+    el.classList.remove('ch-home');
     b.classList.remove('on');
     busy = false;
     return false;
@@ -145,9 +158,10 @@ export function endPage(stage: Stage): Page {
   click(el, '.on-next', async (b) => {
     if (await leave(b, () => void (saga.at = { chapter: go!.chapter, no: go!.no }))) stage.next('book');
   });
-  click(el, '.to-book', async (b) => {
-    if (await leave(b, () => undefined)) stage.next('book');
-  });
+  async function toBook() {
+    if (await leave(el.querySelector<HTMLButtonElement>('.to-book')!, () => undefined)) stage.next('book');
+  }
+  click(el, '.to-book', toBook);
   /** 진 화면의 단추는 나중에 생기므로 그때 다시 붙인다 */
   function bind() {
     click(el, '.raise', async (b) => {
@@ -202,17 +216,22 @@ export function endPage(stage: Stage): Page {
     if (end.heroes.some((h) => h.now.level > h.was.level)) window.setTimeout(() => !signal.aborted && sound.play('trip_star_3'), RISE_MS);
   }
 
+  /** 새로 온 사람은 만남 장면을 본 뒤 이 판에서 한 번만 보인다. */
+  async function welcome() {
+    const met = `${run.id}:joined`;
+    if (end.joined.length && !arrived(met)) await arrival(el, met, end.joined.map((id) => ({ id, name: saga.name(id) || end.heroes.find((h) => h.id === id)?.name || '' })), 0, bookRun({ rules: saga.rules!, words: saga.book.words }));
+  }
+
   return {
     el,
+    toBook: ending ? toBook : undefined,
     ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map?.size();
       map?.aim(run.no);
     },
     async shown() {
-      // 새로 온 사람은 먼저 걸어 들어온다. 닫았다 다시 열어도 한 번만
-      const met = `${run.id}:joined`;
-      if (end.joined.length && !arrived(met)) await arrival(el, met, end.joined.map((id) => ({ id, name: saga.name(id) || end.heroes.find((h) => h.id === id)?.name || '' })), 0, bookRun({ rules: saga.rules!, words: saga.book.words }));
+      if (!ending) await welcome();
       if (signal.aborted) return;
       sound.play(end.won ? 'trip_win' : 'paper');
       stage.hold(HOLD_MS);

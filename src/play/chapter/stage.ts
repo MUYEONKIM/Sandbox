@@ -1,9 +1,15 @@
 import type { Hunt } from '../../game/landmarkGuests/route';
 import type { HeartScene } from '../../net/heartScene';
 import type { TripShell } from '../trip/shell';
+import type { Page as TrekPage } from '../trek/stage';
 import type { At, Saga } from './client';
 
-export { calm, click, failText, pageOf, wait, type Page } from '../trek/stage';
+export { calm, click, failText, pageOf, wait } from '../trek/stage';
+
+export interface Page extends TrekPage {
+  /** 마지막 결과에서는 위쪽 지도도 아래의 큰 지도 단추와 같은 이야기를 연다. */
+  toBook?(): void;
+}
 
 /** 판이 없을 때의 화면 */
 export type Place = 'book' | 'mate' | 'team' | 'tales';
