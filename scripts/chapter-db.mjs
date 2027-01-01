@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { registerHooks } from 'node:module';
 const hooks = registerHooks({ resolve(id, ctx, next) { return next(/^\.\.?\/.*tripRules$/.test(id) ? id + '.ts' : id, ctx); } });
-export const { botTurn, botNext, botActs } = await import('../src/game/tripBot.ts');
+export const { botTurn, chapterTurn, botNext, botActs } = await import('../src/game/tripBot.ts');
 export const { tripNew, tripPlay, tripSkill } = await import('../src/game/tripRules.ts');
 hooks.deregister();
 
