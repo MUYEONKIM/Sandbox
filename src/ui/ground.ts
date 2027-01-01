@@ -9,6 +9,8 @@ import { goldText, type Gold } from '../game/gold';
 
 /** 한 번에 버릴 수 있는 골드. 서버 drop_gold의 amount(integer)와 땅의 골드 칸이 integer라 약 21억이다(2026-11-15 에이전트가 정함). */
 const DROP_MAX = 2_147_483_647;
+/** 큰 단추를 누른 뒤 이만큼(ms) 안의 다음 누름은 이어 누르는 것이다 */
+const SLIP_MS = 1500;
 
 /** 메모 한 장에 쓸 수 있는 글자 수. SQL memos.body와 같다. */
 export const MEMO_MAX = 200;
@@ -64,6 +66,7 @@ export class GroundUi {
     this.hint.addEventListener('click', () => {
       // 눌린 채로 두면 Space(점프)가 이 단추를 다시 누른다.
       this.hint.blur();
+      this.pressed = { box: this.hint.getBoundingClientRect(), at: performance.now() };
       this.onHintClick?.();
     });
     this.look = element('look-hint', root, 'button') as HTMLButtonElement;
@@ -249,6 +252,20 @@ export class GroundUi {
   /** 큰 단추의 화면 네모. 숨었으면 없다 */
   get hintBox() {
     return this.hint.hidden ? undefined : this.hint.getBoundingClientRect();
+  }
+
+  /** 마지막으로 누른 큰 단추의 네모와 그때 */
+  private pressed?: { box: DOMRect; at: number };
+
+  /** 큰 단추를 이어 누르는 중에 단추가 잠깐 숨어 바닥에 닿은 누름인지(문을 지나는 동안). 그 누름은 바닥의 것이 아니다 */
+  slipped(x: number, y: number) {
+    const now = performance.now();
+    const { pressed } = this;
+    if (!pressed || now - pressed.at > SLIP_MS) return false;
+    const { left, right, top, bottom } = pressed.box;
+    if (x < left || x > right || y < top || y > bottom) return false;
+    pressed.at = now;
+    return true;
   }
 
   /** 지금 F로 할 수 있는 일('말걸기 · 요리사', '줍기 · 120G' 같은 말)을 띄운다. null이면 숨긴다. look은 곁에 함께 띄울 작은 단추의 말이다. */

@@ -254,7 +254,7 @@ export function tripMap(root: ShadowRoot, { lands, view, pick, at, visit }: Trip
         if (!l.open) return '';
         const s = spots[i];
         const side = s.flip ? 1 : -1;
-        return `<button type="button" class="tm-go${l === now ? ' now' : ''}" data-i="${i}" aria-label="${l.name}" style="left:${s.px}px;top:${s.py}px;--w:${s.w}px;--side:${side}">${l === now ? `<i class="tm-fire"></i><img class="tm-camp" src="${src('map/camp')}" alt="" draggable="false">` : l.beaten ? `<img class="tm-flag" src="${src('map/flag')}" alt="" draggable="false">` : ''}<b class="nm">${l.name}</b></button>`;
+        return `<button type="button" class="tm-go${l === now ? ' now' : ''}" data-i="${i}" aria-label="${l.name}" style="left:${s.px}px;top:${s.py}px;--w:${s.w}px;--side:${side}">${l === now ? `<i class="tm-fire"></i><img class="tm-camp" src="${src('map/camp')}" alt="" draggable="false">` : l.beaten ? `<img class="tm-flag" src="${src('map/flag')}" alt="" draggable="false">` : ''}<b class="nm">${ink('stroke', 5, '--c:var(--blood)')}<span>${l.name}</span></b></button>`;
       })
       .join('');
     world.innerHTML = `${pictures.join('')}<div class="tm-roads"></div>${fogs.join('')}${marks}`;

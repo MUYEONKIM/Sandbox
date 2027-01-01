@@ -1,100 +1,54 @@
 import '../trek/window.css';
 import './window.css';
-import { botTurn, tripDecided } from '../../game/tripBot';
+import { botTurn } from '../../game/tripBot';
 import { sound } from '../../sound/engine';
-import { footRing, spinRing } from '../trek/ring';
+import { footRing } from '../trek/ring';
 import { autoNext, sparing } from '../trek/auto';
-import { TRIP_AUTO } from '../trip/fight';
-import { guided } from '../trip/guide';
+import { Orders, type FlowHost } from '../trip/flow';
 import { warmRunFight } from '../trip/plain';
 import { runBack } from '../trip/runBack';
 import { tripScreen, type TripScreen } from '../trip/ui';
+import { deedOf } from './deeds';
 import type { Page, Stage } from './stage';
 
-/** 저절로를 켜 두었는지(기기마다). 사람이 둔 그대로 다음 싸움과 강적, 군주까지 이어진다 */
-const KEY = 'chapter-auto';
-const kept = () => {
-  try {
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const keep = (on: boolean) => {
-  try {
-    localStorage.setItem(KEY, on ? '1' : '0');
-  } catch {
-    // 저장소가 막힌 기기에서는 싸움마다 꺼진 채 시작한다
-  }
-};
 /** 한 차례를 짜 보는 횟수. 균형을 잰 보통 봇과 같다 */
 const TRIES = 8;
+const GATHER_MS = 7000;
 
-/** 에피소드의 싸움 하나(2026-12-31). 화면은 동료 원정의 것(trip/ui.ts) 그대로이고, 저절로와 몇 번째 싸움인지만 더한다. 끝나면 서버의 판을 받아 다음 화면으로 간다 */
+/** 에피소드의 싸움 하나(2026-12-31). 화면은 동료 원정의 것(trip/ui.ts) 그대로이고, 누르지 않아도 스스로 이어진다(trip/flow.ts). 끝나면 서버의 판을 받아 다음 화면으로 간다 */
 export function fightPage(stage: Stage): Page {
   const { saga, shell, signal } = stage;
   const run = saga.r;
   const { absent } = run.fight!;
-  const plain = run.kind === 'fight';
   const back = runBack(run.region, { kind: run.at === run.fights.length - 1 ? run.kind : 'fight' });
   const trip = saga.fight();
   // tripScreen이 제 화면을 만든다. 이것은 창이 치울 자리표다
   const el = document.createElement('i');
   el.hidden = true;
 
-  let on = kept();
-  /** 다 이긴 싸움이라 스스로 마친다(강적과 군주는 아니다). 이 싸움에서 저절로를 한 번이라도 껐으면 켜지 않는다 */
-  let sure = false;
-  let refused = false;
+  // 차례를 마칠 때 한 번에 보낸다: 한 사람의 틈이 길어져 하나씩 보내면 부름이 네 배가 된다
+  trip.gather = GATHER_MS;
   let turn = -1;
   let plan: string[] | null = null;
-  const button = shell.button('저절로', '저절로 싸우기', () => {
-    sound.play('ui_click');
-    if (sure) {
-      sure = false;
-    } else {
-      on = !on;
-      keep(on);
-    }
-    refused = !on;
-    plan = null;
-    lit();
-    wake();
-  });
-  button.classList.add('tk-auto');
-  void spinRing().then((url) => button.style.setProperty('--tk-spin', url));
-  const count = document.createElement('b');
-  count.className = 'ch-nth';
-  count.textContent = `${run.at + 1} / ${run.fights.length}`;
-  count.setAttribute('aria-label', `싸움 ${run.fights.length}번 가운데 ${run.at + 1}번째`);
-  button.after(count);
-  let word = '';
-  const lit = () => {
-    const now = sure ? '마무리 중' : on ? '저절로 중' : '저절로';
-    if (now === word) return;
-    word = now;
-    button.setAttribute('aria-pressed', `${on || sure}`);
-    button.innerHTML = `<span>${now}</span>${on || sure ? '<i class="tk-spin" aria-hidden="true"></i>' : ''}`;
-  };
-  const wake = () => shell.root.dispatchEvent(new Event(TRIP_AUTO));
-  lit();
-  /** 내 차례에 할 것 하나. 전투가 한 번 움직일 때마다 묻는다 */
-  function auto(): string | null {
-    const { rules } = trip;
-    const s = trip.state;
-    if (saga.leaving || !s?.fight || s.phase !== 'fight') return null;
-    if (s.fight.turn !== turn) {
-      turn = s.fight.turn;
-      plan = null;
-      if (plain && !on && !sure && !refused && turn > 1 && guided('fight') && tripDecided(sparing(rules), s)) {
-        sure = true;
-        lit();
+  /** 싸움은 늘 스스로 이어진다. 사람이 누르지 않으면 균형을 잰 보통 봇과 같은 것을 한다 */
+  const flow: FlowHost = {
+    orders: new Orders(),
+    next() {
+      const { rules } = trip;
+      const s = trip.s;
+      if (s.fight!.turn !== turn) {
+        turn = s.fight!.turn;
+        plan = null;
       }
-    }
-    if (!on && !sure) return null;
-    plan ??= botTurn(sparing(rules), s, TRIES);
-    return autoNext(rules, s, plan);
-  }
+      plan ??= botTurn(sparing(rules), s, TRIES);
+      return autoNext(rules, s, plan);
+    },
+    again: () => void (plan = null),
+    halted: () => stage.halts.size > 0,
+    halt: stage.halt,
+    deed: (id) => deedOf(trip.skill(id)),
+    last: run.at >= run.fights.length - 1,
+  };
 
   let screen: TripScreen | null = null;
   let done = false;
@@ -122,9 +76,7 @@ export function fightPage(stage: Stage): Page {
     if (!trip.state) return void settle();
     done = false;
     turn = -1;
-    screen = tripScreen(shell.root, trip, { onPlace: () => undefined, onGains: () => undefined, over: () => void settle(), back, fresh, more: { absent, auto, headroom: true } });
-    // 들어오는 움직임이 지나간 뒤에 스스로 시작한다
-    window.setTimeout(() => !signal.aborted && wake(), fresh ? 1500 : 700);
+    screen = tripScreen(shell.root, trip, { onPlace: () => undefined, onGains: () => undefined, over: () => void settle(), back, fresh, more: { absent, flow, headroom: true } });
     fresh = false;
     screen.open();
   }
@@ -142,8 +94,6 @@ export function fightPage(stage: Stage): Page {
       draw();
     },
     close() {
-      button.remove();
-      count.remove();
       screen?.destroy();
       trip.close();
       shell.say('');

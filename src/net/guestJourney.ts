@@ -45,6 +45,8 @@ export interface JourneyStep extends JourneyKey {
   wait: HeartLine[];
   before: HeartLine[];
   after: HeartLine[];
+  /** 함께 걷기에서 닿은 뒤의 말. after는 떠날 때다 */
+  arrive?: HeartLine[];
   lost: HeartLine[];
   speaker?: string;
   next?: boolean;

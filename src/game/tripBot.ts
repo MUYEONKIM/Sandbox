@@ -46,6 +46,25 @@ export function botTurn(r: TripRules, s: TripState, tries = 40, rand: () => numb
   return best;
 }
 
+/** first를 먼저 하고 나머지를 아무렇게나 여러 번 이어 본 것 가운데 가장 나은 차례의 값. first를 다 할 수 없으면 -Infinity */
+export function botAfter(r: TripRules, s: TripState, first: readonly string[], tries = 6, rand: () => number = Math.random): number {
+  const from = structuredClone(s);
+  for (const m of first) {
+    const next = botNext(r, from, [m]);
+    if (from.phase !== 'fight' || next === 't') return -Infinity;
+    tripPlay(r, from, next);
+  }
+  let top = -Infinity;
+  for (let i = 0; i < tries; i++) {
+    const t = structuredClone(from);
+    t.seed = 1 + Math.floor(rand() * 2147483645);
+    for (let list = botActs(r, t); t.phase === 'fight' && list.length && rand() >= 0.08; list = t.phase === 'fight' ? botActs(r, t) : []) tripPlay(r, t, list[Math.floor(rand() * list.length)]);
+    if (t.phase === 'fight') tripPlay(r, t, 't');
+    top = Math.max(top, worth(r, t));
+  }
+  return top;
+}
+
 /** plan에서 다음 하나를 꺼낸다. 할 수 없게 된 것은 건너뛰고 쓰러진 적 대신 남은 적을 노린다. 남은 것이 없으면 't' */
 export function botNext(r: TripRules, s: TripState, plan: string[]): string {
   for (let m = plan.shift(); m; m = plan.shift()) {

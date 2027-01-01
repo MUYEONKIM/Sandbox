@@ -42,6 +42,30 @@ export interface Toast {
   retitle(text: string): boolean;
 }
 
+/** 한 장에 모을 알림. add는 앞의 것에 더해지는 수들이고 title은 더한 수로 제목을 쓴다 */
+export interface ToastSame {
+  key: string;
+  add: readonly number[];
+  title(sum: readonly number[]): string;
+}
+
+/** 한 번에 보이는 알림의 수 */
+const TOAST_SHOWN = 2;
+/** 자리를 내줄 때 이보다 오래 본 알림은 다시 띄우지 않고, 그보다 짧게 본 것만 뒤에 다시 띄운다 */
+const TOAST_SEEN_MS = 2000;
+
+interface ToastCard {
+  box: HTMLElement;
+  key: string;
+  stay: boolean;
+  ms: number;
+  sum: readonly number[];
+  timer: number;
+  /** 지금 글이 화면에 보인 시간(ms). since는 이번에 뜬 때 */
+  seen: number;
+  since: number;
+}
+
 /** 왼쪽 위 조작 안내: [이름, 키들, 덧붙임] */
 const HELP_ROWS: [string, string[], string?][] = [
   ['이동', ['WASD', '방향키'], '두 키는 대각선'],
@@ -82,7 +106,6 @@ const BAG_GROUPS: { id: BagGroup; label: string; tabs: BagTab[] }[] = [
 
 /** 끌고 있는 것: 단축키 칸에서 집었으면 칸 번호, 인벤토리 목록에서 집었으면 그 물건 */
 type Drag = { from: number } | { item: ItemId };
-const TOAST_LIMIT = 4;
 
 /** I 창의 탭(2026-11-12 사용자 요청 "정보창, 인벤토리 탭으로 나뉜다"). 처음엔 정보창, 그 뒤로는 마지막에 본 탭이 열린다. */
 const VIEWS = { info: '정보창', bag: '인벤토리' } as const;
@@ -191,6 +214,8 @@ export class Hud {
   /** 정보 칸 EXP 글이 오르는 중(마을 경험치가 같은 레벨에서 늘 때) */
   private expCount: Counting | null = null;
   private readonly toastBox: HTMLElement;
+  private readonly shownToasts: ToastCard[] = [];
+  private readonly waitingToasts: ToastCard[] = [];
   private readonly announceBox: HTMLElement;
   private readonly accountName: HTMLElement;
   /** 계정 줄의 접속자 수(모든 맵을 합친 수). 수가 바뀔 때만 고친다. */
@@ -683,30 +708,101 @@ export class Hud {
     if (this.isOpen && this.view === 'info') this.renderInfo?.();
   }
 
-  /** 화면 아래쪽에 잠깐 뜨는 알림. 오래 두는 것(ms)은 뒤에 온 것보다 아래에 남는다 */
-  toast(title: string, detail = '', rare = false, ms = TOAST_MS): Toast {
-    const box = element(rare ? 'toast rare' : 'toast', this.toastBox);
-    const last = box.previousElementSibling;
-    if (ms > TOAST_MS) box.classList.add('stay');
-    else if (last?.classList.contains('stay')) last.before(box);
-    const head = element('toast-title', box);
-    head.textContent = title;
-    if (detail) element('toast-detail', box).textContent = detail;
-    while (this.toastBox.childElementCount > TOAST_LIMIT) this.toastBox.firstElementChild?.remove();
-    let timer = window.setTimeout(() => box.remove(), ms);
+  /**
+   * 화면 아래쪽에 잠깐 뜨는 알림. 오래 두는 것(ms)은 뒤에 온 것보다 아래에 남는다.
+   * 두 장까지 보인다. 새것은 바로 보이고, 밀린 것은 잠깐만 보였으면 자리가 날 때 다시 보인다(오래 보였으면 버린다).
+   * 오래 두는 것이 자리를 다 쓰면 새것은 한 장 더 뜬다. 같은 것(same의 key, 없으면 같은 글)은 한 장에 모은다.
+   */
+  toast(title: string, detail = '', rare = false, ms = TOAST_MS, same?: ToastSame): Toast {
+    const key = same?.key ?? `${title}\n${detail}`;
+    let card = [...this.shownToasts, ...this.waitingToasts].find((c) => c.key === key);
+    const old = !!card;
+    if (!card) {
+      const box = document.createElement('div');
+      box.className = rare ? 'toast rare' : 'toast';
+      const stay = ms > TOAST_MS;
+      if (stay) box.classList.add('stay');
+      element('toast-title', box);
+      card = { box, key, stay, ms, sum: [], timer: 0, seen: 0, since: 0 };
+    }
+    card.sum = same?.add.map((n, i) => n + (card.sum[i] ?? 0)) ?? [];
+    this.writeToast(card, same?.title(card.sum) ?? title);
+    let line = card.box.querySelector('.toast-detail');
+    if (detail) (line ?? element('toast-detail', card.box)).textContent = detail;
+    else line?.remove();
+    if (old) this.retimeToast(card);
+    else this.showToast(card);
+    const mine = card;
+    const alive = () => this.shownToasts.includes(mine) || this.waitingToasts.includes(mine);
     return {
       get alive() {
-        return box.isConnected;
+        return alive();
       },
       // 떠 있는 알림의 글만 바꾸고 사라지는 때를 다시 센다(2026-11-28 농장 거둔 알림 묶기).
       retitle: (text: string) => {
-        if (!box.isConnected) return false;
-        if (head.textContent !== text) head.textContent = text;
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => box.remove(), TOAST_MS);
+        if (!alive()) return false;
+        this.writeToast(mine, text);
+        mine.ms = TOAST_MS;
+        this.retimeToast(mine);
         return true;
       },
     };
+  }
+
+  private writeToast(card: ToastCard, text: string) {
+    const head = card.box.firstElementChild!;
+    if (head.textContent === text) return;
+    head.textContent = text;
+    // 바뀐 글은 아직 안 본 것이다
+    card.seen = 0;
+    card.since = performance.now();
+  }
+
+  /** 기다리는 것이 있으면 때를 다시 세지 않는다. 같은 것이 잇달아 와도 차례가 돌아온다 */
+  private retimeToast(card: ToastCard) {
+    if (this.shownToasts.includes(card) && !this.waitingToasts.length) this.timeToast(card);
+  }
+
+  /** 지금 보이는 자리 수. 낮은 마우스 창에 큰 행동 단추가 떠 있으면 CSS가 맨 아래 한 장만 남긴다(ui/wood.css) */
+  private toastRoom() {
+    const low = matchMedia('(pointer: fine) and (max-height: 690px)').matches && this.toastBox.parentElement?.querySelector(':scope > .pickup-hint:not([hidden])');
+    return low ? 1 : TOAST_SHOWN;
+  }
+
+  private showToast(card: ToastCard) {
+    const room = this.toastRoom();
+    if (this.shownToasts.length >= room) {
+      const oldest = this.shownToasts.find((c) => !c.stay);
+      if (oldest) {
+        this.hideToast(oldest);
+        if (oldest.seen <= TOAST_SEEN_MS) this.waitingToasts.push(oldest);
+      }
+    }
+    // 오래 두는 것이 자리를 다 쓰고 있으면 새것은 한 장 더, 맨 아래(CSS가 남기는 자리)에 둔다
+    const extra = this.shownToasts.length >= room;
+    this.shownToasts.push(card);
+    const last = this.toastBox.lastElementChild;
+    if (!extra && !card.stay && last?.classList.contains('stay')) last.before(card.box);
+    else this.toastBox.append(card.box);
+    card.since = performance.now();
+    this.timeToast(card);
+  }
+
+  private hideToast(card: ToastCard) {
+    window.clearTimeout(card.timer);
+    card.seen += performance.now() - card.since;
+    card.box.remove();
+    this.shownToasts.splice(this.shownToasts.indexOf(card), 1);
+  }
+
+  private timeToast(card: ToastCard) {
+    window.clearTimeout(card.timer);
+    card.timer = window.setTimeout(() => {
+      this.hideToast(card);
+      if (this.shownToasts.length >= this.toastRoom()) return;
+      const next = this.waitingToasts.shift();
+      if (next) this.showToast(next);
+    }, card.ms);
   }
 
   /** 포션 개수가 바뀌면 칸의 숫자를 다시 쓴다. */

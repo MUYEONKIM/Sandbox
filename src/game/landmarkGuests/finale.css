@@ -48,6 +48,12 @@
   }
 }
 
+/* 할 일 한 줄(coach.css)은 나가는 단추의 아래에 선다 */
+#hud .view3d > .act-how {
+  top: calc(max(env(safe-area-inset-top), 10px) + 64px);
+  max-width: min(620px, calc(100% - 24px));
+}
+
 /* 게임의 큰 행동 단추(.pickup-hint)와 같은 모양 */
 #hud .view3d button.finale-act {
   position: absolute;

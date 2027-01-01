@@ -1654,13 +1654,15 @@ export class PlainMobs {
     return this.all.get(spot)?.image ?? null;
   }
 
-  /** 화면 점이 몬스터 그림 위면 그 자리(앞에 그린 쪽) */
+  /** 화면 점이 몬스터 그림이나 그 이름 위면 그 자리(앞에 그린 쪽) */
   hit(wx: number, wy: number): SpotKey | undefined {
     let best: Mob | undefined;
     for (const m of this.all.values()) {
       if (m.busy || !m.shown || (hidden(m) && !m.cover) || (best && best.image.depth >= m.image.depth)) continue;
       const { x, y, width, height } = m.image;
-      if (Math.abs(wx - x) <= (m.big ? width * 0.4 : (m.cover ? PUFF_W * 0.8 : width) / 2 + 3) && wy <= y + 4 && wy >= y - height - 4) best = m;
+      const { tag } = m;
+      const named = tag.visible && Math.abs(wx - tag.x) <= tag.displayWidth / 2 && wy <= tag.y && wy >= tag.y - tag.displayHeight;
+      if (named || Math.abs(wx - x) <= (m.big ? width * 0.4 : (m.cover ? PUFF_W * 0.8 : width) / 2 + 3) && wy <= y + 4 && wy >= y - height - 4) best = m;
     }
     return best?.spot;
   }

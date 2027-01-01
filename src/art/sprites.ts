@@ -1864,8 +1864,6 @@ const NAMES = [
   'city/dt-r-stair-b-back',
   'city/dt-r-stair-b-x',
   'city/dt-r-stair-b-x-back',
-  'city/dt-r-view',
-  'city/dt-r-view-night',
   'city/dt-pigeon-fly',
   'city/dt-pigeon-peck',
   'city/dt-pigeon-stand',

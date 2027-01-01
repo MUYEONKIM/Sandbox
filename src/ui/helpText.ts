@@ -15,6 +15,10 @@ export type HelpId =
   | 'chapter'
   | 'chapterForest'
   | 'chapterMarsh'
+  | 'chapterCliff'
+  | 'chapterPrism'
+  | 'chapterCloud'
+  | 'chapterStar'
   | 'crossroad'
   | 'crossMarsh'
   | 'crossForest'
@@ -151,14 +155,14 @@ const crossroad = (...rules: string[]): HelpText => ({
 const chapter = (...rules: string[]): HelpText => ({
   title: '동료 원정',
   lines: [
-    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 3챕터까지 있습니다.',
+    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 7챕터까지 있습니다.',
     '에피소드 하나에 싸움이 둘이고, 일곱째부터는 셋입니다. 체력은 다음 싸움까지 이어지고, 에피소드가 끝나면 모두 찹니다. 쓰러진 사람은 다음 싸움에서 체력의 4분의 1로 일어납니다.',
     '다섯이 함께 갑니다. 앞의 셋이 싸우고 뒤의 둘은 기다립니다. 편성에서도, 싸움과 싸움 사이에서도 두 사람을 차례로 누르면 자리가 바뀝니다.',
     '경험치는 다섯이 똑같이 받습니다. 레벨이 오르면 공격력, 방어력, 체력이 저절로 오릅니다. 내 캐릭터도 같습니다.',
     '지면 경험치의 절반을 받습니다. 잃는 것은 없습니다. 권장 레벨보다 낮으면 앞의 에피소드를 다시 이기거나 요리를 먹여 레벨을 올립니다.',
     '되풀이: 이긴 에피소드의 결과만 받습니다. 하루 서른 번까지이고 새벽 5시에 다시 찹니다. 경험치는 직접 이길 때의 5분의 1입니다. 직접 싸우는 데에는 횟수 제한이 없습니다.',
     '요리: 동료에게 먹이면 경험치를 얻습니다. 한 사람에 하루 세 번까지이고, 재료가 많이 드는 요리일수록 많이 얻습니다.',
-    '레벨의 끝은 등급이 정합니다. R 20, SR 40, SSR 60, UR 80, UIR 110, SPR 140입니다. 등급은 조각을 모아 올립니다. 내 캐릭터는 등급이 가장 높은 동료와 같은 레벨까지 오릅니다.',
+    '레벨의 끝은 등급이 정합니다. R 20, SR 40, SSR 60, UR 80, UIR 110, SPR 140입니다. 등급이 낮아도 지금 들어갈 수 있는 가장 높은 챕터의 권장 레벨까지는 오릅니다. 등급은 조각을 모아 올립니다. 내 캐릭터는 등급이 가장 높은 동료와 같은 레벨까지 오릅니다.',
     '등급, 하트, 장비는 공격력과 체력에 더해집니다. 내 캐릭터에는 마을 스텟도 더해집니다. 모두 합쳐 14%까지입니다.',
     '기술: 싸움에는 공격 하나, 스킬 둘, 방어 하나를 들고 갑니다. 필살기는 UR에서 열립니다. 동료 화면에서 기술을 누르면 배운 다른 기술로 바꿉니다. 새 기술은 등급이 오를 때 열립니다.',
     '갈래: 레벨 10, 20, 30에 기술 하나씩 갈래를 고릅니다. 기술의 수와 하는 일이 바뀝니다. 언제든 다시 고를 수 있습니다.',
@@ -169,7 +173,7 @@ const chapter = (...rules: string[]): HelpText => ({
     '갈림길: 지도에서 길을 골라 가는 원정입니다. 규칙과 보상은 전과 같고, 레벨은 들지 않습니다.',
     '마을 부탁의 사냥은 여기서 이긴 것도 셉니다. 그 몬스터가 나오는 에피소드에 느낌표가 붙습니다.',
     '창을 닫거나 접속이 끊겨도 하던 싸움은 남습니다. 돌문에서 이어 합니다.',
-    '저절로: 싸움 화면의 단추입니다. 스스로 싸우지만 서투릅니다. 켜거나 끈 그대로 다음 싸움까지 이어집니다.',
+    '싸움: 스스로 이어집니다. 세 사람이 한 번씩 움직이면 적이 움직이고, 다시 우리 차례입니다. 다음에 움직일 사람의 얼굴에 주황 테가 찹니다. 설명이나 물음이 떠 있으면 멈춥니다.',
     '표시: 싸움에서 적이나 동료 곁의 표시를 누르면 이름과 하는 일이 보입니다.',
     // 챕터에는 물건이 없다
     ...tripFight('').filter((line) => !line.startsWith('아이템:')),
@@ -221,6 +225,27 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   },
   // ── 챕터 원정(2026-12-31) ──
   chapter: chapter(),
+  // 바람, 날기, 겹빛, 낙뢰, 별자리는 스스로 흘러가는 싸움에서 누르는 법까지 적는다
+  chapterCliff: chapter(
+    '바람: 차례마다 순풍과 맞바람이 번갈아 붑니다. 순풍에는 우리의 피해가, 맞바람에는 적의 피해가 늘어납니다. 기력 옆에 이번 바람과 다음 바람이 보입니다.',
+    '날기: 떠 있는 적은 피해를 덜 받습니다. 깃털 수만큼 맞히면 떨어져 그 차례를 쉬고, 더 아프게 맞습니다. 적을 누르면 그 차례에는 모두 그 적을 때립니다.',
+    RULE.shell,
+  ),
+  chapterPrism: chapter(
+    '겹빛: 한 차례에 서 있는 사람 모두가 같은 적을 때리면 흰빛이 터집니다. 피해를 더 주고, 장막을 걷고, 큰 공격을 끊습니다. 적을 누르면 그 차례에는 모두 그 적을 때립니다.',
+    RULE.veil,
+    RULE.split,
+  ),
+  chapterCloud: chapter(
+    '낙뢰: 한 차례 걸러 한 번 먹구름이 한 사람 위에 모이고, 그 차례가 끝나면 번개가 떨어집니다. 방패를 누르면 그 사람을 지키고, 번개는 체력이 가장 많은 적에게 튕깁니다. 막는 편이 나을 때는 알맞은 방패에 번개 표시가 붙습니다.',
+    RULE.wet,
+    RULE.charge,
+  ),
+  chapterStar: chapter(
+    '별자리: 차례마다 하늘에 별자리가 뜹니다. 누르면 남은 사람이 적힌 순서대로 움직입니다. 다 이으면 적 모두에게 별빛이 듭니다. 별 표시가 붙은 스킬을 눌러 하나씩 이을 수도 있습니다.',
+    RULE.comet,
+    RULE.rewind,
+  ),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
@@ -812,7 +837,8 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 /** 챕터의 글은 고른 챕터의 땅 규칙이 끝에 붙는다 */
-export const chapterHelp = (land = ''): HelpId => (land === 'forest' ? 'chapterForest' : land === 'marsh' ? 'chapterMarsh' : 'chapter');
+const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar' };
+export const chapterHelp = (land = ''): HelpId => CHAPTER_HELP[land] ?? 'chapter';
 
 /** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */
 const FOUR: Readonly<Record<string, readonly string[]>> = {
@@ -829,8 +855,16 @@ const FOUR: Readonly<Record<string, readonly string[]>> = {
     '장비: 전투나 상자에서 장비가 떨어질 때가 있습니다. 다가가면 줍고, 두고 떠나도 짐에 들어옵니다. 판이 끝나도 남습니다.',
   ],
 };
-/** 챕터의 자판: 물건이 없다 */
-const KEYS = '자판: 1, 2, 3, 4는 기술, 5는 필살기, Tab은 다음 사람, 왼쪽과 오른쪽 화살표는 상대 고르기, Space는 차례 마치기입니다. 둘의 필살기가 있는 싸움에서는 6이 둘의 필살기입니다.';
+/** 챕터의 싸움은 스스로 흘러간다(2027-01-01, play/trip/flow.ts): 갈림길과 다른 줄 */
+const FLOW: Readonly<Record<string, string>> = {
+  '명령:': '스킬: 누르면 그 사람이 바로 씁니다. 다른 사람이나 적이 움직이는 중이면 칸이 붉게 켜졌다가 이어서 나갑니다. 한 사람에 하나씩 담고, 다시 누르면 거둡니다. 이미 움직였거나 기력이 모자라면 다음 차례에 씁니다. 꾹 누르면 하는 일이 보이고 싸움이 멈춥니다. 기본 공격은 스스로 합니다.',
+  '필살기:': '필살기: 기술을 한 번 쓸 때마다 얼굴이 차오릅니다. 다 찬 얼굴을 누르면 필살기를 씁니다. 누르지 않아도 스스로 씁니다. 싸움이 끝나면 비워집니다.',
+  '둘의 필살기:': '둘의 필살기: 두 사람의 하트가 하나씩 차고 그 둘과 원정을 다녀오면 둘의 이야기가 나옵니다. 다 보면 열립니다. 두 사람이 기술을 네 번 쓰면 기력 줄의 오른쪽에 매듭이 생기고, 누르면 함께 씁니다. 기력은 들지 않고 둘 다 움직인 것이 됩니다. 한 사람이라도 이미 움직였으면 다음 차례에 씁니다.',
+  '동료에게 쓰는 기술은': '동료에게 쓰는 기술은 받을 사람을 스스로 고릅니다. 방패는 가장 크게 다칠 사람, 회복은 가장 많이 다친 사람에게 갑니다.',
+  '자판:': '자판: 1부터 9는 왼쪽부터 스킬 칸, 왼쪽과 오른쪽 화살표는 겨눌 적입니다.',
+};
+/** 적을 누르는 줄은 스킬의 줄 뒤에 놓는다 */
+const AIM = '적: 누르면 그 적을 겨눕니다. 쓰러질 때까지 우리의 공격이 그 적에게 갑니다. 누르지 않으면 스스로 고릅니다.';
 let four = false;
 /** 하고 있는 판이 네 기술인지(play/trip/journey.ts가 알린다) */
 export const helpFour = (on: boolean) => void (four = on);
@@ -867,7 +901,10 @@ export const helpOf = (id: HelpId): HelpText => {
   const text = HELP_TEXT[id];
   const ours = id.startsWith('chapter');
   const fours = (lines: readonly string[]) => lines.flatMap((line) => FOUR[Object.keys(FOUR).find((k) => line.startsWith(k)) ?? ''] ?? [line]);
-  if (ours) return { ...text, lines: fours(text.lines).map((line) => (line.startsWith('자판:') ? KEYS : line)) };
+  if (ours) return { ...text, lines: fours(text.lines).flatMap((line) => {
+    const own = Object.keys(FLOW).find((k) => line.startsWith(k));
+    return own === '명령:' ? [FLOW[own], AIM] : own ? [FLOW[own]] : [line];
+  }) };
   if (chapters && (id === 'plains' || id.startsWith('cross'))) {
     const old = HELP_TEXT[id === 'plains' ? 'crossroad' : id].lines;
     const fight = old.slice(old.findIndex((line) => line.startsWith('기력:')));

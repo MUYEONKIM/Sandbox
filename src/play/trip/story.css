@@ -11,6 +11,8 @@
 .vn-bg[src*="/between-fog.webp"] { object-position: 8% 50%; }
 @media (max-width: 699px) and (orientation: portrait) {
   .vn-bg[src*="/between-fog.webp"] { top: auto; height: 120%; object-position: 70% 100%; }
+  /* 낯선 곳의 그림은 물건이 오른쪽에 있다 */
+  .vn-bg[src*="/trip/nook-"] { object-position: 64% 50%; }
 }
 .vn-stage { background: var(--vn-tint); }
 /* 키는 그대로 두고 너비만 그림의 비율(vnScreen.ts --ar)에 맞춘다 */
@@ -75,6 +77,13 @@
 @keyframes story-title {
   0%, 100% { opacity: 0; }
   18%, 75% { opacity: 1; }
+}
+
+/* 챕터 원정의 이야기: 제목은 얼굴을 가리지 않는 곳에(넓은 화면은 왼쪽 위, 휴대폰은 가슴 아래). 글의 끝은 다음 표시의 자리를 비운다 */
+.hs-late .hs-title { left: 34px; transform: none; }
+.hs-late .vn-text::after { content: ''; display: inline-block; width: 1.6em; }
+@media (max-width: 699px) {
+  .hs-late .hs-title { left: 50%; top: 60%; transform: translateX(-50%); }
 }
 
 /* 지나간 이야기 */

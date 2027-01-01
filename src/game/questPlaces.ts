@@ -18,24 +18,12 @@ export interface QuestPlace {
 
 /** 낚시터에서 나오지 않는 물고기 */
 const FISH_MAPS: Record<string, MapId> = { horse_mackerel: 'cape', octopus: 'cape', sea: 'cape' };
-/** 부탁에 나오는 몬스터가 사는 원정 지역. 서버는 이름만 준다 */
-const FOE_LANDS: Record<string, string> = {
-  '독 슬라임': '평원',
-  '굶주린 들개': '평원',
-  '피모기 떼': '유령 늪',
-  '빛비늘 뱀': '일곱 빛 들판',
-  '별 갉는 벌레': '별 하늘',
-  '뼈 자칼': '뼈 사막',
-};
-
 const at = (map: MapId, work?: WorkId): QuestPlace => ({ name: MAPS[map].name, map, work });
 
-function placeOf({ kind, id = '', what = '', map, label }: Goal, economy: Economy): QuestPlace | undefined {
+function placeOf({ kind, id = '', what = '', map }: Goal, economy: Economy): QuestPlace | undefined {
   if (kind === 'visit') return isMapId(map) ? at(map) : undefined;
-  if (kind === 'hunt' || kind === 'run') {
-    const land = kind === 'run' ? label.replace(/ (층|군주)$/, '') : FOE_LANDS[label];
-    return { name: land ? `${land} 원정` : '원정', map: DEFAULT_MAP, trip: true };
-  }
+  // 문 앞의 안내 상자는 큰 단추와 같은 이름으로 부른다
+  if (kind === 'hunt' || kind === 'run') return { name: '동료 원정', map: DEFAULT_MAP, trip: true };
   return kind === 'item' ? itemPlace(what, id, economy) : undefined;
 }
 

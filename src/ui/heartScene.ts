@@ -54,6 +54,8 @@ export function heartBackdrop(name: string, slot: HeartSlot): { url: string; tin
     if (sceneArt.has(timed)) return { url: assetUrl(`sprites/${timed}.webp`) };
     return { url: assetUrl(`sprites/talk-bg/${name}.webp`), tint: DAYLIT.has(name) ? TINT[slot] : undefined };
   }
+  // 그 장소의 그림: 갈림길의 낯선 곳(nook-)과 군주의 자리(bg-)는 이름 그대로 원정의 그림이다
+  if (/^(nook|bg)-/.test(name) && sceneArt.has(`trip/${name}`)) return { url: assetUrl(`sprites/trip/${name}.webp`) };
   const place = /^(land|camp)-([a-z]+)$/.exec(name);
   if (place) {
     const file = runBack(place[2], { kind: place[1] === 'camp' ? 'rest' : 'fight' });
@@ -122,6 +124,20 @@ function chooseName(screen: VnScreen, place: () => void) {
   });
 }
 
+/** 장면을 열기 전에 첫 배경을 받아 둔다. 늦으면(ms) 기다리지 않고 연다. 도중에 바뀌는 배경은 미리 부르기만 한다 */
+export async function readyBackdrop(scene: HeartScene, slot: HeartSlot, ms = 1500) {
+  const load = (name: unknown) => {
+    const url = typeof name === 'string' && heartBackdrop(name, slot)?.url;
+    if (!url) return;
+    const image = new Image();
+    image.src = url;
+    return image.decode().catch(() => undefined);
+  };
+  const first = load(scene.backdrop);
+  void first?.then(() => scene.script.forEach((line) => void load(line?.배경)));
+  if (first) await Promise.race([first, new Promise((done) => window.setTimeout(done, ms))]);
+}
+
 export interface HeartPlayOptions {
   /** 원정 이야기는 쉼터와 같은 말 칸과 불씨를 쓴다. */
   camp?: boolean;
@@ -129,6 +145,8 @@ export interface HeartPlayOptions {
   brisk?: boolean;
   /** [건너뛰기]만 둔다(눌러서 넘기는 원정 이야기) */
   skip?: boolean;
+  /** 처음 말하는 줄까지 배경만 보인다: 지문에서 뒤에 오는 사람이 미리 서 있지 않는다(챕터 원정) */
+  late?: boolean;
   /** 내 닉네임 */
   me: string;
   /** 장면의 때(배경 색) */
@@ -171,14 +189,14 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     if (found) screen.setBackdrop(found.url, found.tint ?? 'transparent');
   };
 
-  let speaker = scene.npc;
+  let speaker = o.late ? '' : scene.npc;
   screen.clear();
   screen.setWaiting(false);
   screen.setMood(null);
   /** 둘의 장면이면 두 사람이 나란히 선다. 그림의 이름은 장면의 제목이다 */
   const both = o.camp ? duoOf(script) : null;
   const duo = both ? createDuo(box, both, scene.title, o.portraitOf) : null;
-  screen.setPortrait(duo ? undefined : o.portraitOf(speaker));
+  screen.setPortrait(duo || !speaker ? undefined : o.portraitOf(speaker));
   if (scene.backdrop) setBackdrop(scene.backdrop);
   // 장면 제목이 화면 위쪽에 잠깐 떴다 사라진다
   const title = element('hs-title', box);
@@ -291,6 +309,11 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
     }
     if (typeof line.배경 === 'string') {
       setBackdrop(line.배경);
+      // 자리를 옮겼으니 앞에서 말하던 사람은 다음 말까지 물러난다
+      if (o.late && !duo) {
+        speaker = '';
+        screen.setPortrait(undefined);
+      }
       continue;
     }
     if (typeof line.짝그림 === 'string') {
@@ -356,14 +379,14 @@ export function openHeartReplay(root: HTMLElement, scene: HeartScene, o: HeartRe
     app.dataset.at = 'camp';
     const main = element('', app, 'main');
     main.id = 'screen';
-    box = element('talk one hs-replay', main, 'section');
+    box = element(`talk one hs-replay${o.late ? ' hs-late' : ''}`, main, 'section');
     shell.root.append(style, app);
   } else box.parentElement!.classList.add('vn-talk-layer');
   const screen = createVnScreen(root, box, {
     dot: o.dot,
     backdrop: o.backdrop,
     tint: o.tint,
-    portrait: shell && duoOf(scene.script) ? undefined : o.portraitOf(scene.npc),
+    portrait: o.late || (shell && duoOf(scene.script)) ? undefined : o.portraitOf(scene.npc),
     ...(shell
       ? { camp: { logButton: shell.button('기록', '기록'), skipButton: o.skip ? shell.button('건너뛰기', '건너뛰기') : undefined } }
       : { cover: o.cover, still: o.still }),

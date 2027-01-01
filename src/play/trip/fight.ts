@@ -1,7 +1,7 @@
 import { sound } from '../../sound/engine';
 import { SFX, type SfxKey } from '../../sound/catalog';
 import { tripGuard, tripPlay, tripVenom, type TripEvent, type TripFoe, type TripMove } from '../../game/tripRules';
-import { aimAlly, aimFoe, aimHurt } from './aim';
+import { aimAlly, aimFoe, aimHelp, aimHurt, joinIn, shelter, signTeam } from './aim';
 import { TRIP_ART as Art } from './art';
 import { signOf } from './forks';
 import { folkScene } from './folk';
@@ -16,9 +16,11 @@ import { PAIR_SOFT, PAIR_SOUND } from './pairScenes';
 import { guestMarks } from './guestMarks';
 import { isGuest } from './guests';
 import { GUEST_VOICE, type GuestHost } from './guestScenes';
-import { breakGuide, fightGuide, forgetGuides, GUIDE_AGAIN, guided } from './guide';
+import { breakGuide, fightGuide, flowGuide, landGuide, forgetGuides, GUIDE_AGAIN, guided } from './guide';
+import { flowClock, flowPanel, manHtml, PACE, ringHtml, type FlowHost } from './flow';
 import { paint, press as dab, rise, shake, stamp } from './motion';
 import type { TripRun } from './run';
+import type { LandGuide, LandStep } from './guide';
 import { signAt } from './signs';
 import { CAST, GAP, scenes, type Box, type Scenes, type Tie } from './scenes';
 import { shardsOf } from './shards';
@@ -49,6 +51,8 @@ export interface FightHost {
   absent?: string | null;
   /** 내 차례에 스스로 할 것 하나('a:hammer:0', 'i:salve:me', 't'). 없으면 null. 켠 뒤에는 root에 TRIP_AUTO를 보내 깨운다 */
   auto?: () => string | null;
+  /** 스스로 흘러가는 싸움(flow.ts). 있으면 아래 칸에 세 사람의 스킬이 모두 보이고 차례 마치기가 없다 */
+  flow?: FlowHost;
   /** 얼굴 칸에 다른 그림을 쓸 사람의 HTML */
   bustOf?: (id: string) => string | undefined;
   /** 오른쪽 위에 단추가 하나 더 있다: 할 일이 다 보이고 단추에 가리지 않게 자리를 비운다 */
@@ -189,7 +193,7 @@ const WIDE_FOUR: [number, number][] = [[0.385, 0.19], [0.865, 0.15], [0.135, 0.0
 const TALL_FOUR = { plan: 58, base: 42, corner: 56 };
 
 /** line: 군주를 보고 한마디 하는 사람. fresh: 막 들어왔는지(이어 하기면 아니다) */
-export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over, absent, auto, bustOf, headroom }: FightHost, line: string | null, fresh: boolean): FightScreen {
+export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over, absent, auto, flow, bustOf, headroom }: FightHost, line: string | null, fresh: boolean): FightScreen {
   const { name, short, icon, giftIcon, itemIcon, face, bust, setMood, low, numbers } = kit;
   const $ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => at.querySelector<T>(q)!;
   const $$ = <T extends Element = HTMLElement>(q: string, at: Element = screen) => [...at.querySelectorAll<T>(q)];
@@ -247,6 +251,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const t = window.setTimeout(() => (waits.delete(t), r()), ms * (calm.matches ? 0.6 : 1));
       waits.add(t);
     });
+  /** 스스로 흘러가는 싸움의 시계. 아래의 때(turnAt, lastAt, foeAt, free)는 모두 이 시계의 것이다 */
+  const clock = flow && flowClock(flow, root, stop);
 
   // ── 효과 층: 그림이 올라오기 전이나 움직임을 줄인 기기에서는 없다 ──
   let vfx: Vfx | null = null;
@@ -556,7 +562,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       loss(m, h.max, x);
       const hit = next && Math.max(0, total.get(h.id) ?? 0);
       const el = $('.in', m);
-      set(el, hit && h.hp > 0 ? `${next.erupts && x?.n ? GLYPH.eruption : ''}<i class="less">−</i>${hit}` : '');
+      set(el, hit && h.hp > 0 ? `${dread(hit, h.hp)}${next.erupts && x?.n ? GLYPH.eruption : ''}<i class="less">−</i>${hit}` : '');
       flag(el, 'fatal', !!hit && hit >= h.hp);
     });
     foes.forEach((_, i) => loss(bodyOf(i), f0.foes[i].max, next?.foes.find(x => x.i === i)));
@@ -887,12 +893,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     return `<i class="dr-scale" style="left:${x}%;top:${y}%;${maskAt(Art.dragon.indexOf(kind), 4, 4)}"></i><i class="dr-eye" style="left:${ex}%;top:${ey}%"></i><i class="dr-smoke" style="left:${mx}%;top:${my}%"></i>`;
   }
   const standing = (e: TripFoe, i: number) => `<div class="foe ${wets0[i] ? 'wade' : Art.hover[e.kind] ? 'hover' : ''}${boss && i !== chief ? ' kin' : ''}${twin(i) ? ' twin' : ''}${spined && i === chief ? ' swim' : ''}${rider && i === chief ? ' rider' : ''}${tusked && i === chief ? ' cv-lord' : ''}${armed && i === chief ? ' ab-lord' : ''}" data-foe="${i}" role="button" tabindex="-1" aria-label="${R.rules.foes[e.kind].name}">${ink('stroke', i + 2, '', 'ground')}${wets0[i] ? water(i) : ''}${steps(i)}<div class="art">${dial}${ghosted(i)}${briar(i)[0]}${glass(0, 2, 'back')}<div class="body" style="animation-delay:${i * -0.9}s">${limp(e.kind)}${limbs(i, 0)}<img src="${src((rider || tusked || armed) && i === chief ? `${e.kind}-body` : `foe-${e.kind}`)}" alt="" draggable="false">${limbs(i, 1)}${cloth(i)}${trunk(i)}${splits(i)}${husk(i)}${seam(i)}${horns(i)}${damp(i)}<i class="sil" style="${mask(`foe-${e.kind}`)}"></i><i class="sil flare" style="${mask(`foe-${e.kind}`)}"></i>${prone(e.kind)}${scales(e.kind)}</div>${briar(i)[1]}${glass(2, 6, 'front')}${orbs()}<div class="spot"></div></div>${wets0[i] ? shore(i) : ''}${sky || prism || storm || star || caves || sea || court || manor || dune || nest || !!heat ? '<div class="deal"></div>' : ''}${caves ? '<div class="cv-say"></div>' : ''}${storm || star ? '<div class="rebound"></div>' : ''}${lordly(i) ? '' : `<div class="plan"></div><div class="base"><b>${R.rules.foes[e.kind].name}</b>${hpLine(1, i)}<div class="tags"></div></div>`}</div>`;
+  const manOf = (id: string, i: number, face: string) => (flow ? manHtml(R, id, i, face) : face);
   const SACK = `<button class="sack" aria-label="아이템">${ink('stroke', 1, '', 'lay')}<span></span></button>`;
-  screen.innerHTML = `<section class="fight ${four ? 'four ' : ''}${duo ? 'paired ' : ''}${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}${court ? ' court' : ''}${manor ? ' manor' : ''}${dune ? ' dune' : ''}${nest ? ' nest' : ''}${heat ? ' volcanic' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : court ? ` style="--img-hell:url(${src('marks-hell')});--img-brand:url(${src('brand')})"` : manor ? ` style="--img-castle:url(${src('marks-castle')})"` : heat ? ` style="--img-volcano:url(${src('marks-volcano')});--fissure:url(${src('fissure')})"` : dune ? ` style="--img-bone:url(${src('marks-bone')});--img-sand:url(${src('sandbank')})"` : ''}><div class="field">${heat ? '<div class="vc-ground" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${court ? '<div class="jd-lines" aria-hidden="true"></div>' : ''}${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
-    <div class="hud">${heat ? `<div class="vc-rift"><span>${'<i></i>'.repeat(heat.max)}</span><b></b>${GLYPH.eruption}</div>` : ''}${ink('pool')}<div class="mates">${party.map((h, i) => `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}<span class="pic" style="--n:${i}">${bustOf?.(h.id) ?? bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${gaugeOf(R, h.id) === null ? '' : '<i class="gauge"></i>'}${storm ? '<i class="damp"></i>' : ''}</span>${dune ? `<span class="bn-pit" aria-hidden="true" style="--n:${i}"><i class="bn-thin"></i><i class="bn-run"><i></i><i></i></i><i class="bn-deep"></i></span>` : ''}${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm${short(h.id).length > 5 ? ' long' : ''}">${short(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="fin">마침</span><span class="spot"></span></button>`).join('')}${duo ? seamHtml(duo.need, duo.name) : ''}</div>
+  screen.innerHTML = `<section class="fight ${flow ? 'flow ' : ''}${four ? 'four ' : ''}${duo ? 'paired ' : ''}${boss ? 'boss' : elite ? 'elite' : ''}${wood ? ' deep' : ''}${sky ? ' sky' : ''}${prism ? ' prism' : ''}${storm ? ' storm' : ''}${star ? ' star' : ''}${caves ? ' caves' : ''}${sea ? ' seabed' : ''}${court ? ' court' : ''}${manor ? ' manor' : ''}${dune ? ' dune' : ''}${nest ? ' nest' : ''}${heat ? ' volcanic' : ''}"${prism ? ` style="--img-prism:url(${src('marks-prism')})"` : storm ? ` style="--img-cloud:url(${src('marks-cloud')})"` : star ? ` style="--img-star:url(${src('marks-star')})"` : caves ? ` style="--img-cave:url(${src('marks-cave')})"` : sea ? ` style="--img-abyss:url(${src('marks-abyss')})"` : court ? ` style="--img-hell:url(${src('marks-hell')});--img-brand:url(${src('brand')})"` : manor ? ` style="--img-castle:url(${src('marks-castle')})"` : heat ? ` style="--img-volcano:url(${src('marks-volcano')});--fissure:url(${src('fissure')})"` : dune ? ` style="--img-bone:url(${src('marks-bone')});--img-sand:url(${src('sandbank')})"` : ''}><div class="field">${heat ? '<div class="vc-ground" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}${HEAVEN}${DEPTHS}${sky ? `<div class="breeze" aria-hidden="true">${'<i></i>'.repeat(7)}</div>` : ''}<div class="dark"></div>${court ? '<div class="jd-lines" aria-hidden="true"></div>' : ''}${f0.foes.map(standing).join('')}</div>${boss ? LORD_BAR : ''}
+    <div class="hud">${heat ? `<div class="vc-rift"><span>${'<i></i>'.repeat(heat.max)}</span><b></b>${GLYPH.eruption}</div>` : ''}${ink('pool')}<div class="mates">${party.map((h, i) => manOf(h.id, i, `<button class="mate" data-hero="${h.id}" aria-label="${name(h.id)}">${ink('face', i, `transform:rotate(${[-3, 2, -2][i]}deg)`, 'halo')}${flow ? ringHtml(i, [-3, 2, -2][i]) : ''}<span class="pic" style="--n:${i}">${bustOf?.(h.id) ?? bust(h.id)}<i class="tint"></i><i class="tint venom"></i>${gaugeOf(R, h.id) === null ? '' : '<i class="gauge"></i>'}${storm ? '<i class="damp"></i>' : ''}</span>${dune ? `<span class="bn-pit" aria-hidden="true" style="--n:${i}"><i class="bn-thin"></i><i class="bn-run"><i></i><i></i></i><i class="bn-deep"></i></span>` : ''}${ties ? `<i class="snare" style="background-image:url(${src('snare')})"></i>` : ''}<span class="nm${short(h.id).length > 5 ? ' long' : ''}">${short(h.id)}</span>${prism ? `<i class="lamp l${i}">${GLYPH[`light${i}`]}</i>` : ''}${nimbus}${caves ? `<i class="cv-face" style="background-image:url(${src('echoring')})"></i><span class="cv-gain"></span>` : ''}${court ? '<i class="jd-mark"></i><i class="jd-stamp"></i><span class="jd-dealt"></span>' : ''}<span class="in"></span>${barbs ? '<span class="in prick"></span>' : ''}${hpLine(1, i)}<span class="tags"></span><span class="fin">${flow ? '끝' : '마침'}</span>${flow ? '<b class="ch-ult">필살기</b>' : ''}<span class="spot"></span></button>`)).join('')}${duo ? seamHtml(duo.need, duo.name) : ''}</div>
       <div class="en" role="status"><small>기력</small><b></b><span></span>${sky ? `<i class="winds"><i>${GLYPH.wind}</i><i class="next">${GLYPH.wind}</i></i>` : ''}</div>${four && plain ? SACK : ''}
-      <div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
-      <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>
+      ${flow ? '' : `<div class="cmds n${slots}">${COMMANDS.slice(0, slots).map((_, i) => `<button class="cmd ${i % 2 ? 'turn' : ''}" data-slot="${i}" style="--tilt:${TILT[i]}deg"><span class="wet">${ink('stroke', i * 2, '', 'lay')}${ink('stroke', i * 2, '', 'lay red')}<span class="c"></span></span></button>`).join('')}</div>
+      <button class="end"><span class="wet">${ink('stroke', 5, '', 'lay')}<b>차례 마치기</b></span></button>`}
       <b class="whom" role="status">누구에게 쓸까요?</b><p class="sign-note" role="status"></p>
       <div class="list" hidden>${ink('face', 1, '', 'lay')}${ink('face', 0, 'transform:rotate(180deg)', 'lay')}<div class="rows"></div></div></div><div class="top"><div class="hurt"></div><div class="preload" aria-hidden="true">${ink('claw')}${ink('slash')}${ink('splat')}${ink('wide')}<i class="fx"></i>${veils ? `<i class="gl" style="background-image:url(${src('panes')})"></i>` : ''}</div></div></section>`;
   if (nest) {
@@ -904,10 +911,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   const mates = $$('.mate');
   const hud = $('.hud');
   // 칸의 자리는 남긴다: 모두에게 하는 것의 움직임이 칸마다 자리를 묻는다
-  if (absent) for (const m of mates) if (m.dataset.hero === absent) m.style.cssText += ';visibility:hidden;order:9';
+  if (absent) for (const m of mates) if (m.dataset.hero === absent) (flow ? m.parentElement! : m).style.cssText += ';visibility:hidden;order:9';
   const cmds = $$('.cmd');
   /** 단추는 그대로 두고 안쪽만 긋는다: 자른 자리는 눌리지 않기 때문이다 */
   const wets = $$('.cmd .wet');
+  // 스스로 흘러가는 싸움에는 차례 마치기가 없다
+  const endBtn = flow ? document.createElement('button') : $('.end');
   foes.forEach((_, i) => (lights[i] = new Set()));
   // 되감기로 돌아갈 자리: 남은 체력 바로 뒤의 옅은 금빛
   if (star) foes.forEach((b, i) => $('.hp > .cut:not(.late)', lordly(i) ? screen : b).insertAdjacentHTML('beforebegin', `<span class="cut again">${ink('bar', i + 1)}</span>`));
@@ -1016,7 +1025,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!ready1) tied = false;
     flag(seamEl, 'full', n >= duo.need);
     flag(seamEl, 'ready', ready1);
-    flag(seamEl, 'tied', tied || (!!queued && queued !== 'end' && queued.id === duo.id));
+    flag(seamEl, 'tied', tied || !!flow?.orders.at(duo.id) || (!!queued && queued !== 'end' && queued.id === duo.id));
     mates.forEach((b, i) => i && flag(b, 'tied-in', tied));
     tieName!.hidden = !tied;
     if (!tied) return;
@@ -1025,6 +1034,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 매듭: 한 번 누르면 이름과 숫자, 다시 누르거나 적을 누르면 쓴다 */
   function tie() {
+    if (flow && duo) return order(duo.id);
     if (theirs || !duo || R.over) return;
     pending = null;
     list = false;
@@ -1047,21 +1057,21 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const off = theirs || !!R.over;
     /** 받아 둔 기술이나 아이템 */
     const keep = queued && queued !== 'end' ? queued : null;
-    flag($('.end'), 'kept', queued === 'end');
+    flag(endBtn, 'kept', queued === 'end');
     mates.forEach((b, i) => {
       const h = R.s.party[i];
-      flag(b, 'on', !off && !pending && h.id === cur);
-      flag(b, 'acted', h.acted);
+      flag(b, 'on', !off && !pending && h.id === (doing || cur));
+      flag(b, 'acted', h.acted && !(flow && (theirs || doing === h.id)));
       flag(b, 'may', pending && mayTake(h.id));
       flag(b, 'to', pending?.at === h.id);
-      flag(b, 'kept', !!keep && !keep.item && (keep.id === specialOf(R, h.id) || (h.id !== cur && R.skill(keep.id).who === h.id)));
+      flag(b, 'kept', flow ? !!specialOf(R, h.id) && flow.orders.at(specialOf(R, h.id)!) : !!keep && !keep.item && (keep.id === specialOf(R, h.id) || (h.id !== cur && R.skill(keep.id).who === h.id)));
       if (guestly) flag(b, 'gs-spent', pending && !pending.item && !!R.skill(pending.id).again && h.acted && h.hp > 0 && h.id !== R.skill(pending.id).who);
       const g = four ? gaugeOf(R, h.id) : null;
       if (g === null) return;
       const v = String(h.hp > 0 ? g : 0);
       const fill = $('.gauge', b);
       if (fill.style.getPropertyValue('--g') !== v) fill.style.setProperty('--g', v);
-      flag(b, 'ready', !off && !pending && ready(h.id));
+      flag(b, 'ready', flow ? g >= 1 && h.hp > 0 && !R.over : !off && !pending && ready(h.id));
     });
     drawSeam(off);
     if (sack) {
@@ -1079,6 +1089,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (f.dataset.cur !== n) f.dataset.cur = n;
       badges();
     }
+    panel?.draw();
     const ids = skillsOf(cur);
     /** 발이 빠져 더 드는 기력. 비용에는 이미 들어 있다 */
     const mired = dune && hero(cur).sunk ? R.sand()!.more : 0;
@@ -1120,7 +1131,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       flag(b, 'kept', keep?.id === id);
     });
     const all = Math.max(R.rules.cfg.energy, f.energy);
-    set($('b', energy), `${f.energy}<i>/${R.rules.cfg.energy}</i>`);
+    // 끝보다 많은 때에 "5/4"로 적으면 잘못 센 것으로 보인다
+    set($('b', energy), flow && f.energy > R.rules.cfg.energy ? String(f.energy) : `${f.energy}<i>/${R.rules.cfg.energy}</i>`);
     // 점은 수가 바뀔 때만 새로 만들고, 쓰고 찬 것은 클래스로 움직인다
     const dots = $('span', energy);
     const had = $$('.dot:not(.off)', dots).length;
@@ -1128,7 +1140,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     [...dots.children].forEach((el, i) => flag(el, 'off', i >= f.energy));
     if (refill) refilled([...dots.children], had);
     refill = false;
-    flag($('.end'), 'due', !off && !busy && !duoReady() && !R.s.party.some((p) => canMove(p.id)));
+    flag(endBtn, 'due', !off && !busy && !duoReady() && !R.s.party.some((p) => canMove(p.id)));
     eager();
     const w = R.wind();
     energy.setAttribute('aria-label', `기력 ${f.energy}${w ? `, 지금 ${WINDS[w.now]}, 다음 ${WINDS[w.next]}` : ''}`);
@@ -1142,6 +1154,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 가리키거나 받을 사람을 고르는 중인 명령이 쓸 점이 깜빡인다 */
   let over1: HTMLElement | null = null;
   function eager() {
+    if (flow) return;
     const at = pending && !pending.item ? skillsOf(cur).indexOf(pending.id) : over1 ? +over1.dataset.slot! : -1;
     const id = theirs || R.over ? undefined : skillsOf(cur)[at];
     const n = id && R.canUse(id) ? R.skill(id).cost : 0;
@@ -1206,11 +1219,29 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       p.className = `plan ${cls}`;
     }
     set(p, html && `<span class="in-plan">${html}</span>`);
+    if (flow) dodge(i, `${cls} ${html}`);
+  }
+  /** 좁은 화면에서 할 일이 오른쪽 위의 단추에 가리면 그 아래로 내린다. 할 일이 바뀌거나 화면의 크기가 달라진 때만 잰다 */
+  const dodged: string[] = [];
+  function dodge(i: number, key: string) {
+    if (dodged[i] === key || lordly(i)) return;
+    dodged[i] = key;
+    const p = planOf(i);
+    p.style.translate = '';
+    const a = p.getBoundingClientRect();
+    if (!a.width) return;
+    // 낮은 화면에서 떠 있는 적의 할 일이 위로 넘치면 내려온다
+    let down = Math.max(0, Math.ceil(4 - ($('.in-plan', p).getBoundingClientRect().top - root.host.getBoundingClientRect().top)));
+    for (const c of root.host.parentElement!.querySelectorAll('.trip-corner > *')) {
+      const b = c.getBoundingClientRect();
+      if (b.width && b.left < a.right + 4 && b.right > a.left - 4 && b.top < a.bottom + down) down = Math.max(down, Math.round(b.bottom + 2 - a.top));
+    }
+    if (down > 0) p.style.translate = `0 ${down}px`;
   }
   /** 적과 체력, 상태. 움직임을 다 보인 뒤에 맞춘다 */
   function bodies() {
     const f = R.fight!;
-    const target = R.over ? null : foeNow();
+    const target = R.over ? null : flow ? mine : foeNow();
     const many = R.reach().length > 1;
     if (storm) {
       foresee();
@@ -1277,7 +1308,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       hpBar(b, h.hp, h.max, String(h.hp));
       flag($('.hp', b), 'low', low(h));
       const inn = $('.in', b);
-      set(inn, hit && h.hp > 0 ? `<i class="less">−</i>${hit}` : '');
+      set(inn, hit && h.hp > 0 ? `${dread(hit, h.hp)}<i class="less">−</i>${hit}` : '');
       flag(inn, 'fatal', hit >= h.hp);
       if (four) vowed.set(b, vowsOf(R, h.id));
       worn(b, h.shield, h.boost, h.poison ?? 0, f.cover === h.id, h.wet ?? 0);
@@ -1308,7 +1339,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       signEl.innerHTML = `${at.slice(1).map(([x, y], i) => {
         const [x0, y0] = at[i];
         return `<i class="ln" style="left:${x0}px;top:${y0}px;width:${Math.hypot(x - x0, y - y0).toFixed(1)}px;rotate:${Math.atan2(y - y0, x - x0).toFixed(3)}rad"><i></i></i>`;
-      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="lt">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span></span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
+      }).join('')}${stars.map((a, i) => `<span class="st" style="left:${xs[i]}px;top:${ys[i]}px"><i class="sl">${GLYPH.unlit}${GLYPH.lit}</i><span class="do">${icon(SIGN_ACTS[a][1])}<b>${COMMANDS[SIGN_ACTS[a][0]]}</b></span>${flow ? '<span class="by"></span>' : ''}</span>`).join('')}<span class="beam" style="left:${(xs.at(-1) ?? 0) + 30}px;top:${(ys.at(-1) ?? 0) + 17}px">${GLYPH.needle}${shine}</span>`;
       signEl.setAttribute('aria-label', stars.map((a) => COMMANDS[SIGN_ACTS[a][0]]).join(', '));
     }
     $$('.st', signEl).forEach((s, i) => {
@@ -1333,9 +1364,23 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const s = R.over ? null : R.sky();
     flag(signEl, 'on', s && s.stars.length && !theirs);
     if (s) drawSign(s.stars, s.lit, s.shine);
+    if (flow) drawWoven();
     drawComet(s?.comet ?? null);
   }
-  const starsAt = () => $$('.lt', signEl).map((e): [number, number] => {
+  /** 눌러 둔 스킬이 켤 별마다 그 사람의 얼굴. 아직 아무도 맡지 않은 첫 별을 돌려준다 */
+  function woven() {
+    const s = theirs || R.over ? null : R.sky();
+    if (!s || !flow) return null;
+    const by: Record<number, string> = {};
+    let at = s.lit;
+    for (const id of flow.orders.ids) if (at < s.stars.length && R.act(id) === s.stars[at]) by[at++] = R.skill(id).who;
+    return { by, next: s.stars[at] };
+  }
+  function drawWoven() {
+    const w = woven();
+    $$('.by', signEl).forEach((e, i) => set(e, w?.by[i] ? face(w.by[i]) : ''));
+  }
+  const starsAt = () => $$('.sl', signEl).map((e): [number, number] => {
     const { x, y } = boxOf(e);
     return [x, y];
   });
@@ -1550,8 +1595,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       // 활과 머리, 옆구리의 별까지 화면 안에 들고, 좁은 화면에서는 뒷몸과 꼬리만 밖으로 나간다. 할 일은 활 위의 빈 하늘에
       const low1 = all < 500;
       const [aw, ah] = art[chief];
-      const top0 = low1 ? 14 : tall ? 176 : 92;
-      const foot = low1 ? 12 : 40;
+      // 챕터의 휴대폰에서는 별자리가 군주의 할 일보다 한 줄 위에 있어 그만큼 낮게 선다
+      const top0 = low1 ? 14 : tall ? (flow ? 196 : 176) : 92;
+      const foot = low1 ? 12 : tall && flow ? 26 : 40;
       const h = Math.min(ah, H - top0 - foot, ((tall ? 1.3 : 0.98) * W * ah) / aw);
       const wide = (h * aw) / ah;
       place(chief, h, tall ? (wide / 2 - 2) / W : low1 ? 0.6 : 0.5, foot + Math.max(0, H - top0 - foot - h) * (tall ? 0.4 : 0.2));
@@ -1834,6 +1880,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   let chosen = 0;
   function choose(id: string) {
+    if (flow) return void (full(id) && order(specialOf(R, id)!));
     if (theirs || hero(id).hp <= 0) return;
     if (pending) {
       if (mayTake(id)) submit({ ...pending, at: id });
@@ -1863,6 +1910,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         foe = foes.filter((f) => R.reach().includes(+f.dataset.foe!)).reduce((a, b) => (far(b) < far(a) ? b : a), foe);
       }
       if (foe && R.reach().includes(+foe.dataset.foe!)) aim = +foe.dataset.foe!;
+      if (flow) return void (foe && R.reach().includes(+foe.dataset.foe!) && target(+foe.dataset.foe!));
       if (foe && !busy) selectTarget();
       if (tied && !early && !at.closest('.hud')) {
         // 매듭을 누른 다음 적을 누르면 그 적에게 쓴다. 우리에게 쓰는 것과 빈 곳은 거둔다
@@ -1883,7 +1931,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     'click',
     (e) => {
       const b = (e.target as Element).closest<HTMLElement>('.cmd, .mate, .end, .use, .sack, .knot');
-      if (!b || (early && (e as MouseEvent).detail > 0)) return;
+      if (!b || (!flow && early && (e as MouseEvent).detail > 0)) return;
       if (b.classList.contains('knot')) tie();
       else if (b.dataset.slot) press(+b.dataset.slot);
       else if (b.dataset.hero) choose(b.dataset.hero);
@@ -1896,13 +1944,24 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // 적과 우리 곁의 표시를 누르면 이름과 하는 일 한 줄. 누른 것이 하는 일(적 겨누기, 사람 고르기)은 그대로 된다
   let noted = 0;
   const note = $('.sign-note');
+  /** 안내가 켜져 있는 동안에는 싸움이 멈추고, 설명 줄은 지우고 새로 띄우지 않는다: 두 글이 겹친다 */
+  let taught = false;
+  function teaching(on: boolean) {
+    taught = on;
+    if (on) {
+      clearTimeout(noted);
+      note.classList.remove('on');
+    }
+    flow?.halt('guide', on);
+  }
   screen.addEventListener(
     'click',
     (e) => {
-      const sign = pending ? undefined : signAt(e.target as Element, (i) => {
+      if (taught) return;
+      const sign = pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && (landNote(e.target as Element) || foretold(e.target as Element))) || signAt(e.target as Element, (i) => {
         const f = R.fight?.foes[i < 0 ? chief : i];
         return !f || f.hp <= 0 ? null : f.broken ? 'broken' : delayed(R, i < 0 ? chief : i) ? 'delay' : R.moveOf(f).t;
-      });
+      }, !!flow) || (flow && (faceNote(e.target as Element) || foeNote(e.target as Element)));
       clearTimeout(noted);
       note.classList.toggle('on', !!sign);
       if (!sign) return;
@@ -1978,6 +2037,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     'trip-key',
     (event) => {
       const e = (event as CustomEvent<KeyboardEvent>).detail;
+      if (flow) return flowKey(e);
       const n = (duo ? ['1', '2', '3', '4', '5', '', '7'] : [...(four ? '123456' : '1234')]).indexOf(e.key);
       if (duo && e.key === '6') {
         e.preventDefault();
@@ -2051,9 +2111,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (c.item ? !R.canItem(c.id, c.at as string | undefined) : !R.canUse(c.id)) return done();
     if (!c.item && R.skill(c.id).to === 'foe') at = foeNow();
     busy = true;
+    if (clock) {
+      lastAt = clock.now();
+      doing = R.skill(c.id).who;
+    }
     if (heat) {
       rift(R.fight!.heat!);
       $$('.vc-loss.on').forEach(x => x.classList.remove('on'));
+    }
+    if (flow) {
+      const k = c.item ? null : R.skill(c.id);
+      flag($('.fight'), 'ch-out', !!k && ['foe', 'foes', 'random'].includes(k.to) && !k.shield && !k.heal);
     }
     const cost = c.item ? 0 : R.skill(c.id).cost;
     const left = R.fight!.energy - cost;
@@ -2070,8 +2138,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const back1 = R.fight!.energy - left;
     if (!c.item && back1 > 0) window.setTimeout(() => !gone() && pop($('span', energy), `+${back1}`, 'gold', 30), 420);
     await play(ev);
-    bodies();
-    if (!R.over && !queued && !more()) return finish();
+    if (!flow) bodies();
+    if (!flow && !R.over && !queued && !more()) return finish();
     return done();
   }
   /** 적마다 이번에 하는 일. 판은 바로 다음 차례로 넘어가므로 적어 둔다 */
@@ -2079,6 +2147,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   async function finish() {
     busy = theirs = true;
     queued = null;
+    if (flow) flag($('.fight'), 'ch-out', false);
     if (heat) {
       rift(R.fight!.heat!);
       $$('.vc-loss.on').forEach(x => x.classList.remove('on'));
@@ -2088,7 +2157,9 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (star) flag(signEl, 'on', false);
     if (caves) hear(R.echo()!.last);
     turnSign('적의 차례', true);
-    await wait(300);
+    foeAt = 0;
+    if (clock) await clock.until(clock.now() + PACE.foes);
+    else await wait(300);
     acts = R.fight!.foes.map((f) => (f.hp > 0 && !f.broken ? R.moveOf(f) : null));
     const ev = R.play('t');
     if (nest) scalesNow = R.over ? null : R.scale();
@@ -2099,12 +2170,14 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       });
     aim = null;
     await play(ev);
+    if (clock && foeAt && !R.over) await clock.until(foeAt + PACE.last);
     theirs = false;
     if (!R.over) {
       cur = nextOf(party[0].id);
       refill = true;
       opened = performance.now();
       turnSign('내 차례');
+      openTurn();
     }
     return done();
   }
@@ -2112,7 +2185,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (gone()) return;
     if (R.over) return verdict(R.over === 'win');
     busy = false;
+    doing = '';
+    if (flow) {
+      aim = null;
+      if (mine !== null && !alive(mine)) mine = null;
+      due = Math.max(due, clock!.now() + PACE.rest);
+      if (flow.orders.size) free = Math.max(free, clock!.now() + PACE.stored);
+    }
     draw();
+    if (flow) return void teachLand().then((shown) => (shown ? undefined : teachBreak())).then(run);
     const q = queued;
     queued = null;
     if (q) submit(q);
@@ -2133,6 +2214,252 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     submit(k === 'i' ? { id, item: true, at } : { id, at: aim !== null && R.skill(id).to === 'foe' ? aim : at });
   }
   if (auto) root.addEventListener(TRIP_AUTO, self, { signal: stop });
+
+  // ── 스스로 흘러가는 싸움(flow.ts) ──
+  /** 사람이 겨눈 적. 살아 있는 동안 스스로 하는 공격도 그 적에게 간다 */
+  let mine: number | null = null;
+  /** 지금 움직이는 사람 */
+  let doing = '';
+  /** 마지막 움직임, 마지막 적의 시작 */
+  let lastAt = -Infinity;
+  let foeAt = 0;
+  /** 이때부터 누른 것이 나가고, 이때 스스로 움직인다 */
+  let free = 0;
+  let due = 0;
+  /** 다음에 스스로 할 것. 사람이 누르면 버리고 다시 묻는다 */
+  let soon: string | null = null;
+  const full = (id: string) => hero(id).hp > 0 && (gaugeOf(R, id) ?? 0) >= 1;
+  const panel = flow && flowPanel({ R, kit, host: flow, stop, hud, theirs: () => theirs, blown: sky || sea, price: (cost, bound, lack) => price(cost, bound, 0, lack), mark: suits, press: order });
+  /** 이 지역의 규칙에 드는 스킬: 별자리의 다음 별을 켜는 것, 먹구름이 모인 사람의 번개를 튕기는 것 */
+  function suits(id: string) {
+    if (!R.canUse(id)) return '';
+    if (star) return R.act(id) === woven()?.next ? GLYPH.lit : '';
+    if (!storm || !R.storm()?.bolt || omen?.held) return '';
+    // 막는 것이 여럿이면 가장 나은 하나만 가리킨다. 판이 그대로인 동안은 다시 셈하지 않는다
+    const now = `${R.fight!.turn} ${R.fight!.energy} ${party.map((h) => +hero(h.id).acted + hero(h.id).hp).join()}`;
+    if (now !== shelterAt) {
+      shelterAt = now;
+      sheltered = shelter(R, panel!.cells.map((b) => b.dataset.skill!).filter((k) => R.canUse(k) && guards(k)), aimedAt);
+    }
+    return id === sheltered ? GLYPH.back : '';
+  }
+  let shelterAt = '';
+  let sheltered: string | undefined;
+  /** 누른 스킬이 지금 나가면 받을 이까지('a:ram:0') */
+  function aimedAt(id: string) {
+    const { to } = R.skill(id);
+    return to === 'foe' ? `a:${id}:${mine !== null && R.reach().includes(mine) ? mine : aimFoe(R)}` : to === 'ally' ? `a:${id}:${aimHelp(R, id, coming)}` : `a:${id}`;
+  }
+  /** 사람이 적을 누른 차례. 그 차례에는 누르지 않은 사람도 그 적에게 빛을 모으거나 그 적을 떨어뜨린다 */
+  let pull = -1;
+  /** 차례가 열렸다: 띠가 지나가면 누른 것이 나가고, 조금 더 있으면 스스로 움직인다 */
+  function openTurn(first = false, after = 0) {
+    if (!clock) return;
+    const at = clock.now() + after;
+    free = at + PACE.sign;
+    due = at + (star && R.sky()?.stars.length ? PACE.star : first ? PACE.first : PACE.turn);
+    soon = null;
+  }
+  /** 다음 것을 잡아 둔다. 누른 것이 먼저이고, 없으면 틈이 지난 뒤 스스로 */
+  function run() {
+    if (!flow || !clock || gone()) return;
+    clock.off(run);
+    if (busy || theirs || R.over || clock.halted) return ring(null);
+    const top = Math.max(R.rules.cfg.energy, R.fight!.energy);
+    // 쓰러지거나 묶여 이제 쓸 수 없는 것은 조용히 거둔다
+    flow.orders.tidy((id) => hero(R.skill(id).who).hp > 0 && R.skill(id).cost <= top && (id !== specialOf(R, R.skill(id).who) || full(R.skill(id).who)) && (id !== duo?.id || (R.fight!.pair ?? 0) >= duo.need));
+    const now = clock.now();
+    const told = flow.orders.first((id) => R.canUse(id));
+    if (told) {
+      ring(null);
+      if (now < free) return clock.at(free, run);
+      flow.orders.drop(told);
+      flow.again();
+      soon = null;
+      const { to } = R.skill(told);
+      aim = mine;
+      return void use({ id: told, at: to === 'ally' ? aimHelp(R, told, coming) : undefined });
+    }
+    if (soon === null) {
+      soon = flow.next();
+      const join = mine !== null && pull === R.fight!.turn && soon ? joinIn(R, mine, soon, (who) => flow.orders.of(who)) : null;
+      if (join && join !== soon) {
+        soon = join;
+        flow.again();
+      }
+    }
+    const at = Math.max(due, lastAt + PACE.step);
+    if (now < at) {
+      ring(soon === 't' ? null : R.skill(soon.split(':')[1]).who, at - now);
+      return clock.at(at, run);
+    }
+    ring(null);
+    const [k, id, to] = soon.split(':');
+    soon = null;
+    if (k === 't') return void finish();
+    if (k === 'i') return void use({ id, item: true, at: to });
+    if (R.skill(id).to === 'foe') {
+      aim = mine !== null && R.reach().includes(mine) ? mine : +to;
+      aimed(aim);
+    }
+    return void use({ id, at: to });
+  }
+  /** 다음 사람의 얼굴에 테가 차오른다. 붙인 두 겹을 서로 반대로 밀어, 그리는 것은 합성뿐이다 */
+  let rung: Animation[] = [];
+  let ringed = '';
+  function ring(who: string | null, ms = 0) {
+    const key = who ? `${who} ${Math.round((clock!.now() + ms) / 50)}` : '';
+    if (key === ringed) return;
+    ringed = key;
+    for (const a of rung) a.cancel();
+    rung = [];
+    mates.forEach((m) => flag(m, 'next', m.dataset.hero === who));
+    if (!who) return;
+    if (cur !== who) {
+      cur = who;
+      mates.forEach((m) => flag(m, 'on', m.dataset.hero === who));
+    }
+    const out = $('.ch-ring', mates.find((m) => m.dataset.hero === who)!);
+    const go = (e: Element, y: number) => e.animate([{ transform: `translateY(${y}%)` }, { transform: 'none' }], { duration: ms, fill: 'forwards' });
+    rung = [go(out, 100), go(out.firstElementChild!, -100)];
+  }
+  clock?.turned((halted) => {
+    for (const a of rung) halted ? a.pause() : a.play();
+    if (!halted) run();
+  });
+  /** 누른 스킬을 줄에 담거나 거둔다. 아무도 움직이지 않으면 바로 나간다 */
+  function order(id: string) {
+    if (!flow || !clock) return;
+    const { who } = R.skill(id);
+    if (R.over || hero(who).hp <= 0) {
+      play1('deny');
+      return void panel!.refuse(id);
+    }
+    play1(flow.orders.press(who, id) ? 'trip_pick' : 'ui_close');
+    flow.again();
+    soon = null;
+    relit();
+    run();
+  }
+  /** 줄이 바뀌었다: 켜진 칸과 얼굴, 별마다 맡은 사람 */
+  function relit() {
+    panel!.lit();
+    for (const m of mates) flag(m, 'kept', !!specialOf(R, m.dataset.hero!) && flow!.orders.at(specialOf(R, m.dataset.hero!)!));
+    drawSeam(theirs || !!R.over);
+    if (!star) return;
+    panel!.marks();
+    drawWoven();
+  }
+  /** 별자리를 누르면 남은 별을 셋이 차례로 잇는다. 다시 누르면 거둔다. 할 말이 있으면 돌려준다 */
+  function weave(): readonly [string, string] | undefined {
+    if (!flow || theirs || R.over || !R.sky()?.stars.length) return;
+    const ids = signTeam(R, aimedAt);
+    if (!ids) {
+      play1('deny');
+      if (R.sky()!.full) return ['별자리', '이번 차례에는 다 이었습니다.'];
+      return ['별자리', '이번 차례에는 다 이을 수 없습니다.'];
+    }
+    const off = ids.every((id, i) => flow.orders.at(id) === i + 1);
+    flow.orders.clear();
+    if (!off) for (const id of ids) flow.orders.press(R.skill(id).who, id);
+    play1(off ? 'ui_close' : 'trip_pick');
+    dab(signEl);
+    flow.again();
+    soon = null;
+    relit();
+    run();
+    return undefined;
+  }
+  /** 겨눈 적의 둘레. 판의 다른 것은 다시 그리지 않아 누가 움직이는 동안에도 부른다 */
+  function aimed(i: number | null) {
+    const many = R.reach().length > 1;
+    foes.forEach((b, n) => {
+      flag(b, 'aim', many && i === n);
+      if (lordly(n)) flag(bodyOf(n), 'aim', many && i === n);
+    });
+  }
+  function target(i: number) {
+    if (R.over) return;
+    if (mine !== i) play1('trip_pick');
+    mine = i;
+    if (!busy) aim = i;
+    aimed(i);
+    if (!flow || (!sky && !prism)) return;
+    pull = R.fight!.turn;
+    soon = null;
+    run();
+  }
+  /** 이만큼 받으면 쓰러진다: 붉은 수 곁의 깨진 하트 */
+  function dread(hit: number, hp: number) {
+    return flow && hit >= hp ? '<i class="ch-fall" aria-hidden="true"><i></i><i></i></i>' : '';
+  }
+  /** 받을 피해가 있는 얼굴을 누르면 그것을 먼저 말한다. 방패가 아닌 표시는 저마다의 뜻(signs.ts)을 말한다 */
+  function foretold(at: Element): readonly [string, string] | undefined {
+    const m = at.closest<HTMLElement>('.mate');
+    const sign = at.closest<HTMLElement>('.tags [data-sign]')?.dataset.sign;
+    if (!m || full(m.dataset.hero!) || (sign && sign !== 'guard')) return;
+    const harm = $('.in', m);
+    if (!harm.textContent || m.classList.contains('dead')) return;
+    const h = hero(m.dataset.hero!);
+    const [, text] = signAt(harm, () => null, true)!;
+    if (harm.classList.contains('fatal')) return [name(h.id), text];
+    const guard = $$('.tags [data-sign=guard]', m)[0]?.textContent;
+    return [name(h.id), `${text}${guard ? ` 방패 ${guard}만큼은 이미 뺀 수입니다.` : ''}${h.bound ? ' 묶여서 기술의 기력이 1 더 듭니다.' : ''}`];
+  }
+  /** 네 지역에만 있는 것: 떨어지는 별, 군주와 적의 몸에 뜨는 되돌릴 피해, 얼굴의 번개와 빛, 되감아 돌아갈 자리 */
+  function landNote(at: Element): readonly [string, string] | undefined {
+    // 적의 차례에는 판이 이미 다음 차례라 수를 적지 않는다
+    if (theirs && at.closest('.omened-by, .comet')) return ['떨어지는 별', '남은 차례가 지나면 모두에게 떨어집니다. 그 전에 별자리를 다 이으면 적에게 떨어집니다.'];
+    if (theirs && at.closest('.jolt')) return ['번개', '이 사람에게 떨어집니다. 방패 스킬로 지키면 적에게 튕깁니다.'];
+    if (theirs || R.over) return;
+    const who = (i: number) => (i < 0 ? '적' : kindOf(i).name);
+    const c = star ? R.sky()?.comet : null;
+    if (c && at.closest('.omened-by, .comet')) return ['떨어지는 별', `${['이번', '다음'][c.in - 1] ?? `${c.in}번째`} 차례가 끝나면 모두 ${c.n}만큼 다칩니다. 그 전에 별자리를 다 이으면 ${who(c.to)}에게 떨어집니다.`];
+    const b = storm ? R.storm()?.bolt : null;
+    if (b && at.closest('.jolt')) return ['번개', omen?.held ? `방패로 막았습니다. 차례가 끝나면 ${who(b.to)}에게 ${b.back}만큼 튕깁니다.` : `차례가 끝나면 이 사람에게 ${b.n}만큼 떨어집니다. 방패 스킬로 지키면 적에게 튕깁니다.`];
+    if (at.closest('.rebound.on')) {
+      const i = +at.closest<HTMLElement>('.foe')!.dataset.foe!;
+      if (b) return ['튕길 번개', `번개를 방패로 막으면 이 적이 ${b.back}만큼 다칩니다.`];
+      if (c?.to === i) return ['되돌릴 별', `별자리를 다 이으면 떨어지는 별이 이 적에게 ${c.back}만큼 떨어집니다.`];
+      return ['별빛', '별자리를 다 이으면 별빛이 이 적을 때립니다.'];
+    }
+    // 빛은 받을 피해보다 먼저 말한다
+    if (at.closest('.lamp')) return signAt(at, () => null, true);
+    const hp = star && at.closest('.hp') && at.closest<HTMLElement>('.foe, .lordbar');
+    const back = hp ? R.rewinds().find((r) => r.i === (hp.dataset.foe ? +hp.dataset.foe : chief)) : undefined;
+    return back && ['되감기', `적의 차례에 체력이 ${back.to}까지 돌아갑니다.${R.fight!.foes[back.by].brk > 0 ? ' 주황 눈금을 모두 없애면 멈춥니다.' : ''}`];
+  }
+  /** 홀로 선 적의 몸을 누르면 이름과 체력: 겨눌 것이 하나뿐이라 달리 보이는 것이 없다. 장막을 두른 적은 여럿이어도 장막을 말한다 */
+  function foeNote(at: Element): readonly [string, string] | undefined {
+    const b = at.closest<HTMLElement>('.foe');
+    if (!b || theirs || R.over) return;
+    const e = R.fight!.foes[+b.dataset.foe!];
+    if (e.hp <= 0 || (R.reach().length !== 1 && !e.veil)) return;
+    return [kindOf(+b.dataset.foe!).name, `체력 ${e.hp}/${e.max}${e.veil ? '. 장막이 있어 피해가 절반만 들어갑니다.' : ''}`];
+  }
+  /** 필살기가 차지 않은 얼굴을 누르면 이름과 지금 걸린 것 */
+  function faceNote(at: Element): readonly [string, string] | undefined {
+    const m = at.closest<HTMLElement>('.mate');
+    if (!m || full(m.dataset.hero!)) return;
+    const h = hero(m.dataset.hero!);
+    const on = $$('.tags [data-sign]', m).map((e) => signAt(e, () => null)).filter((x) => x) as [string, string][];
+    if (h.bound) on.unshift(['묶임', '기술의 기력이 1 더 듭니다.']);
+    if (h.hp <= 0) return [name(h.id), '쓰러졌습니다.'];
+    if (on.length) return [name(h.id), on.slice(0, 2).map(([a, b]) => `${a}: ${b}`).join(' ')];
+    const g = gaugeOf(R, h.id);
+    return [name(h.id), `체력 ${h.hp}/${h.max}${g === null ? '' : `, 필살기 ${Math.floor(g * 100)}%`}`];
+  }
+  /** 자판: 1~9 스킬 칸, 화살표 겨눌 적 */
+  function flowKey(e: KeyboardEvent) {
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const id = /^[1-9]$/.test(e.key) ? panel!.nth(+e.key - 1) : undefined;
+    if (!by && !id) return;
+    e.preventDefault();
+    if (e.repeat || R.over) return;
+    if (id) return order(id);
+    const all = R.reach();
+    if (all.length) target(mine === null || !all.includes(mine) ? all[0] : step(all, mine, by));
+  }
   /** 누구의 차례인지 붓글씨 한 줄. 누르기를 막지 않고 스스로 치운다 */
   function turnSign(text: string, foe = false) {
     const e = keep(text, () => {
@@ -2149,16 +2476,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     stamp(word, 150, 50);
     e.animate([{ opacity: 1 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], 640);
   }
-  /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다 */
+  /** 승리와 패배: 넓은 획 위에 글씨 한 번. 그대로 두고 창이 닫힌다. 뒤에 싸움이 더 있으면 승리라고 하지 않는다 */
   async function verdict(won: boolean) {
+    const next = won && flow && !flow.last;
     draw();
-    await wait(won ? 200 : 420);
+    await wait(won ? (flow ? PACE.won : 200) : 420);
     if (gone()) return;
     busy = false;
     play1(won ? 'trip_win' : 'trip_lose');
     if (won) stage()?.won(boss);
-    cut.innerHTML = `${ink('wide', 0, '', 'w0')}${ink('stroke', 3, `--c:var(--${won ? 'blood' : 'ash'})`, 'w1')}<b>${won ? '승리' : '패배'}</b>`;
-    cut.className = 'on verdict';
+    cut.innerHTML = `${ink('wide', 0, '', 'w0')}${ink('stroke', 3, `--c:var(--${won ? 'blood' : 'ash'})`, 'w1')}<b>${next ? '다음 싸움' : won ? '승리' : '패배'}</b>`;
+    cut.className = `on verdict ${next ? 'ch-onward' : ''}`;
     const [a, b, c] = cut.children;
     paint(a, 240);
     stamp(c, 160, 110);
@@ -2209,7 +2537,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 잠깐 보이고 사라지는 조각을 화면 위에 놓는다 */
   function put(html: string, x: number, y: number, w: number, h: number, turn = 0) {
     const e = document.createElement('div');
-    e.className = 'bit';
+    // 스스로 흘러가는 싸움에서 적 쪽의 조각은 아래 칸 뒤로 지나간다(flow.css)
+    e.className = flow && y < field.clientHeight ? 'bit low' : 'bit';
     e.style.cssText = `left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;transform:rotate(${turn}deg)`;
     e.innerHTML = html;
     top.append(e);
@@ -2267,12 +2596,27 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   };
   let pops = 0;
   /** 얼룩이 번지고 숫자가 내려찍혔다가 떨어진다 */
-  function blot(e: HTMLElement, ms: number) {
-    anim(e.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
+  function blot(e: HTMLElement, ms: number, stain = e) {
+    const a = anim(stain.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
+    if (stain !== e) fleeting(stain, a);
     return anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms);
   }
+  /** 끝에 걸린 숫자를 화면 안으로 당긴다. 넉넉히 안쪽이면 재지 않는다 */
+  function inward(e: HTMLElement, x: number, size: number, text: string) {
+    const W = app.clientWidth;
+    const far = size * (0.4 * text.replace(/<[^>]*>/g, '0').length + 1);
+    if (x > far && x < W - far) return;
+    const n = e.lastElementChild as HTMLElement;
+    // 기울기와 그림자의 몫
+    const edge = size * 0.12 + 6;
+    const fit = (W - edge * 2) / n.offsetWidth;
+    if (fit < 1) n.style.fontSize = `${Math.floor(size * fit)}px`;
+    const [mid, half] = [e.offsetLeft + n.offsetLeft + n.offsetWidth / 2, n.offsetWidth / 2 + edge];
+    const by = Math.max(half, Math.min(W - half, mid)) - mid;
+    if (by) e.style.left = `${e.offsetLeft + by}px`;
+  }
   /** 먹 얼룩 위로 내려찍히는 숫자. size는 글씨 크기 */
-  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = 620) {
+  function pop(at: Element | null, text: string | number, cls = '', size = 44, ms = flow ? PACE.num : 620) {
     if (!at) return;
     const b = boxOf(at);
     const n = pops++;
@@ -2281,8 +2625,22 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const turn = [-9, 8, -4, 6, -7][n % 5];
     const word = cls.includes('word');
     const r = size * (word ? 1.9 : cls === 'white' ? 2.3 : 3);
-    const e = put(`${ink('splat', n)}<b class="num ${cls}" style="font-size:${size}px">${text}</b>`, b.x + (mate ? 0 : b.w * side), b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]), r, r, turn);
-    fleeting(e, blot(e, ms));
+    const x = b.x + (mate ? 0 : b.w * side);
+    let y = b.y + (mate ? -b.h * 0.12 : b.h * [-0.12, -0.02, 0.1, -0.16, 0.04][n % 5]);
+    const num = `<b class="num ${cls}" style="font-size:${size}px">${text}</b>`;
+    if (!flow) {
+      const e = put(ink('splat', n) + num, x, y, r, r, turn);
+      inward(e, x, size, String(text));
+      return fleeting(e, blot(e, ms));
+    }
+    // 얼룩은 아래 칸의 뒤로, 숫자는 늘 맨 위에. 적의 숫자는 칸까지 내려오지 않는다
+    y = Math.max(size * 0.65, Math.min((y < field.clientHeight ? field : app).clientHeight - size * 0.65, y));
+    const stain = put(ink('splat', n), x, y, r, r, turn);
+    const e = put(num, x, y, r, r, turn);
+    e.classList.add('ch-hit');
+    inward(e, x, size, String(text));
+    stain.style.left = e.style.left;
+    fleeting(e, blot(e, ms, stain));
   }
   /** 그 사람의 얼굴 위에 잠깐 찍히는 표식 */
   function brisk(who: string | undefined, g: string) {
@@ -3132,6 +3490,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (star) rises();
     turnSign('내 차례');
     theirs = false;
+    openTurn(true);
     return done();
   }
   /** 등의 판 사이에 빛이 꼬리부터 차례로 켜져 입으로 모인다 */
@@ -3262,6 +3621,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     }
     return 0;
   }
+  /** 적의 차례에서 다음 적이 움직이기 시작하는 사건인지. 한 번에 여럿에게 하는 것(북돋기, 모두 막기)은 하나로 친다 */
+  const STARTS = /^(swing|stun|foeShield|foeUp|foeHeal|dive|call|thorn|harden|gale|veil|rain|drum|comet|rewind|deepen|bury|coil|stoke|drink|verdict|discharge|echo)$/;
+  function begins(ev: TripEvent[], at: number) {
+    const e = ev[at];
+    if (!('i' in e) || !STARTS.test(e.e)) return false;
+    const was = ev.slice(0, at).reverse().find((x) => STARTS.test(x.e) && 'i' in x) as (TripEvent & { i: number }) | undefined;
+    if (!was) return true;
+    if (was.i === e.i) return false;
+    return e.e !== was.e || /^(swing|stun)$/.test(e.e) || (acts[e.i]?.t !== 'cheer' && acts[was.i]?.t === acts[e.i]?.t);
+  }
   async function play(ev: TripEvent[]) {
     // 분출 피해를 먼저 양쪽에 한꺼번에 보이고, 쓰러지는 동작은 그 뒤에 한다.
     const atBurst = heat ? ev.findIndex(x => x.e === 'erupt') : -1;
@@ -3325,6 +3694,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       const who = 'who' in e && e.who ? (mates.find((h) => h.dataset.hero === e.who) ?? null) : null;
       const art = foe && $('.art', foe);
       const spot = foe ? $('.spot', foe) : who && $('.spot', who);
+      if (clock && theirs && begins(ev, at)) {
+        if (foeAt) await clock.until(foeAt + PACE.foe);
+        if (gone()) return;
+        foeAt = clock.now();
+      }
       switch (e.e) {
         case 'use':
           tuck(false);
@@ -4665,6 +5039,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         case 'down':
           play1('trip_down');
           who!.classList.add('dead');
+          if (flow) {
+            // 담아 둔 것도 거둔다. 둘의 필살기는 둘이 다 서 있어야 한다
+            flow.orders.tidy((id) => R.skill(id).who !== e.who && (id !== duo?.id || e.who === 'me'));
+            flag(who!, 'kept', false);
+            panel!.lit();
+            drawSeam(true);
+          }
           who!.classList.remove('bn-in', 'bn-due');
           flag(who!, 'bound', false);
           if (storm) {
@@ -4845,7 +5226,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           await wait(stage() ? 150 : 0);
           cue(`trip_star_${e.at + 1}`);
           drawSign(sign.split(',') as (keyof typeof SIGN_ACTS)[], e.at + 1, 0);
-          anim($('.lt', s), [{ transform: 'scale(2.1)', opacity: 0.4 }, { transform: 'scale(.92)', opacity: 1, offset: 0.4 }, STILL], 340);
+          anim($('.sl', s), [{ transform: 'scale(2.1)', opacity: 0.4 }, { transform: 'scale(.92)', opacity: 1, offset: 0.4 }, STILL], 340);
           await wait(full ? 90 : 60);
           break;
         }
@@ -4991,10 +5372,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       stamp(planOf(i).firstElementChild ?? planOf(i), 180, at + 640 + i * 60);
     });
     rise($('.hud > .k'), 380, at + 40);
-    if (!calm.matches) mates.forEach((b, i) => b.animate([{ transform: 'translateY(270px)' }, STILL], { duration: 360, delay: at + 140 + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+    if (!calm.matches) (flow ? $$('.ch-man') : mates).forEach((b, i) => b.animate([{ transform: 'translateY(270px)', zIndex: 3 }, { ...STILL, zIndex: 3 }], { duration: 360, delay: at + 140 + i * 60, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
     stamp(energy, 180, at + 420);
     wets.forEach((b, i) => paint(b, 260, at + 300 + i * 60));
-    paint($('.end .wet'), 260, at + 540);
+    if (!flow) paint($('.end .wet'), 260, at + 540);
   }
 
   cur = nextOf(party[0].id);
@@ -5014,16 +5395,48 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   if (sky && fresh && !boss) window.setTimeout(firstWind, 620);
   if (star && fresh && !boss) window.setTimeout(() => !gone() && rises(), 640);
   if (fresh && !boss) window.setTimeout(() => !gone() && turnSign('내 차례'), 900);
+  if (flow && !(fresh && boss)) openTurn(fresh, fresh ? 900 : 0);
   if (scalesNow?.now != null && !(fresh && boss)) cue('trip_scale');
   if (fresh && boss) void arrive();
   // ── 처음 안내(guide.ts): 기기마다 한 번, 또는 ? 안의 다시 보기 ──
   let tutor: { close(): void } | null = null;
   /** 주황 눈금이 처음 보일 때 한 번. 첫 전투의 안내나 저절로가 도는 동안에는 나오지 않는다 */
-  function teachBreak() {
-    if (busy || theirs || gone() || R.over || !guided('fight') || guided('brk')) return;
+  async function teachBreak() {
+    if (busy || theirs || gone() || R.over || !guided(flow ? 'flow' : 'fight') || guided(flow ? 'flowBrk' : 'brk')) return;
     const i = R.fight!.foes.findIndex((f) => f.hp > 0 && !f.broken && f.brk > 0 && R.moveOf(f).t === 'big');
     const row = i < 0 ? null : planOf(i).querySelector('.pips:not(.wing)');
-    if (row) void breakGuide(root, row, stop);
+    if (!row) return;
+    teaching(true);
+    await breakGuide(root, row, stop, flow ? 'flowBrk' : 'brk');
+    teaching(false);
+  }
+  /** 지역의 규칙이 처음 보일 때 한 번(챕터 원정): 밝힐 곳과 글 한 줄, 많아야 둘 */
+  async function teachLand(): Promise<boolean> {
+    if (!flow || busy || theirs || gone() || R.over || !guided('flow')) return false;
+    const list = R.reach();
+    const body = (i: number) => (lordly(i) ? bodyOf(i) : $('.body', foes[i]));
+    // 고를 적이 하나뿐이면 누를 것은 때리는 스킬이다
+    const strikes = () => panel!.cells.filter((b) => {
+      const k = R.skill(b.dataset.skill!);
+      return R.canUse(k.id) && k.dmg > 0 && k.to !== 'ally' && k.to !== 'self';
+    });
+    const near = (i: number, text: string) => [list.length > 1 ? { at: () => [body(i)], text: '적을 누르면 이번 차례에 모두 그 적을 때립니다.' } : { at: strikes, text }];
+    const flier = sky ? list.find((i) => R.fight!.foes[i].air && !R.fight!.foes[i].broken) : undefined;
+    const bolt = storm ? R.storm()?.bolt : null;
+    const [id, steps] = ((): readonly [LandGuide, readonly LandStep[]] | readonly [] => {
+      if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier, '적을 때리는 스킬을 누르면 깃털이 줄어듭니다.')]];
+      if (prism && list.length) return ['flowLight', [{ at: () => [planOf(list[0]).querySelector('.lights')], text: '셋이 같은 적을 때리면 흰빛이 터집니다.' }, ...near(list[0], '한 사람에 하나씩, 적을 때리는 스킬을 누르세요.')]];
+      if (bolt) return ['flowBolt', [{ at: () => mates.filter((m) => m.dataset.hero === omen?.who), text: '차례가 끝나면 이 사람에게 번개가 떨어집니다.' }, { at: () => panel!.cells.filter((b) => R.canUse(b.dataset.skill!) && guards(b.dataset.skill!)), text: '방패 스킬을 누르면 번개가 적에게 튕깁니다.' }]];
+      if (star && guided('flowSign') && R.sky()?.comet && R.sky()?.stars.length && signEl.classList.contains('on'))
+        return ['flowComet', [{ at: () => [dueEl, cometEl.firstElementChild], text: '이 별이 떨어지면 모두 크게 다칩니다.' }, { at: () => [signEl], text: '그 전에 별자리를 눌러 다 이으면 별이 적에게 떨어집니다.' }]];
+      if (star && R.sky()?.stars.length && signEl.classList.contains('on')) return ['flowSign', [{ at: () => [signEl], text: '별자리를 누르면 셋이 이 순서대로 움직입니다. 다 이으면 별빛이 적을 때립니다.' }]];
+      return [];
+    })();
+    if (!id || !steps || guided(id)) return false;
+    teaching(true);
+    await landGuide(root, id, steps, stop);
+    teaching(false);
+    return true;
   }
   const teach = (delay: number) => {
     tutor?.close();
@@ -5048,12 +5461,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
         sore: (id) => +($('.in', mates.find((m) => m.dataset.hero === id)!).textContent ?? '').replace(/\D/g, ''),
         energy,
         cmds,
-        end: $('.end'),
+        end: endBtn,
       },
       delay,
     );
   };
-  root.addEventListener(
+  if (!flow) root.addEventListener(
     GUIDE_AGAIN,
     () => {
       forgetGuides();
@@ -5061,14 +5474,38 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     },
     { signal: stop },
   );
+  /** 스스로 흘러가는 싸움의 첫 안내: 떠 있는 동안 멈추고, 닫으면 이어진다. 그 전에 누른 것은 남는다 */
+  async function first() {
+    teaching(true);
+    stop.addEventListener('abort', () => flow!.halt('guide', false), { once: true });
+    await wait(fresh ? 1600 : 500);
+    while (busy && !gone()) await wait(100);
+    const i = R.fight!.foes.findIndex((f) => f.hp > 0 && !f.broken && ['hit', 'big', 'all'].includes(R.moveOf(f).t));
+    if (!gone()) await flowGuide(root, i < 0 ? null : planOf(i), $$('.ch-cells'), stop);
+    // 띠는 벌써 지나갔다: 안내 전에 누른 것이 바로 나간다
+    free = clock!.now();
+    due = free + PACE.turn;
+    teaching(false);
+  }
   // 들어오는 움직임과 '내 차례'가 지나간 뒤에
-  if (!guided('fight')) teach(fresh && !boss ? 1600 : 500);
+  if (flow) {
+    if (!guided('flow')) void first();
+    else if (!(fresh && boss)) window.setTimeout(() => void teachLand().then((shown) => (shown ? undefined : teachBreak())).then(run), fresh ? 1500 : 300);
+  } else if (!guided('fight')) teach(fresh && !boss ? 1600 : 500);
   // 저절로가 켜져 있으면 그것이 먼저 움직인다(chapter/fight.ts는 fresh에서 1500ms 뒤에 깨운다)
-  window.setTimeout(teachBreak, fresh ? 1900 : 1000);
-  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, bodies, clash, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
+  if (!flow) window.setTimeout(teachBreak, fresh ? 1900 : 1000);
+  if (import.meta.env.DEV) Object.assign(window, { __trip: { R, submit, press, choose, bodies, clash, order, pop, get orders() { return flow?.orders; }, get busy() { return busy; }, get vfx() { return vfx; }, get show() { return show; }, at: 'fight' } });
 
   return {
-    size,
+    size() {
+      size();
+      if (flow) {
+        dodged.length = 0;
+        foes.forEach((_, i) => alive(i) && drawPlan(i));
+      }
+      // 화면이 바뀌면 떨어지는 별도 빈 하늘을 새로 찾는다
+      if (cometEl?.classList.contains('on')) hang(true);
+    },
     close() {
       ends.abort();
       for (const t of waits) clearTimeout(t);

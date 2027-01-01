@@ -132,7 +132,7 @@ export const PLAY_SPOTS: Readonly<Record<string, readonly PlaySpot[]>> = {
 };
 
 /** F 안내에 쓰는 말(GameScene.nextUse) */
-const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
+export const PLAY_HINTS: Readonly<Record<PlayKind, string>> = {
   beat: '박자 놀이 하기',
   photo: '사진 찍기',
   piano: '피아노 치기',

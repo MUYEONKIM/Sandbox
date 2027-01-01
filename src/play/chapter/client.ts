@@ -70,10 +70,13 @@ export class Saga {
   after({ chapter, no }: At): Episode | null {
     return this.episode({ chapter, no: no + 1 }) ?? this.episode({ chapter: chapter + 1, no: 1 }) ?? null;
   }
-  /** 직접 이긴 결과에서 이어서 갈 에피소드. 졌거나 되풀이한 뒤에는 null이라 고른 것이 그대로다 */
+  /** 져서 앞 에피소드를 되풀이하는 동안 기억해 두는, 다시 도전할 에피소드 */
+  lost: At | null = null;
+  /** 직접 이긴 결과에서 이어서 갈 에피소드. 진 뒤의 되풀이였으면 진 그 에피소드. 그 밖에는 null이라 고른 것이 그대로다 */
   ahead(): At | null {
     const run = this.run;
-    if (!run?.end?.won || run.again) return null;
+    if (run?.again) return this.lost;
+    if (!run?.end?.won) return null;
     const next = run.end.opened.episode ?? this.after(run);
     return next && this.chapter(next.chapter)?.ready ? { chapter: next.chapter, no: next.no } : null;
   }
@@ -137,17 +140,19 @@ export class Saga {
   }
 
   async start() {
+    this.lost = null;
     const { chapter, no } = this.at;
     const team = [...this.team];
     const got = await this.send(() => chapterStart(chapter, no, team));
     this.adopt(got.run, got.rules);
   }
   /** 되풀이. 싸우지 않고 바로 결과가 온다 */
-  async again(times: 1 | 5) {
+  async again(times: number) {
     const { chapter, no } = this.at;
     const team = [...this.team];
     const got = await this.send(() => chapterAgain(chapter, no, team, times));
     this.adopt(got.run, got.rules);
+    this.counted = refreshHunt();
   }
   async next() {
     const { id, step } = this.r;
@@ -174,6 +179,8 @@ export class Saga {
     this.adopt(got.run, got.rules);
     return true;
   }
+  /** 막 이긴 것까지 센 부탁의 수가 왔다 */
+  counted: Promise<unknown> = Promise.resolve();
   /** 결과를 닫고 목록을 새로 받는다 */
   async done() {
     const { id } = this.r;
@@ -329,7 +336,7 @@ export class Saga {
         // 그만둔 싸움의 움직임이 끝나며 늦게 놓인 수
         if (shut) throw new TripError('not now');
         const { row, run } = await chapterMoves(id, after, picks);
-        if (run && row!.status === 'won') refreshHunt();
+        if (run && row!.status === 'won') this.counted = refreshHunt();
         ended = run ?? ended;
         return row!;
       },

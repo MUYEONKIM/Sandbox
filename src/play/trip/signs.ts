@@ -55,6 +55,7 @@ const SIGNS: Record<string, readonly [string, (n: string) => string]> = {
   drum: ['북', (n) => `번개가 ${n.replace('+', '')}만큼 세집니다.`],
   volt: ['번개 칸', () => '맞을 때마다 하나씩 찹니다. 다 차면 모두에게 방전합니다.'],
   lights: ['겹빛', () => '서 있는 사람 모두의 빛이 모이면 흰빛이 터집니다.'],
+  lamp: ['빛', () => '이 사람이 때린 적에게 남는 빛입니다. 서 있는 사람 모두의 빛이 한 적에게 모이면 흰빛이 터집니다.'],
   winds: ['바람', () => '순풍에는 우리의 피해가, 맞바람에는 적의 피해가 늘어납니다. 뒤의 것이 다음 차례의 바람입니다.'],
 };
 /** 같은 그림이 걸린 것과 하려는 일에서 뜻이 다르다 */
@@ -64,18 +65,25 @@ export interface Sign {
   /** 표시 곁의 수 */
   n: string;
 }
-const line = (s: Sign) => {
-  const it = SIGNS[s.key];
-  return it && ([it[0], it[1](s.n)] as const);
+/** 스스로 흘러가는 싸움에는 차례 마치기가 없다 */
+const FLOW: Record<string, (n: string) => string> = {
+  in: (n) => `적의 차례에 체력이 ${n.replace('−', '')}만큼 닳습니다.`,
+  big: (n) => `적의 차례에 한 사람을 ${each(n)} 때립니다.`,
 };
-/** 누른 곳에 있는 표시. plan(적의 번호)은 그 적이 이번에 할 일의 갈래다 */
-export function signAt(at: Element, plan: (foe: number) => string | null) {
+const line = (s: Sign, flow = false) => {
+  const it = SIGNS[s.key];
+  return it && ([it[0], ((flow && FLOW[s.key]) || it[1])(s.n)] as const);
+};
+/** 누른 곳에 있는 표시. plan(적의 번호)은 그 적이 이번에 할 일의 갈래, flow는 스스로 흘러가는 싸움인지 */
+export function signAt(at: Element, plan: (foe: number) => string | null, flow = false) {
   const tag = at.closest<HTMLElement>('.tags [data-sign]');
   const text = (e: Element) => e.textContent!.replace(/→.*/, '').trim();
   if (tag) return line({ key: tag.dataset.sign!, n: text(tag) });
   if (at.closest('.winds')) return line({ key: 'winds', n: '' });
+  if (at.closest('.lamp')) return line({ key: 'lamp', n: '' });
   const inn = at.closest('.in:not(.prick)');
-  if (inn) return line({ key: 'in', n: text(inn) });
+  if (inn && flow && inn.classList.contains('fatal')) return [SIGNS.in[0], '적의 차례에 쓰러집니다.'] as const;
+  if (inn) return line({ key: 'in', n: text(inn) }, flow);
   const box = at.closest('.plan');
   if (box) {
     const ail = at.closest('.ail');
@@ -89,7 +97,9 @@ export function signAt(at: Element, plan: (foe: number) => string | null) {
     const foe = box.closest<HTMLElement>('.foe')?.dataset.foe;
     const kind = plan(foe === undefined ? -1 : +foe);
     const num = [...box.querySelectorAll('b')].map(text).find((t) => /^[+−]?\d/.test(t)) ?? '';
-    return kind ? line({ key: DOES[kind] ?? kind, n: num }) : undefined;
+    const it = kind ? line({ key: DOES[kind] ?? kind, n: num }, flow) : undefined;
+    // 끊을 눈금이 있는 큰 공격에는 멈추는 길도
+    return it && flow && kind === 'big' && box.querySelector('.pips:not(.wing)') ? ([it[0], `${it[1]} 주황 눈금을 모두 없애면 멈춥니다.`] as const) : it;
   }
   if (at.closest('.snare') || (at.closest('.mate.bound') && !at.closest('.nm, .hp'))) return line({ key: 'bind', n: '' });
   return undefined;

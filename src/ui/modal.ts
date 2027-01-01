@@ -1,3 +1,4 @@
+import { stillAfterTalk } from './afterTalk';
 import { element } from './dom';
 import { sound } from '../sound/engine';
 import type { SfxKey } from '../sound/catalog';
@@ -97,6 +98,7 @@ export class Modal {
     if (at < 0 || this.locked) return;
     open.splice(at, 1);
     sound.play(this.closeSound);
+    if (this.box.classList.contains('vn-talk') || this.box.querySelector('.vn-text')) stillAfterTalk();
     this.backdrop.remove();
     this.onClose?.();
   }

@@ -228,7 +228,7 @@ export function build(kit: Kit) {
     goal = things[2].angle;
   }
   return {
-    guide: { verb: '불빛 보내기', spot: () => things[2].found ? null : beacon, act },
+    guide: { how: '불빛을 눌러 배에 비추세요', verb: '불빛 보내기', spot: () => things[2].found ? null : beacon, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (guiding && !things[2].found) goal = things[2].angle;

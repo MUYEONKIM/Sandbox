@@ -146,7 +146,7 @@ export function build(kit: Kit) {
     place.bell(988, .04, .7);
   }
   return {
-    guide: { verb: '싹 틔우기', spot: () => growth < 0 ? bud.getWorldPosition(point) : null, act },
+    guide: { how: '싹을 눌러 틔우세요', verb: '싹 틔우기', spot: () => growth < 0 ? bud.getWorldPosition(point) : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (growth >= 0) {

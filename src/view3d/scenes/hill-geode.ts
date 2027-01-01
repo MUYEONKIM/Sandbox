@@ -129,6 +129,7 @@ export function build(kit: Kit) {
   const mark = new V();
   return {
     guide: {
+      how: '수정을 두드리세요',
       verb: '수정 두드리기',
       spot: () => {
         if (place.holding || song.length || reply.length) return null;

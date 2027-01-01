@@ -230,7 +230,7 @@ export function build(kit:Kit) {
     kit.press(target,act);
   }
   return {
-    guide:{verb:'별 잇기',spot:()=>trace<0?focus:null,act},
+    guide:{how:'별을 눌러 이으세요',verb:'별 잇기',spot:()=>trace<0?focus:null,act},
     update(_t:number,dt:number){
       if(kit.acted && kit.zoom>1.1) act();
       if(trace>=0){

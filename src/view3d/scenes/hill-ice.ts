@@ -199,6 +199,7 @@ export function build(kit: Kit) {
   return {
     shadow,
     guide: {
+      how: '얼음벽을 눌러 등불을 비추세요',
       verb: '등불 비추기',
       spot: () => place.holding ? null : nearest().at,
       act() { place.touch(); aim = nearest(); from.copy(finger); yawFrom = kit.yaw; self = 0; },

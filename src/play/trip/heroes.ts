@@ -32,6 +32,8 @@ export interface HeroScreenOptions {
   book: HeroBook;
   /** 첫 화면의 제목 */
   title?: string;
+  /** 제목 밑의 한 줄 */
+  under?: string;
   /** 배경 그림 이름 */
   back: string;
   two?: readonly string[];
@@ -190,7 +192,7 @@ export function heroScreen(root: ShadowRoot, options: HeroScreenOptions): HeroSc
     app.dataset.at = 'team';
     options.onPlace?.('team');
     picking = null;
-    screen.innerHTML = `<section class="team"><h1>${options.swap ? '동료 바꾸기' : (options.title ?? '동료 원정')}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
+    screen.innerHTML = `<section class="team"><h1 class="${options.title ? 'home' : ''}">${options.swap ? '동료 바꾸기' : options.title || '동료 원정'}${options.title ? `<small>${options.under ?? ''}</small>` : ''}</h1><div class="stage"><div class="fig f0"><button type="button" class="hit"></button><div class="stand"></div></div><div class="fig me" data-id="me" data-tone="me"><button type="button" class="hit" aria-label="나" ${options.swap ? 'disabled' : ''}></button><div class="stand">${stand('me')}${plate('me', 2, 'umber')}</div></div><div class="fig f1"><button type="button" class="hit"></button><div class="stand"></div></div></div>
       <div class="deck">${ink('pool', 0, '', 'floor')}<button type="button" class="br again" hidden>${ink('stroke', 3)}<span>지난번 둘</span></button><div class="leave"><p class="rec" role="status"></p><button type="button" class="lunch" aria-label="도시락" aria-expanded="false" hidden></button><button type="button" class="go">${options.swap ? '바꾸기' : '떠나기'}</button></div></div><button type="button" class="pal-slot" aria-expanded="false" hidden></button></section>`;
     for (const n of [0, 1] as const) $<HTMLButtonElement>(`.f${n} .hit`).onclick = () => (picking === n ? (play('ui_tab'), fold(true)) : spreadPeople(n));
     if (!options.swap) for (const el of [$('.me .hit'), $('.me .look')]) el.onclick = () => soul('me');

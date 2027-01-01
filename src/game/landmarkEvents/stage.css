@@ -10,7 +10,7 @@
 .lm-drift { animation:lm-drift 14s ease-in-out infinite alternate }
 @keyframes lm-drift { to { transform:scale(1.16) translateY(-3%) } }
 #hud .modal.lm-lock {
-  position:relative; width:min(86vw,620px,calc(100dvh - 190px)); height:auto; aspect-ratio:1; inset:auto; margin-top:14px;
+  position:relative; width:min(86vw,620px,calc(100dvh - 190px)); height:auto; aspect-ratio:1; inset:auto; margin-top:14px; top:18px;
 }
 /* 읽을거리: 찢어진 종이 한 장을 글의 크기에 맞춘다(종이 그림은 stage.ts가 단다) */
 #hud .modal.lm-paper {

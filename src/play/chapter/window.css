@@ -1,7 +1,7 @@
 /* 챕터 원정의 창 바깥(2026-12-31): 몇 번째 싸움인지. 안쪽 모양은 chapter.css */
-#hud .trip-corner .ch-nth { align-self: center; margin-right: 12px; font: 400 21px/1 var(--ink-font); letter-spacing: .02em; color: #ffc62e; text-shadow: 0 0 3px #14100e, 0 0 6px #14100e, 0 1px 0 #14100e; white-space: nowrap; }
+#hud .trip-corner .ch-nth { position: relative; z-index: 1; align-self: center; margin-right: 20px; font: 400 21px/1 var(--ink-font); letter-spacing: .02em; color: #ffc62e; text-shadow: 0 0 3px #14100e, 0 0 6px #14100e, 0 1px 0 #14100e; white-space: nowrap; }
 /* 휴대폰을 세우면 위 줄이 좁다: 몇 번째 싸움인지는 단추 아래로 내린다 */
-@media (max-width: 520px) { #hud .trip-corner .ch-nth { position: absolute; right: 16px; top: calc(100% + 2px); margin: 0; font-size: 18px; } }
+@media (max-width: 520px) { #hud .trip-corner .ch-nth { margin-right: 8px; font-size: 18px; } }
 /* 위 줄은 챕터 띠와 단추의 자리라, 알리는 말은 그 아래에 선다 */
 #hud .ch-window .trip-link { top: calc(72px + env(safe-area-inset-top)); }
 #hud .ch-window .trip-link::before { right: -56px; }

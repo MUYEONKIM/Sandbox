@@ -5,7 +5,7 @@ import { spritePack } from './scripts/sprite-pack.ts';
 // 아직 그림이 오지 않은 장면에서는 요청하지 않고 대신 쓸 배경을 고른다.
 const sceneArt = ['talk-bg', 'guest-acts', 'trip', 'npc-talk', 'npc-talk/mood'].flatMap((dir) =>
   readdirSync(new URL(`./public/sprites/${dir}/`, import.meta.url))
-    .filter((f) => f.endsWith('.webp') && (dir !== 'trip' || f.startsWith('bg-')))
+    .filter((f) => f.endsWith('.webp') && (dir !== 'trip' || /^(bg|nook)-/.test(f)))
     .map((f) => `${dir}/${f.slice(0, -5)}`),
 );
 

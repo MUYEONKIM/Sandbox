@@ -3,16 +3,19 @@ import { TRIP_AUTO } from '../../play/trip/fight';
 import { botNext, botTurn } from '../tripBot';
 import { closeOnBack } from '../../view3d/look';
 import { sound } from '../../sound/engine';
-import { journeyFight, journeyMoves, type JourneyFight, type JourneyKey } from '../../net/guestJourney';
+import { calledName, guestName } from './route';
+import { journeyFight, journeyMoves, type JourneyFight, type JourneyStep } from '../../net/guestJourney';
 import { TripError } from '../../net/trip';
 import { fightWindow, warmRunFight, type PlainWindowHost } from '../../play/trip/plain';
 import { TripRun } from '../../play/trip/run';
 import { runBack } from '../../play/trip/runBack';
 
-export async function battle(host: PlainWindowHost, key: JourneyKey, alive: () => boolean, resume: JourneyFight | null) {
+export async function battle(host: PlainWindowHost, key: JourneyStep, alive: () => boolean, resume: JourneyFight | null) {
   const fight = resume ?? await journeyFight(key);
   if (!fight || !alive()) return null;
   const { land, rules, absent } = fight;
+  // 전투의 이름도 이야기에서 밝힌 만큼만 보인다. 띄어쓴 호칭은 마지막 낱말만 남지 않게 붙여 둔다.
+  if (guestName(key) === '???' && rules.heroes[key.id]) rules.heroes[key.id].name = calledName(key).replaceAll(' ', '\u00a0');
   let row = fight.row;
   const words = { tones: {}, lines: {}, events: {}, tales: {} };
   const book = () => ({ rules, words, run: row.status === 'on' ? row : null, teams: [] });

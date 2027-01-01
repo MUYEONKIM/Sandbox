@@ -181,6 +181,7 @@ export function build(kit: Kit) {
   const mark = new V();
   return {
     guide: {
+      how: '통나무를 오른쪽으로 당겼다 놓으세요',
       verb: '종 치기',
       spot: () => held || Math.abs(off) > .05 || Math.abs(vel) > .3 ? null : grip.getWorldPosition(mark),
       act() { place.touch(); held = true; vel = 0; self = 0; place.note(170, { to: 140, long: .09, gain: .04, wave: 'triangle' }); },

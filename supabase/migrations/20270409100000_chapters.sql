@@ -1,4 +1,5 @@
 -- 챕터 원정(docs/agent/game/chapter.md). 에피소드를 이기면 다섯이 함께 레벨이 오른다. 갈림길 원정의 판과 기록은 건드리지 않는다.
+-- 20270410100000_chapters_two.sql을 넣은 뒤에는 이 파일을 다시 돌리지 않는다: 4챕터부터 꺼지고 레벨의 상한이 예전 것으로 돌아간다.
 -- 스위치는 chapter.on(처음 0)이고, 켤 때는 public.chapter_turn_on()을 부른다. 되돌리기는 스위치만 내린다.
 create table if not exists public.content_chapters (
   no integer primary key check (no between 1 and 99), region text not null unique references public.content_plain_regions (id),

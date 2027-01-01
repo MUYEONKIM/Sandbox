@@ -3,7 +3,8 @@ import type { Kit } from './viewer';
 
 /** 손짓을 모르는 사람을 위한 안내. 랜드마크의 마지막 막에서만 쓴다 */
 export interface Guide {
-  /** 큰 단추의 글 */
+  /** 할 일 한 줄과 큰 단추의 글 */
+  how: string;
   verb: string;
   /** 손을 댈 물건이 눈에 띄지 않는 장면: 고리 대신 손가락이 큰 단추를 가리킨다 */
   press?: boolean;

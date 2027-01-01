@@ -159,7 +159,7 @@ export function build(kit: Kit) {
     place.note(150, { to: 520, long: 1, gain: .045, rise: .3 });
   }
   return {
-    guide: { verb: '날개 돌리기', spot: () => gust < 0 ? blade : null, act },
+    guide: { how: '날개를 눌러 돌리세요', verb: '날개 돌리기', spot: () => gust < 0 ? blade : null, act },
     update(_: number, dt: number) {
       place.update(dt);
       if (gust >= 0) {

@@ -1,0 +1,97 @@
+/* 스스로 흘러가는 싸움의 아래 칸(2027-01-01, trip/flow.ts): 세 사람의 스킬이 한 화면에 모두 있다. 얼굴의 표시들은 trip/style.css의 .mate 그대로이고 크기만 다르다 */
+.fight.flow { --hud: 176px; --pad: 10px; --hh: 94px; }
+/* clip: 올라오는 중인 칸에 자판의 초점이 가도 판이 굴러가지 않는다 */ #app[data-at=fight]:has(.flow) { --hud: 176px; overflow: clip; }
+.flow .hud { display: block; padding: 0 var(--pad) calc(9px + env(safe-area-inset-bottom)); height: var(--hud); }
+.flow .hud > .k { inset: -20px -30px -70px; --c: #120c0a; opacity: .97; }
+.flow .en { height: 28px; --d: 21px; gap: 5px; padding: 0; } .flow .en > small { font-size: 18px; } .flow .en > b { font-size: 27px; } .flow .en > span { margin-left: 4px; }
+/* 기력이 위, 사람이 아래 */
+.flow .hud { display: grid; grid-template: "en" 28px "mates" minmax(0, 1fr) / minmax(0, 1fr); gap: 4px; }
+.flow .mates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ch-man { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; min-width: 0; }
+.ch-cells { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 4px; min-width: 0; }
+
+.ch-cell { position: relative; min-width: 0; text-align: left; transform: rotate(var(--tilt)); --s: 33px; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.ch-cell .lay.k { inset: -3px -6px -3px -5px; } .ch-cell:hover .lay:not(.red) { --c: #523c30; } .ch-cell .lay.red { --c: var(--blood); opacity: 0; } .ch-cell.kept .lay.red { opacity: 1; }
+.ch-cell .c { position: absolute; inset: 0; } .ch-cell.no:not(.kept) .c { opacity: .42; } .ch-cell.kept .ic { color: #ffe2b0; }
+.ch-cell .ic { position: absolute; left: 3px; top: 50%; margin-top: calc(var(--s) / -2); color: var(--dun); }
+.ch-skn { position: absolute; left: 41px; right: 2px; top: 4px; font-size: 18px; line-height: 1; white-space: nowrap; }
+.ch-skv { position: absolute; left: 42px; bottom: 4px; height: 15px; display: flex; align-items: center; color: var(--glow); } .ch-skv .w { font-size: 15px; line-height: 1; } .ch-skv .w-hit .g { display: none; }
+.ch-cell .cost { position: absolute; right: 5px; bottom: 5px; gap: 1px; padding: 0; --d: 12px; }
+.ch-ord { position: absolute; z-index: 3; right: 6px; top: 3px; font: 400 15px/1 var(--head); color: #fff1cf; text-shadow: var(--shade-text); } .ch-ord:empty { display: none; }
+.ch-cell .sg { --sg: 14px; left: calc(3px + var(--s) - 12px); top: calc(50% + var(--s) / 2 - 12px); }
+
+/* 겹치는 차례: 적 쪽의 조각(low) < 바닥(먹) < 사람과 기력 < 이펙트 < 누를 칸 < 숫자 < 글. 그래서 아래 칸은 어떤 이펙트에도 가리지 않는다. 적을 때리는 동안(ch-out)에는 그림판도 바닥 뒤로 지나간다 */
+.flow .hud, .flow .top { z-index: auto; } .flow .hud > .k { z-index: 2; } .flow .en, .flow .mate { z-index: 3; } .ch-cells { position: relative; z-index: 10; } .flow .sewn { z-index: 10; }
+.flow .top > * { z-index: 9; } .flow .top > .low, .ch-out .top > .vfx { z-index: 1; } .flow .top > .ch-hit { z-index: 11; }
+
+/* 얼굴: 맨 윗줄은 받을 피해, 그 아래 왼쪽은 표시들, 오른쪽은 끝. 맨 아랫줄은 막대와 그 오른쪽의 수. 서로 겹치지 않는다 */
+.flow .mate .pic { bottom: 17px; } .flow .halo.k { inset: -6px -7px 10px; } .flow .mate .nm { left: 5px; bottom: 14px; font-size: 17px; } .flow .mate .nm.long { font-size: 14px; } .flow .mate .hp { height: 13px; right: 41px; } .flow .mate .hp em { font-size: 17px; right: -41px; }
+.flow .in { font-size: 21px; } .flow .in.fatal { font-size: 23px; } .flow .in:not(:empty) ~ .tags { top: 27px; } .flow .mate .fin { display: block; padding: 0; left: auto; right: 3px; top: 28px; font-size: 21px; }
+/* 쓰러질 만큼 받는다: 깨진 하트 */
+.ch-fall { position: relative; display: inline-block; width: .82em; height: .82em; margin-right: 2px; vertical-align: -.08em; } .ch-fall > i { position: absolute; inset: 0; background: currentColor; -webkit-mask: var(--img-marks-forks) 50% 100% / 300% 200% no-repeat; mask: var(--img-marks-forks) 50% 100% / 300% 200% no-repeat; } .ch-fall > i + i { inset: -4% 8%; background: #1a0d0a; -webkit-mask: var(--img-states) 25% 20% / 500% 600% no-repeat; mask: var(--img-states) 25% 20% / 500% 600% no-repeat; } .flow .great-mark { display: none; }
+/* 다음에 움직일 사람: 옅은 테 위로 밝은 테가 차오른다. 밀리는 것은 붙인 두 겹뿐이라 다시 칠하지 않는다 */
+.flow .mate.on .halo { opacity: .34; } .ch-ring { position: absolute; inset: -6px -7px 10px; overflow: hidden; visibility: hidden; transform: translateY(100%); } .ch-ring > i { position: absolute; inset: 0; transform: translateY(-100%); } .ch-ring .k { --c: var(--fire); } .mate.next .ch-ring { visibility: visible; }
+.flow .mate.kept .halo { opacity: 1; --c: var(--blood); } .flow .mate.kept .ch-ring .k { --c: var(--blood); }
+/* 필살기가 찬 사람 */
+.ch-ult { position: absolute; z-index: 3; left: 0; right: 0; bottom: 34px; text-align: center; font: 400 18px/1 var(--head); color: #ffd96a; text-shadow: var(--shade-text), 0 0 10px #ff9a1e; opacity: 0; } .flow .mate.ready:not(.dead) .ch-ult { opacity: 1; }
+.flow .mate.ready:not(.dead)::before { content: ''; position: absolute; inset: -14px -14px 0; background: radial-gradient(closest-side, #ffb02ecc, #ff8a1e55 55%, #0000); } .flow .mate.ready .halo, .flow .mate.ready:not(.on) .halo { opacity: 1; --c: #ffc62e; } .flow .mate.ready.kept .halo { --c: #d2391d; }
+/* 하는 일 한두 줄 */
+.ch-tip { position: absolute; z-index: 12; left: 0; bottom: 100%; display: grid; gap: 5px; width: max-content; max-width: min(330px, calc(100% - 12px)); margin: 0; padding: 10px 16px 11px; background: #120b09f2; color: var(--bone); font-size: 17px; line-height: 1.3; word-break: keep-all; text-shadow: var(--shade-text); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .1s; } .ch-tip.on { opacity: 1; visibility: visible; }
+.ch-tip > span:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; color: var(--glow); } .ch-tip b { font-weight: 400; } .ch-tip > span:first-child > b { font-size: 19px; color: #ffd98a; } .ch-tip .w { font-size: 16px; }
+.flow .sign-note { z-index: 12; }
+/* 함께 쓰는 필살기: 기력 줄의 오른쪽에 네 땀과 매듭 */
+.flow .sewn { grid-area: auto; position: absolute; right: 0; top: -34px; width: 130px; height: 32px; margin: 0; } .flow .stitch { left: calc(12px + var(--i) * 24px); bottom: 8px; width: 30px; height: 15px; margin-left: -15px; } .flow .thread { display: none; } .flow .knot { left: auto; right: -6px; top: 50%; width: 44px; height: 44px; margin: -26px 0 0; } /* 차 있으면 언제 눌러도 받아 두었다가 둘 다 쉬는 때에 나간다 */ .flow .sewn.full .knot { pointer-events: auto; cursor: pointer; } .flow .sewn.full:not(.ready) .knot { opacity: .75; } .flow .sewn.tied .knot { opacity: 1; } .flow.paired .mates { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } .flow.paired .mate { translate: none; } .flow .mates { position: relative; }
+
+@media (min-width: 1000px) { .ch-man { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .flow .mates, .flow.paired .mates { gap: 22px; } .ch-skn { font-size: 20px; } .ch-skv .w { font-size: 16px; } .ch-cell .cost { --d: 14px; } }
+@media (min-width: 1500px) {
+  .fight.flow { --hud: 214px; --pad: 28px; --hh: 118px; } #app[data-at=fight]:has(.flow) { --hud: 214px; }
+  .flow .hud { grid-template: "en" 36px "mates" minmax(0, 1fr) / minmax(0, 1fr); padding-bottom: 14px; } .flow .en { height: 36px; --d: 27px; } .flow .en > small { font-size: 23px; } .flow .en > b { font-size: 34px; }
+  .ch-man { grid-template-columns: 122px minmax(0, 1fr); gap: 20px; } .flow .mates, .flow.paired .mates { gap: 44px; } .ch-cell { --s: 42px; } .ch-cell .ic { left: 8px; } .ch-skn { left: 60px; top: 6px; font-size: 25px; } .ch-skv { left: 61px; bottom: 4px; } .ch-skv .w { font-size: 18px; } .ch-cell .cost { right: 14px; bottom: 9px; --d: 17px; } .ch-ord { right: 14px; font-size: 19px; }
+  .flow .mate .nm { font-size: 21px; } .flow .in { font-size: 27px; } .flow .in.fatal { font-size: 29px; } .flow .in:not(:empty) ~ .tags { top: 33px; } .flow .mate .hp { right: 52px; } .flow .mate .hp em { font-size: 21px; right: -52px; } .ch-ult { bottom: 38px; font-size: 23px; } .flow .mate .fin { top: 34px; font-size: 27px; } .ch-tip { max-width: 440px; font-size: 21px; } .ch-tip > span:first-child > b { font-size: 24px; } .ch-tip .w { font-size: 20px; }
+}
+/* 휴대폰: 한 사람이 한 줄. 칸 안은 그림과 수가 위, 이름이 아래 */
+@media (max-width: 699px) {
+  .fight.flow { --hud: 262px; --pad: 8px; --hh: 66px; } #app[data-at=fight]:has(.flow) { --hud: 262px; }
+  .flow .hud { grid-template: "en" 26px "mates" minmax(0, 1fr) / minmax(0, 1fr); gap: 5px; } .flow .hud > .k { inset: -22px -40px -90px; opacity: 1; } .flow .en { height: 26px; --d: 19px; padding-left: 2px; } .flow .en > b { font-size: 24px; }
+  .flow .mates, .flow.paired .mates { grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, 1fr); gap: 9px; } .ch-man { grid-template-columns: 80px minmax(0, 1fr); gap: 11px; }
+  .flow .mate .nm { left: 4px; bottom: 13px; font-size: 15px; } .flow .mate .nm.long { font-size: 13px; } /* 낮은 얼굴: 표시들과 받을 피해가 윗줄을 나눠 쓰고, 깨진 하트는 수의 아래에 */ .flow .in, .flow .in.fatal { right: -5px; font-size: 18px; letter-spacing: -.02em; } .ch-fall { position: absolute; right: 1px; top: 19px; margin: 0; } .flow .mate .fin { right: -3px; top: 20px; font-size: 17px; } .flow .in.fatal ~ .fin { right: 15px; }
+  .flow .mate .hp { right: 38px; } .flow .mate .hp em { font-size: 16px; right: -38px; } .flow .mate .tags, .flow .in:not(:empty) ~ .tags { left: -3px; top: 2px; gap: 1px; } .flow .tags span { gap: 1px; font-size: 14px; } .flow .mate .tags:has(> :nth-child(3)) span { font-size: 12px; }
+}
+@media (max-width: 699px), (max-height: 500px) and (min-width: 700px) {
+  .ch-cells { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 9px; }
+  .ch-cell { --s: 29px; } .ch-cell .lay.k { inset: -2px -5px -2px -4px; } .ch-cell .ic { left: 2px; top: 3px; margin: 0; }
+  .ch-skn { left: 4px; right: 0; top: auto; bottom: 5px; font-size: 15px; } .ch-cell.long .ch-skn { bottom: 3px; font-size: 14px; white-space: normal; word-break: keep-all; }
+  .ch-skv { left: 33px; right: 0; top: 11px; bottom: auto; white-space: nowrap; } .ch-skv .w { gap: 1px; } .ch-cell .cost { right: 2px; top: 2px; bottom: auto; --d: 10px; } .ch-ord { right: 3px; top: 13px; font-size: 14px; } .ch-cell .sg { --sg: 13px; left: calc(2px + var(--s) - 11px); top: calc(3px + var(--s) - 11px); }
+}
+@media (max-width: 699px) and (max-height: 780px) { .fight.flow { --hud: 240px; --hh: 58px; } #app[data-at=fight]:has(.flow) { --hud: 240px; } .flow .mates, .flow.paired .mates { gap: 7px; } }
+/* 낮은 얼굴에서는 필살기가 이름의 자리에 선다 */
+@media (max-width: 699px), (max-height: 500px) and (min-width: 700px) { .flow .mate.ready:not(.dead) .nm { opacity: 0; } .ch-ult { left: 3px; right: auto; bottom: 12px; font-size: 17px; } }
+/* 표시가 셋이면 이름의 자리까지 쓴다 */
+@media (max-width: 699px) and (max-height: 780px), (max-height: 500px) and (min-width: 700px) { .flow .mate:has(.tags > :nth-child(3)) .nm { opacity: 0; } }
+/* 누운 휴대폰: 세 사람이 나란히, 칸은 가로로 한 줄이라 적을 가리지 않는다 */
+@media (max-height: 500px) and (min-width: 700px) {
+  .fight.flow { --hud: 88px; --hh: 56px; } #app[data-at=fight]:has(.flow) { --hud: 88px; }
+  .flow .hud { grid-template: "en" 20px "mates" minmax(0, 1fr) / minmax(0, 1fr); gap: 2px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); } .flow .en { height: 20px; --d: 14px; justify-content: flex-start; } .flow .en > small { font-size: 14px; } .flow .en > b { font-size: 19px; } .flow .hud > .k { inset: -14px -30px -40px; }
+  .flow .mates, .flow.paired .mates { gap: 12px; } .ch-man { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .ch-cells { gap: 7px; } .ch-cell { --s: 24px; } .ch-skn { font-size: 13px; bottom: 2px; white-space: normal; word-break: keep-all; } .ch-cell.long .ch-skn { font-size: 12.5px; bottom: 2px; } .ch-skv { left: 27px; top: 9px; } .ch-skv .w { font-size: 14px; }
+  .flow .mate .pic { bottom: 11px; } .flow .mate .nm { left: 3px; bottom: 10px; font-size: 13px; } .flow .mate .nm.long { font-size: 11px; } .flow .mate .hp { height: 11px; right: 28px; } .flow .mate .hp em { font-size: 14px; right: -34px; } .flow .halo.k, .ch-ring { inset: -4px -5px 6px; } .flow .in, .flow .in.fatal { right: -4px; top: 0; font-size: 16px; letter-spacing: -.02em; } .flow .mate .tags { left: -2px; top: 1px; gap: 0; } .flow .in:not(:empty) ~ .tags { top: 15px; } .flow .mate .tags span { gap: 1px; font-size: 12px; } .flow .mate .fin { right: -3px; top: 17px; font-size: 14px; }
+}
+/* 네 지역의 규칙(2027-01-01). 사람의 빛은 셋이 저마다 다르고, 별자리는 통째로 누른다. .by는 그 별을 맡은 사람, .ch-mark는 다음 별을 켜거나 번개를 튕기는 칸 */
+.flow.prism .ch-man:nth-child(1) .mate { --l: #ffcf47; } .flow.prism .ch-man:nth-child(2) .mate { --l: #ff6152; } .flow.prism .ch-man:nth-child(3) .mate { --l: #63afff; }
+.flow .sign { z-index: 14; } .flow .sign.on { pointer-events: auto; cursor: pointer; touch-action: manipulation; } .flow .sign .by { position: absolute; right: 50%; top: 2px; translate: -13px 0; --s: 27px; } .flow .sign .by:empty { display: none; }
+.ch-mark { position: absolute; z-index: 2; left: -3px; top: -4px; font-size: 19px; line-height: 0; color: #dbe6fb; filter: drop-shadow(0 0 3px #0b1020) drop-shadow(0 0 2px #0b1020); pointer-events: none; } .ch-mark:empty, .ch-cell.kept .ch-mark { display: none; } .storm .ch-mark { color: #8fc4ff; }
+/* 챕터의 오른쪽 위에는 그만두기가 더 있다: 별자리는 그 왼쪽이나 아래에 뜬다 */
+@media (max-width: 1000px) { .flow .sign { left: 222px; } .flow.boss .sign { left: calc(50% - 60px); top: calc(66px + env(safe-area-inset-top)); --sz: .9; } }
+@media (max-width: 699px) { .flow .sign, .flow.boss .sign { left: 50%; right: auto; margin-left: -128px; top: calc(62px + env(safe-area-inset-top)); --sz: .84; } .flow.boss .sign { top: calc(104px + env(safe-area-inset-top)); margin-left: -60px; --sz: .8; } }
+@media (max-height: 500px) and (min-width: 700px) { .flow .sign { left: 14px; top: 4px; --sz: .8; } .flow.boss .sign { left: auto; right: 8px; top: 52px; --sz: .72; } }
+/* 휴대폰의 별 군주: 별자리가 한 줄 위, 할 일이 그 아래. 옆으로도 어긋나게 해 서로의 일부로 읽히지 않게 한다 */
+@media (max-width: 699px) { .flow .sign { margin-left: -172px; } .flow.boss .sign { margin-left: -42px; top: calc(98px + env(safe-area-inset-top)); } .flow.star.boss > .plan { top: calc(144px + env(safe-area-inset-top)); } }
+/* 누르면 무엇인지 말하는 것: 떨어지는 별, 몸에 뜨는 되돌릴 피해, 얼굴의 번개 */
+.flow .omened-by.on, .flow .comet.on > i, .flow .rebound.on, .flow .omened .jolt { pointer-events: auto; cursor: help; } .flow.star .rebound { gap: 9px; }
+/* 번개의 수는 얼굴 안 왼쪽 위에 두고 다른 표시를 그 아래로 민다. 얼굴 위로 나가면 윗사람의 체력이나 기력을 덮는다 */
+.flow .jolt { left: 3px; top: 3px; z-index: 4; transform: none; font-size: 19px; } .flow .omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 27px; } .flow .omen { top: -12px; left: 0; right: 0; width: auto; height: 44px; margin: 0; }
+@media (min-width: 1500px) { .flow .jolt { font-size: 24px; } .flow .omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 34px; } }
+@media (max-width: 699px) { .flow .jolt { left: -3px; top: 1px; font-size: 16px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 18px; } .flow .omen { top: -8px; height: 32px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
+@media (max-height: 500px) and (min-width: 700px) { .flow .jolt { left: -2px; top: 0; font-size: 14px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 15px; } .flow .omen { top: -7px; height: 26px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
+@media (min-width: 700px) and (min-height: 501px) { .flow .omened .in { top: 25px; } } @media (min-width: 1500px) and (min-height: 501px) { .flow .omened .in { top: 33px; } } @media (max-height: 500px) and (min-width: 700px) { .flow .omened .in { top: 14px; } }
+/* 뒤에 싸움이 더 있을 때의 띠: 말이 길어 글씨가 승리보다 작다 */
+#cut.verdict.ch-onward > b { font-size: 84px; margin-top: 14px; } @media (max-width: 699px) { #cut.verdict.ch-onward > b { font-size: 62px; margin-top: 12px; } } @media (max-height: 500px) and (min-width: 700px) { #cut.verdict.ch-onward > b { font-size: 58px; margin-top: 8px; } }

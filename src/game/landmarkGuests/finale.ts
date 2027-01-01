@@ -55,16 +55,18 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
     const canvas = host.querySelector('canvas')!;
     const ring = element('finale-ring', host);
     const hand = journey ? new HandShow(ring) : undefined;
+    const how = element('act-how', host);
+    element('act-how-text', how).textContent = guide?.how ?? '';
     const button = element('finale-act', host, 'button') as HTMLButtonElement;
     const fingers = new Set<number>(), events = new AbortController(), { signal } = events;
     let idle = 0, self = -1, last = performance.now(), frame = 0, placed = '';
-    ring.hidden = button.hidden = true;
+    ring.hidden = button.hidden = how.hidden = true;
     button.textContent = guide?.verb ?? '';
     const act = () => {
       if (self >= 0) return;
       self = 0;
       canvas.style.pointerEvents = 'none';
-      button.hidden = ring.hidden = true;
+      button.hidden = ring.hidden = how.hidden = true;
       guide?.act();
     };
     button.onclick = act;
@@ -83,6 +85,7 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       hand?.hide();
       ring.remove();
       button.remove();
+      how.remove();
       canvas.style.pointerEvents = '';
     };
     const tick = (now: number) => {
@@ -99,7 +102,7 @@ export function finale(act: Act, site: string, cover: (on: boolean) => void, don
       if (!guide) return;
       if (waiting && button.hidden) {
         button.style.bottom = 'calc(6% + ' + (line.offsetHeight + 10) + 'px)';
-        button.hidden = false;
+        button.hidden = how.hidden = false;
       }
       if (guide.press) {
         ring.hidden = !waiting;
