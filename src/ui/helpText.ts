@@ -266,7 +266,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   ),
   chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
   chapterDragon: chapter(`${RULE.scale} 금빛 비늘을 누르면 그 적에게 가장 센 공격이 먼저 나갑니다. 칼은 지금 때리면 좋다는 표시입니다.`, RULE.coil),
-  chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시가 붙은 스킬을 누르면 열기가 내려갑니다.`, RULE.stoke),
+  chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시는 분출로 쓰러질 동료를 살릴 수 있을 때 붙습니다.`, RULE.stoke),
   chapterHell: chapter(RULE.brand, `${RULE.verdict} 판결봉이 붙은 방패를 누르면 낙인 찍힌 사람을 지킵니다.`),
   chapterCastle: chapter(RULE.sip, `${RULE.drink} 잔이 붙은 스킬을 누르면 방패로 피해를 줄이거나 공격을 끊습니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),

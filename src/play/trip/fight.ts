@@ -2562,10 +2562,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       ring(null);
       if (now < free) return clock.at(free, run);
       flow.orders.drop(told);
-      flow.again();
+      const action = chosenActions.get(told);
+      flow.again(action?.after);
       soon = null;
       const { to } = R.skill(told);
-      const action = chosenActions.get(told);
       const saved = action?.at;
       chosenActions.delete(told);
       aim = to === 'foe' && saved !== undefined ? +saved : mine;
@@ -5815,7 +5815,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const at = (who: string) => mates.find((m) => m.dataset.hero === who)!;
     const [id, steps] = ((): readonly [LandGuide, readonly LandStep[]] | readonly [] => {
       if (nest && scalesNow?.now != null) return ['flowScale', [{ at: () => [$('.dr-open .dr-scale')], text: '금빛으로 벌어진 비늘을 누르면 그 적에게 가장 센 공격이 먼저 나갑니다. 살아남은 적은 성이 납니다.' }]];
-      if (heat) return ['flowHeat', [{ at: () => [$('.vc-rift')], text: '이 금을 누르면 열기와 분출 피해가 보입니다. 불 표시가 붙은 스킬을 누르면 열기가 내려갑니다.' }]];
+      if (heat) return ['flowHeat', [{ at: () => [$('.vc-rift')], text: '이 금을 누르면 열기와 분출 피해가 보입니다. 때리면 열기가 오르고, 때리지 않는 스킬을 쓰면 내려갑니다.' }]];
       if (court && R.fight!.brand) return ['flowBrand', [{ at: () => [$('.jd-hot .ch-brand')], text: '낙인을 누르면 찍힌 까닭이 나옵니다. 판결봉이 붙은 방패를 누르면 이 사람을 지킵니다.' }]];
       if (manor && $$('.ch-sip').length) return ['flowLeech', [{ at: () => [$('.ch-sip')], text: '흡혈을 누르면 적이 되찾는 체력을 알 수 있습니다. 잔이 붙은 스킬을 누르면 들이켜기를 막거나 줄입니다.' }]];
       if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier, '적을 때리는 스킬을 누르면 깃털이 줄어듭니다.')]];

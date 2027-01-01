@@ -55,7 +55,7 @@ export function fightPage(stage: Stage): Page {
       for (let m = ''; t.phase === 'fight' && (m = botNext(trip.rules, t, rest)) !== 't'; ) tripPlay(trip.rules, t, m);
       return t.phase === 'fight' ? t.party.filter((p) => p.hp > 0 && !p.acted).map((p) => p.id) : [];
     },
-    again: () => void (plan = null),
+    again: (after) => void (plan = after ?? null),
     halted: () => stage.halts.size > 0,
     halt: stage.halt,
     deed: (id) => deedOf(trip.skill(id)),

@@ -5,6 +5,8 @@ export interface LandAction {
   id: string;
   at?: string;
   cool?: number;
+  /** 불 표시를 누른 뒤에는 살아남는지 확인한 나머지 수를 잇는다. */
+  after?: string[];
   kind: 'scale' | 'heat' | 'brand' | 'leech' | 'break';
 }
 
@@ -52,7 +54,68 @@ function danger(r: TripRules, s: TripState, brand?: string) {
   return events.reduce((sum, e) => sum + (e.e === 'sip' && e.big ? e.n : 0), 0);
 }
 
-/** 기술 하나를 쓴 직후의 변화만 확인한다. 아직 쓰지 않은 나머지 자동 기술에 기대지 않는다. */
+/** 지금 차례를 마쳤을 때 적의 공격을 버틴 뒤 분출로 쓰러질 사람만 센다. */
+function burned(r: TripRules, s: TripState) {
+  const h = tripHeat(r, s);
+  return h?.erupts ? h.party.filter((p) => p.n && !p.hp).map((p) => p.who) : [];
+}
+
+/** 남은 자동 수만 먼저 써 본다. 적의 차례는 부른 곳에서 따로 본다. */
+function follow(r: TripRules, s: TripState, plan: readonly string[]) {
+  const rest = [...plan];
+  for (let m = ''; s.phase === 'fight' && (m = botNext(r, s, rest)) !== 't'; ) tripPlay(r, s, m);
+}
+
+/** 그대로 해도 분출로 쓰러질 사람이 있고, 그 사람을 살리는 기술이 있을 때만 불을 붙인다. */
+function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], plan: readonly string[]): Generator<void, LandAction | undefined> {
+  const heat = s.fight!.heat;
+  if (!heat) return;
+  const exposed = burned(r, s);
+  if (!exposed.length) return;
+  // 표시를 찾는 동안 다음 수가 줄에서 빠져나가도 같은 차례를 견준다.
+  const moves = [...plan];
+  yield;
+  const idle = structuredClone(s);
+  follow(r, idle, moves);
+  if (idle.phase !== 'fight') return;
+  const lost = burned(r, idle).filter((id) => exposed.includes(id));
+  if (!lost.length) return;
+  tripPlay(r, idle, 't');
+  let best: LandAction | undefined;
+  let high = -Infinity;
+  for (const id of cells) {
+    if (!tripCanUse(r, s, id)) continue;
+    const k = tripSkill(r, s, id);
+    if (k.dmg || k.to === 'foe') continue;
+    for (const at of k.to === 'ally' ? lost : [undefined]) {
+      yield;
+      const move = 'a:' + id + (at === undefined ? '' : ':' + at);
+      const trial = structuredClone(s);
+      tripPlay(r, trial, move);
+      const cool = heat - (trial.fight?.heat ?? heat);
+      if (cool <= 0) continue;
+      // 한 기술만 쓴 때와 남은 자동 수까지 쓴 때에 같은 사람이 살아야 한다.
+      const alone = structuredClone(trial);
+      if (alone.phase === 'fight') tripPlay(r, alone, 't');
+      const saved = tripUp(alone).filter((p) => lost.includes(p.id));
+      if (!saved.length) continue;
+      yield;
+      follow(r, trial, moves);
+      if (trial.phase === 'fight') tripPlay(r, trial, 't');
+      // 이번 분출로 이길 싸움을 한 차례 더 끌지 않는다.
+      if (idle.won && !trial.won) continue;
+      if (!tripUp(trial).some((p) => saved.some((q) => q.id === p.id))) continue;
+      const value = botWorth(r, trial);
+      if (value > high) {
+        best = { kind: 'heat', id, at, cool, after: moves };
+        high = value;
+      }
+    }
+  }
+  return best;
+}
+
+/** 판결과 들이켜기는 기술 하나를 쓴 직후의 변화를 확인한다. */
 export function* landAction(rules: TripRules, s: TripState, cells: readonly string[], plan: readonly string[]): Generator<void, LandAction | undefined> {
   const f = s.fight!;
   const step = rules.steps[s.step];
@@ -68,59 +131,41 @@ export function* landAction(rules: TripRules, s: TripState, cells: readonly stri
     if (!trial.fight?.foes[f.scale]?.hp) return best;
     return;
   }
-  if (step.heat) {
-    if (!f.heat) return;
-    const heat = tripHeat(rules, s)!;
-    if (!heat.erupts && (heat.next ?? 0) < heat.max - 1) return;
-  } else {
-    if (step.brand && !f.brand) return;
-    const move = step.sip ? 'drink' : 'verdict';
-    if (!tripFoes(s).some(({ i, f: foe }) => !foe.broken && !f.fx?.[i]?.delay && foe.stamp !== 3 && rules.foes[foe.kind].moves[foe.move].t === move)) return;
-  }
   const r = { ...rules, items: [] };
+  if (step.heat) return yield* saveFromHeat(r, s, cells, plan);
+  if (step.brand && !f.brand) return;
+  const move = step.sip ? 'drink' : 'verdict';
+  if (!tripFoes(s).some(({ i, f: foe }) => !foe.broken && !f.fx?.[i]?.delay && foe.stamp !== 3 && rules.foes[foe.kind].moves[foe.move].t === move)) return;
   const brand = step.brand ? f.brand ?? undefined : undefined;
-  const idle = structuredClone(s);
-  const risk = step.heat ? f.heat! : danger(r, idle, brand);
-  if (step.heat) tripPlay(r, idle, 't');
+  const risk = danger(r, structuredClone(s), brand);
   if (!risk) return;
   yield;
   const up = tripUp(s);
   const guard = step.sip ? tripGuard(s) : undefined;
   const drink = step.sip ? tripFoes(s).find(({ f }) => !f.broken && r.foes[f.kind].moves[f.move].t === 'drink') : undefined;
   const who = brand ?? guard?.id ?? drink?.f.at ?? up.reduce((a, b) => a.hp / a.max < b.hp / b.max ? a : b).id;
-  const shield = up.reduce((a, b) => {
-    const saved = (id: string) => idle.party.find((x) => x.id === id)!.hp;
-    return a.hp - saved(a.id) > b.hp - saved(b.id) ? a : b;
-  }).id;
   let high = -Infinity;
   let best: LandAction | undefined;
   for (const id of cells) {
     if (!tripCanUse(r, s, id)) continue;
     const k = tripSkill(r, s, id);
     const attack = drink && k.dmg && (k.to === 'foe' || k.to === 'foes');
-    if (step.heat ? k.dmg : !attack && !k.shield && !(step.sip && k.cover)) continue;
+    if (!attack && !k.shield && !(step.sip && k.cover)) continue;
     if (k.to === 'foe' && (!drink || !tripReach(s).some((x) => x.i === drink.i))) continue;
-    const friend = step.heat && k.shield && !k.heal ? shield : who;
-    const at = k.to === 'ally' ? friend : k.to === 'foe' && drink ? String(drink.i) : undefined;
+    const at = k.to === 'ally' ? who : k.to === 'foe' && drink ? String(drink.i) : undefined;
     yield;
     const move = 'a:' + id + (at === undefined ? '' : ':' + at);
     const trial = structuredClone(s);
     tripPlay(r, trial, move);
     const stopped = attack && drink && (!trial.fight?.foes[drink.i]?.hp || trial.fight.foes[drink.i].broken || trial.fight.fx?.[drink.i]?.delay);
-    const reduced = risk - (step.heat ? trial.fight!.heat! : danger(r, trial, brand));
-    if (reduced <= 0) continue;
-    const action: LandAction = { kind: step.heat ? 'heat' : brand ? 'brand' : stopped ? 'break' : 'leech', id, at };
-    if (step.heat) action.cool = reduced;
+    if (danger(r, trial, brand) >= risk) continue;
+    const action: LandAction = { kind: brand ? 'brand' : stopped ? 'break' : 'leech', id, at };
     yield;
     // 확실히 위험을 줄이는 기술끼리만, 나머지 동료가 이어서 움직였을 때의 형편을 견준다.
-    const follow = [...plan];
-    const rest = step.heat ? trial : structuredClone(s);
-    if (!step.heat) tripPlay(r, rest, move);
-    while (rest.phase === 'fight') {
-      const next = botNext(r, rest, follow);
-      tripPlay(r, rest, next);
-      if (next === 't') break;
-    }
+    const rest = structuredClone(s);
+    tripPlay(r, rest, move);
+    follow(r, rest, plan);
+    if (rest.phase === 'fight') tripPlay(r, rest, 't');
     const value = botWorth(r, rest) + (plan.includes(move) ? 5 * (r.cfg.unit ?? 1) : 0);
     if (value > high) {
       best = action;
