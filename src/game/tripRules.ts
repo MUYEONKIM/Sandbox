@@ -239,7 +239,7 @@ export interface TripRules {
   /** 첫 쉼터에서 먹은 뒤의 보정(만분율). 최대 체력은 서버가 이미 더했다. */
   lunch?: Record<string, { dmg: number; shield: number }>;
   gear?: Record<string, Record<string, TripGear>>;
-  heroes: Record<string, { name: string; hp: number; /** 방어력(백분율). 적의 공격이 100/def로 준다. 없으면 그대로 */ def?: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
+  heroes: Record<string, { name: string; hp: number; /** 방어력(백분율). 적의 공격이 100/def로 준다. 없으면 그대로 */ def?: number; skills: string[]; special?: string; gauge?: number; perks?: Record<string, number>; traits?: string[]; /** 등급의 번호(0이 R) */ level?: number; grade?: string; gear?: { version?: number; power: number | { atk: number; hp: number }; slots?: Record<string, { id: string; level: number }> } }>;
   /** 데려갈 수 있는 사람(차례대로) */
   crew: string[];
   skills: Record<string, TripSkill>;
@@ -676,6 +676,7 @@ export function tripPress(r: TripRules, s: TripState) {
   let deep = next;
   for (const { f, i } of tripFoes(s)) {
     if (f.broken || f.born || deep >= most || r.foes[f.kind].moves[f.move].t !== 'deepen') continue;
+    if ((f.stamp === 3 || s.fight?.fx?.[i]?.delay) && !tripFull(r, f)) continue;
     deep = deeper(r, s, deep);
     by.push(i);
   }
@@ -726,9 +727,10 @@ export function tripBrands(r: TripRules, s: TripState, id: string, at?: string):
 export function tripSand(r: TripRules, s: TripState) {
   const more = r.steps[s.step]?.sand;
   if (!s.fight || !more) return null;
-  const bury = tripFoes(s).flatMap(({ f, i }) => (!f.broken && f.at && r.foes[f.kind].moves[f.move].t === 'bury' ? [{ i, who: f.at }] : []));
   const c = structuredClone(s);
-  if (c.phase === 'fight') tripPlay(r, c, 't');
+  // 기절하거나 대상이 쓰러지면 파묻기가 나가지 않는다. 같은 모의 차례의 실제 사건을 쓴다.
+  const ev = c.phase === 'fight' ? tripPlay(r, c, 't') : [];
+  const bury = ev.flatMap((e) => e.e === 'bury' ? [{ i: e.i, who: e.who }] : []);
   // 이기거나 지면 다음 차례가 없으므로 아무도 없다
   const next = c.phase === 'fight' ? c.party.filter((p) => p.sunk).map((p) => p.id) : [];
   return { now: s.party.filter((p) => p.sunk && p.hp > 0).map((p) => p.id), next, bury, more };
@@ -1557,9 +1559,7 @@ export function tripEcho(r: TripRules, s: TripState) {
   if (!last || s.phase !== 'fight') return { last: null };
   const { who, id, dmg, shield, heal, boost } = last;
   const ev = tripPlay(r, structuredClone(s), 't');
-  const now = structuredClone(s);
-  // 우리가 먼저 쓰러지면 지금 모습으로 센다
-  const e = ev.find((x) => x.e === 'echo') ?? (ev.some((x) => x.e === 'lose') ? (ring(r, now, ev), ev.find((x) => x.e === 'echo')) : undefined);
+  const e = ev.find((x) => x.e === 'echo');
   return { last: e?.e === 'echo' ? { who, id, foes: e.foes, to: e.to, dmg, shield, heal, boost } : null };
 }
 /** 이 기술을 지금 쓰고 차례를 마치면 울릴 것. 쓸 수 없거나 그것으로 이기면 null */

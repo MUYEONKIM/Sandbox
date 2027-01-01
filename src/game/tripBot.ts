@@ -65,6 +65,33 @@ export function botAfter(r: TripRules, s: TripState, first: readonly string[], t
   return top;
 }
 
+/** last('a:ram:0')를 차례의 맨 뒤에 두고 그 앞을 아무렇게나 여러 번 채워 본 것 가운데 가장 나은 것: 그 차례의 값과 앞에 할 것들. 맨 뒤에 쓸 수 없으면 값이 -Infinity */
+export function botLast(r: TripRules, s: TripState, last: string, tries = 6, rand: () => number = Math.random): { value: number; plan: string[] } {
+  const id = last.split(':')[1];
+  const { who, cost } = tripSkill(r, s, id);
+  const out = { value: -Infinity, plan: [] as string[] };
+  if (!tripCanUse(r, s, id)) return out;
+  // 그 사람과 그 기력은 남겨 둔다
+  const spare = (t: TripState) => botActs(r, t).filter((m) => {
+    const [k, x] = m.split(':');
+    return k === 'a' && x !== r.pair?.id && tripSkill(r, t, x).who !== who && tripSkill(r, t, x).cost + cost <= t.fight!.energy;
+  });
+  for (let i = 0; i < tries; i++) {
+    const t = structuredClone(s);
+    t.seed = 1 + Math.floor(rand() * 2147483645);
+    const plan: string[] = [];
+    for (let list = spare(t); t.phase === 'fight' && list.length && !(plan.length && rand() < 0.08); list = t.phase === 'fight' ? spare(t) : []) {
+      plan.push(list[Math.floor(rand() * list.length)]);
+      tripPlay(r, t, plan.at(-1)!);
+    }
+    if (t.phase === 'fight') tripPlay(r, t, botNext(r, t, [last]));
+    if (t.phase === 'fight' && t.fight!.turn === s.fight!.turn) tripPlay(r, t, 't');
+    const v = worth(r, t);
+    if (v > out.value) Object.assign(out, { value: v, plan });
+  }
+  return out;
+}
+
 /** plan에서 다음 하나를 꺼낸다. 할 수 없게 된 것은 건너뛰고 쓰러진 적 대신 남은 적을 노린다. 남은 것이 없으면 't' */
 export function botNext(r: TripRules, s: TripState, plan: string[]): string {
   for (let m = plan.shift(); m; m = plan.shift()) {

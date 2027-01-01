@@ -1,4 +1,15 @@
 /* 원정 대본에만 있는 것. 인물, 말 칸, 이름과 선택지는 inner.css와 camp.css를 그대로 쓴다. */
+.vn-choice-list.opts .vn-choice { min-width: 0; width: fit-content; max-width: 100%; }
+.vn-choice-list.opts .vn-choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #ffc27d;
+  opacity: .16;
+  mask: var(--img-ink-stroke) 0 0 / 100% 600% no-repeat;
+  pointer-events: none;
+}
 .vn-bg {
   position: absolute;
   inset: 0;

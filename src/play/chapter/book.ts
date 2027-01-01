@@ -18,6 +18,8 @@ const EDGE = 24;
  */
 export function bookPage(stage: Stage): Page {
   const { saga, shell, signal } = stage;
+  // 진행 중인 판을 마친 사이 해당 챕터가 닫혔을 수 있다.
+  if (!saga.episode(saga.at)) saga.at = { ...saga.book.now };
   const { book } = saga;
   const el = pageOf('ch-book', `<nav class="ch-tabs" aria-label="챕터"></nav><div class="ch-strip"></div><div class="ch-ways">${push('ch-tell-again', '이야기', 1)}${push('ch-cross', '갈림길', 3)}</div><section class="ch-foot">${ink('pool', 0, '', 'spill')}<div class="ch-info"></div><div class="ch-five"></div><div class="ch-acts"></div></section>`, 'ch');
   const $ = <T extends HTMLElement>(q: string) => el.querySelector<T>(q)!;

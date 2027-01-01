@@ -1,3 +1,4 @@
+-- 3부(20270411100000_chapters_three.sql)를 넣은 뒤에는 쓰지 않는다. 그때는 20270411100000_chapters_three_check.sql.txt 하나로 1~3부를 본다.
 -- 읽기만 한다. 챕터 원정 2부의 SQL 둘을 넣은 뒤 모든 칸이 true여야 한다.
 -- 다른 것은 둘뿐이다: only_before_turn_on은 chapter_part(2,true)를 부르기 전까지만, only_after_turn_on은 부른 뒤에만 true다.
 -- 이 파일을 쓰면 1부의 확인(20270409100000_chapters_check.sql.txt)은 쓰지 않는다. 챕터와 장면의 수가 달라 거기서는 false가 나온다.

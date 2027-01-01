@@ -37,7 +37,11 @@ const CLEAR_MS = 170;
 /** 답이 이보다 늦으면 고른 단추가 숨 쉬듯 살아 있다 */
 const LATE_MS = 400;
 
+// 같은 탭에서 창을 다시 열어도 끝까지 보거나 건너뛴 앞 이야기는 되풀이하지 않는다.
+let seenBefore: string | undefined;
+
 export interface ChapterHost {
+  toast(text: string): void;
   parent: HTMLElement;
   cover(on: boolean): void;
   /** 이야기 한 편을 지금의 이야기 창으로. 끝까지 봤으면 고른 말, 닫았으면 null */
@@ -152,10 +156,11 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     // 싸움 앞의 이야기와 이긴 뒤의 이야기는 다음 화면보다 먼저다. 한 번 보인 것은 다시 보이지 않는다
     const scenes = run?.stage === 'fight' ? run.before : run?.stage === 'end' ? (run.end?.after ?? []) : [];
     const key = `${run?.id}:${run?.stage}`;
-    if (scenes.length && told !== key) {
+    if (scenes.length && told !== key && !(run?.stage === 'fight' && seenBefore === run.id)) {
       if (gone) gone.el.inert = true;
       told = key;
-      await tellAll(stage, scenes);
+      const complete = await tellAll(stage, scenes);
+      if (complete && run?.stage === 'fight') seenBefore = run.id;
       if (mine !== turn || !modal.isOpen) return;
     }
     // 새로 온 사람의 이름은 만남 장면을 본 뒤에 정해진다
@@ -166,7 +171,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const next = pageFor(stage);
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
-    back.hidden = run ? run.stage !== 'end' : to === 'book';
+    back.hidden = run ? run.stage !== 'end' || !saga!.episode(run) : to === 'book';
     help.hidden = !!run && run.stage !== 'fight' && run.stage !== 'break';
     count.hidden = run?.stage !== 'fight';
     if (run && !count.hidden) {
@@ -237,17 +242,21 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
       const el = root.host as HTMLElement;
       const fighting = saga!.run?.stage === 'fight';
       let quit = false;
+      let pending = false;
       saga!.leaving = el.inert = true;
       halt('leaving', true);
       const ok = await ask(async () => {
-        quit = await saga!.quit();
+        const result = await saga!.quit();
+        pending = result === 'pending';
+        quit = result === 'quit';
         if (quit) await saga!.done();
       }, signal);
       // 그만두지 못했으면 멈춘 싸움을 서버의 판으로 다시 연다
       if (!ok && fighting && !signal.aborted && modal.isOpen) await saga!.reload().catch(() => undefined);
       saga!.leaving = el.inert = false;
       halt('leaving', false);
-      if (ok) void show(quit ? 'book' : undefined);
+      if (ok && pending) say('연결이 끊겼습니다. 다시 잇는 중입니다.');
+      else if (ok) void show(quit ? 'book' : undefined);
       else if (fighting && !signal.aborted && modal.isOpen) void show();
     });
   }
@@ -266,6 +275,9 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     unwatch();
     quitAsk?.close();
     ends.abort();
+    if (!saga?.leaving && (saga?.run?.stage === 'fight' || saga?.run?.stage === 'break')) {
+      host.toast('싸움을 그대로 두었습니다. 다시 들어가면 이어집니다.');
+    }
     if (page?.el.dataset.at === 'ch-end') saga?.seen();
     page?.close?.();
     saga?.close();

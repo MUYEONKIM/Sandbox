@@ -67,7 +67,7 @@ export interface Sign {
 }
 /** 스스로 흘러가는 싸움에는 차례 마치기가 없다 */
 const FLOW: Record<string, (n: string) => string> = {
-  in: (n) => `적의 차례에 체력이 ${n.replace('−', '')}만큼 닳습니다.`,
+  in: (n) => `이대로면 적의 차례에 체력이 ${n.replace('−', '')}만큼 닳습니다.`,
   big: (n) => `적의 차례에 한 사람을 ${each(n)} 때립니다.`,
 };
 const line = (s: Sign, flow = false) => {
@@ -82,7 +82,7 @@ export function signAt(at: Element, plan: (foe: number) => string | null, flow =
   if (at.closest('.winds')) return line({ key: 'winds', n: '' });
   if (at.closest('.lamp')) return line({ key: 'lamp', n: '' });
   const inn = at.closest('.in:not(.prick)');
-  if (inn && flow && inn.classList.contains('fatal')) return [SIGNS.in[0], '적의 차례에 쓰러집니다.'] as const;
+  if (inn && flow && inn.classList.contains('fatal')) return [SIGNS.in[0], '이대로면 적의 차례에 쓰러집니다.'] as const;
   if (inn) return line({ key: 'in', n: text(inn) }, flow);
   const box = at.closest('.plan');
   if (box) {

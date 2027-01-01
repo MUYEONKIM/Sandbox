@@ -241,6 +241,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 [data-cracks="1"] .cv-c1, [data-cracks="2"] .cv-c1, [data-cracks="2"] .cv-c2, :is([data-cracks="3"], [data-cracks="4"], [data-cracks="5"]) .cv-cracks g:nth-child(-n+3), :is([data-cracks="4"], [data-cracks="5"]) .cv-c4, [data-cracks="5"] .cv-c5 { opacity: .92; } :is([data-cracks="4"], [data-cracks="5"]) .cv-dk { stroke-width: 5px; }
 .cv-fall i { position: absolute; inset: 0; background: 0 0 / 100% 100% no-repeat; }
 .num.cv-num { color: #ffe0b4; text-shadow: 3px 3px 0 #6e3216, -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink), 0 0 20px #1a0e06; } .cv-num .g { font-size: .9em; vertical-align: -.06em; }
+.num.cv-num small { margin-left: .15em; font-size: .38em; }
 .caves .art::before { content: ''; position: absolute; z-index: -1; inset: -8% -14% -3%; background: radial-gradient(closest-side, #140a05b8, #140a0570 56%, #140a0500); pointer-events: none; } .caves .hover .art::before { translate: 0 var(--fly); }
 .caves .hover .body { animation: buoy 3.2s ease-in-out infinite alternate; } .caves .foe.stun .body > img { filter: brightness(.72) saturate(.7); } .caves .hover.stun .body { animation: none; } .caves .deal.fatal { color: #ff6a4c; }
 /* 벽에서 걸어 나온 군주: 숨 대신 금 사이의 빛이 느리게 밝아졌다 어두워지고, 머리와 코와 엄니가 천천히 흔들린다 */
@@ -278,6 +279,7 @@ b, h1, h2, .nm { font-family: var(--head); font-weight: 400; }
 @keyframes ab-float { 0%, 100% { transform: translate(-.8%, 1%) rotate(-1.1deg); } 28% { transform: translate(.4%, -1.7%) rotate(.3deg); } 54% { transform: translate(1%, -.2%) rotate(1.2deg); } 80% { transform: translate(-.2%, 1.5%) rotate(-.2deg); } }
 /* 깊은 곳의 군주: 몸은 거의 그대로이고 여덟 다리가 저마다 느리게 말렸다 펴진다 */
 .seabed .ab-lord .body { animation: ab-heave 7.4s ease-in-out infinite; transform-origin: 50% 90%; } .ab-lord .body > img { position: absolute; inset: 0; } .ab-arm { position: absolute; animation: ab-curl var(--slow) ease-in-out var(--on) infinite alternate; }
+.ab-lord .body, .ab-lord .ab-arm, .ab-wide > .ab-far > i { pointer-events: auto; cursor: pointer; }
 @keyframes ab-heave { 0%, 100% { transform: none; } 50% { transform: translateY(-.7%) scale(1.004, 1.012); } } @keyframes ab-curl { from { transform: rotate(calc(var(--lean) * -1)) skewX(calc(var(--lean) * .7)); } to { transform: rotate(var(--lean)) skewX(calc(var(--lean) * -.9)) scale(1.012); } }
 .ab-eye { position: absolute; width: 6.4%; aspect-ratio: 1.3; translate: -50% -50%; background: radial-gradient(closest-side, #fff0b9b0, #e7b6595c 44%, #e7b65900); animation: ab-gaze 4.6s ease-in-out infinite alternate; pointer-events: none; } @keyframes ab-gaze { from { opacity: .25; } to { opacity: .85; } } .ab-lord.stun .ab-eye, .ab-blind .ab-eye { animation: none; opacity: 0; transition: opacity .3s; } .ab-dying .ab-arm, .ab-lord.stun .ab-arm { animation-play-state: paused; }
 .seabed .ab-lord.stun .body { transform: rotate(-1deg) translateY(1.6%); }

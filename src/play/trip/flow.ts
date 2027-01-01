@@ -11,8 +11,10 @@ import type { TripRun } from './run';
 export interface FlowHost {
   /** 누른 스킬의 줄. 화면을 다시 그려도 남는다 */
   orders: Orders;
-  /** 스스로 할 것 하나('a:hammer:0', 'a:forge', 't') */
-  next(): string;
+  /** 스스로 할 것 하나('a:hammer:0', 'a:forge', 't'). last('a:ram:0')가 있으면 그것을 맨 뒤에 쓸 수 있게 남겨 두고 짠다 */
+  next(last?: string): string;
+  /** 지금 계획대로 다 움직여도 이번 차례에 쉬게 되는 사람들. 이기는 차례면 없다 */
+  resting(soon: string | null): readonly string[];
   /** 사람이 눌러 판이 달라졌다: 남은 차례의 계획을 다시 짠다 */
   again(): void;
   /** 멈춰 있는지(설명, 물음, 안내, 가려진 탭, 꾹 누르기). 바뀌면 root에 TRIP_HALT가 온다 */
@@ -50,19 +52,24 @@ export const PACE = {
   hold: 400,
 } as const;
 
-/** 누른 스킬의 줄: 한 사람에 하나, 누른 차례대로. 규칙은 모르고 차례만 안다 */
+/** 누른 스킬은 한 사람에 하나씩 둔다. 맨 뒤에 쓸 것은 기력을 먼저 떼어 둔다. */
 export class Orders {
-  private list: { who: string; id: string }[] = [];
+  private list: { who: string; id: string; end?: boolean }[] = [];
   get size() {
     return this.list.length;
   }
   /** 담았으면 true, 같은 것을 다시 눌러 거뒀으면 false. 같은 사람의 다른 것은 그 자리에서 바뀐다 */
-  press(who: string, id: string): boolean {
+  press(who: string, id: string, end = false): boolean {
     const i = this.list.findIndex((x) => x.who === who);
-    if (i < 0) this.list.push({ who, id });
-    else if (this.list[i].id === id) this.list.splice(i, 1);
-    else this.list[i] = { who, id };
-    return i < 0 || this.list[i]?.id === id;
+    if (this.list[i]?.id === id) {
+      this.list.splice(i, 1);
+      return false;
+    }
+    if (i < 0) this.list.push({ who, id, end });
+    else this.list[i] = { who, id, end };
+    // 맨 뒤에 쓸 것은 늘 줄의 끝이다
+    this.list.sort((a, b) => +!!a.end - +!!b.end);
+    return true;
   }
   /** 몇 번째인지(1부터). 없으면 0 */
   at(id: string) {
@@ -72,9 +79,37 @@ export class Orders {
   tidy(alive: (id: string) => boolean) {
     this.list = this.list.filter((x) => alive(x.id));
   }
-  /** 지금 쓸 수 있는 첫 번째. 못 쓰는 것은 남아 기다린다 */
+  /** 차례의 맨 뒤에 쓸 것(메아리) */
+  get last() {
+    return this.list.find((x) => x.end)?.id;
+  }
+  ordinary() {
+    for (const x of this.list) x.end = false;
+  }
+  /** 맨 뒤에 둔 것을 쓴 뒤에 누르면 기력이 돌아와도 다음 차례에 쓴다. */
+  closing = false;
+  /** 먼저 남겨 둔 몫과 앞에서 나갈 것들을 빼고도 이번 차례에 쓸 수 있는가 */
+  thisTurn(R: TripRun, id: string) {
+    if (this.closing || R.over || !R.canUse(id)) return false;
+    const last = this.last;
+    if (last === id) return true;
+    const held = last && R.canUse(last) ? R.skill(last) : null;
+    // 짝 기술도 맨 뒤에 움직일 사람의 차례를 쓰지 못한다.
+    const pair = R.rules.pair;
+    const later = held && pair?.who.includes(held.who) ? pair.id : undefined;
+    if (id === later) return false;
+    let left = R.fight!.energy - (held?.cost ?? 0);
+    for (const x of this.list) {
+      if (x.id === id) break;
+      if (x.end || x.id === later) continue;
+      const cost = R.skill(x.id).cost;
+      if (cost <= left && R.canUse(x.id)) left -= cost;
+    }
+    return R.skill(id).cost <= left;
+  }
+  /** 지금 쓸 수 있는 첫 번째. 못 쓰는 것과 맨 뒤에 쓸 것은 남아 기다린다 */
   first(can: (id: string) => boolean) {
-    return this.list.find((x) => can(x.id))?.id;
+    return this.list.find((x) => !x.end && can(x.id))?.id;
   }
   drop(id: string) {
     this.list = this.list.filter((x) => x.id !== id);
@@ -167,13 +202,14 @@ export interface PanelView {
   host: FlowHost;
   stop: AbortSignal;
   hud: HTMLElement;
+  placeNote(): void;
   /** 적의 차례(판은 이미 다음 차례다) */
   theirs(): boolean;
   /** 기술의 비용만큼 점 */
-  price(cost: number, bound: number, lack: number): string;
+  price(cost: number, bound: number, mired: number, lack: number): string;
   /** 바람과 수압까지 셈할지 */
   blown: boolean;
-  /** 이 지역의 규칙에 드는 스킬의 표시(별자리의 다음 별, 번개를 튕기는 방패). 없으면 빈 글 */
+  /** 이 지역의 규칙에 드는 스킬의 표시(별자리의 다음 별, 번개를 튕기는 방패, 맨 뒤에서 울릴 것). 없으면 빈 글 */
   mark(id: string): string;
   press(id: string): void;
 }
@@ -196,14 +232,16 @@ export function flowPanel(v: PanelView) {
   };
   const nameOf = (id: string) => R.forkOf(id)?.name ?? R.skill(id).name;
 
-  /** 받아 둔 것의 붉은 칸과 차례 수. 판을 읽지 않으므로 누가 움직이는 동안에도 부른다 */
+  /** 받아 둔 것의 붉은 칸과 차례 수 */
   function lit() {
     for (const b of cells) {
       const at = host.orders.at(b.dataset.skill!);
       if (at && !b.classList.contains('kept')) paint(b.querySelector('.red')!, 130);
       flag(b, 'kept', at > 0);
       b.setAttribute('aria-pressed', String(at > 0));
-      set(b.querySelector('.ch-ord')!, at && host.orders.size > 1 ? String(at) : '');
+      const later = at > 0 && (v.theirs() || !host.orders.thisTurn(R, b.dataset.skill!));
+      flag(b, 'later', later);
+      set(b.querySelector('.ch-ord')!, later ? '다음 차례' : at && host.orders.size > 1 ? String(at) : '');
     }
   }
   /** 지역 규칙의 표시. 적의 차례에는 없다 */
@@ -212,6 +250,7 @@ export function flowPanel(v: PanelView) {
     for (const b of cells) set(b.querySelector('.ch-mark')!, off ? '' : v.mark(b.dataset.skill!));
   }
   function draw() {
+    if (!holding) tell(null);
     lit();
     marks();
     const theirs = v.theirs();
@@ -227,7 +266,7 @@ export function flowPanel(v: PanelView) {
       const lack = theirs || R.over || h.acted || h.hp <= 0 ? 0 : Math.max(0, k.cost - R.fight!.energy);
       b.setAttribute('aria-label', name);
       flag(b, 'long', name.replace(/ /g, '').length > 5);
-      set(b.querySelector('.c')!, `${kit.icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b class="ch-skn">${name}</b><span class="ch-skv">${kit.numbers(id, h.boost, v.blown).main}</span><span class="cost" aria-label="기력 ${k.cost}">${v.price(k.cost, h.bound ? 1 : 0, lack)}</span>`);
+      set(b.querySelector('.c')!, `${kit.icon(id)}${fork ? signOf(fork.sign!, fork.fine) : ''}<b class="ch-skn">${name}</b><span class="ch-skv">${kit.numbers(id, h.boost, v.blown).main}</span><span class="cost" aria-label="기력 ${k.cost}">${v.price(k.cost, h.bound ? 1 : 0, h.sunk ? (R.rules.steps[R.s.step].sand ?? 0) : 0, lack)}</span>`);
     }
   }
 
@@ -243,9 +282,8 @@ export function flowPanel(v: PanelView) {
     tip.innerHTML = `<span><b>${nameOf(id)}</b>${n.all}${n.main}${n.rest}</span><span>${host.deed(id)}</span>`;
     const [a, c] = [hud.getBoundingClientRect(), b.getBoundingClientRect()];
     const w = tip.offsetWidth;
+    v.placeNote();
     tip.style.left = `${Math.round(Math.min(a.width - w - 6, Math.max(6, c.left + c.width / 2 - a.left - w / 2)))}px`;
-    // 그 사람의 칸들 위에 둔다: 아래 칸의 설명이 위 칸을 가리지 않는다
-    tip.style.bottom = `${Math.round(a.bottom - b.parentElement!.getBoundingClientRect().top + 8)}px`;
   }
   let timer = 0;
   let holding = false;
@@ -303,6 +341,7 @@ export function flowPanel(v: PanelView) {
     draw,
     lit,
     marks,
+    marked: (id: string) => !!cells.find((b) => b.dataset.skill === id)?.querySelector('.ch-mark:not(:empty)'),
     /** 할 수 없는 누름: 칸이 고개를 젓는다 */
     refuse: (id: string) => cells.find((b) => b.dataset.skill === id)?.animate([0, -7, 6, -4, 3, 0].map((x) => ({ translate: `${x}px 0` })), 260),
     /** 자판의 1~9 */

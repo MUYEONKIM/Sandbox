@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', flowSwap: 'chapter-guide-swap', flowFly: 'chapter-guide-fly', flowLight: 'chapter-guide-light', flowBolt: 'chapter-guide-bolt', flowSign: 'chapter-guide-sign', flowComet: 'chapter-guide-comet', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
+const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', flowSwap: 'chapter-guide-swap', flowFly: 'chapter-guide-fly', flowLight: 'chapter-guide-light', flowBolt: 'chapter-guide-bolt', flowSign: 'chapter-guide-sign', flowComet: 'chapter-guide-comet', flowSand: 'chapter-guide-sand', flowEcho: 'chapter-guide-echo', flowDeep: 'chapter-guide-deep', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -29,7 +29,7 @@ const ALL = Object.keys(KEYS) as GuideId[];
 export const GUIDE_AGAIN = 'trip-guide';
 
 interface Step {
-  /** 어디를 눌러도 넘어가지만, 밝힌 곳을 누르면 그 일도 바로 된다 */
+  /** 밝힌 곳을 누르면 그 일도 바로 된다 */
   through?: boolean;
   /** 밝힐 곳. 비면 이 걸음을 건너뛴다 */
   at: () => readonly (Element | null | undefined)[];
@@ -40,7 +40,7 @@ interface Step {
   clear?: () => readonly Element[];
   /** 아래로 더 밝힐 만큼(높이의 배). 지도의 칸은 이름이 칸 아래에 있다 */
   low?: number;
-  /** 있으면 밝힌 곳을 눌러야 하고, 참이 되면 넘어간다. 없으면 아무 곳이나 누르면 넘어간다 */
+  /** 밝힌 곳에서 할 일을 마치면 넘어간다 */
   until?: () => boolean;
   /** 밝힌 곳을 대신 누르는 자판. Enter는 늘 밝힌 첫 단추를 누른다 */
   keys?: (key: string) => boolean;
@@ -117,7 +117,12 @@ class Lamp {
     if (e.type === 'click') this.next();
   }
   private next() {
-    if (this.step && !this.step.until && performance.now() - this.since > SETTLE_MS) this.finish(true);
+    if (!this.step) return;
+    if (this.step.until || this.step.through) {
+      for (const el of this.targets()) el.animate([{}, { filter: 'brightness(2) drop-shadow(0 0 8px #ffcd6e)', offset: .35 }, {}], 380);
+      return;
+    }
+    if (performance.now() - this.since > SETTLE_MS) this.finish(true);
   }
   private key(event: Event) {
     if (!this.step && !this.shut) return;
@@ -128,7 +133,7 @@ class Lamp {
     if (this.root.activeElement?.classList.contains('tutor-quit') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key !== 'Tab') e.preventDefault();
     if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
-    if (!this.step?.until) return this.next();
+    if (!this.step?.until && !this.step?.through) return this.next();
     const b = this.targets()[0];
     if (e.key === 'Enter') (b?.closest('button') as HTMLElement | null)?.click();
   }
@@ -151,8 +156,8 @@ class Lamp {
     this.since = performance.now();
     this.drawn = '';
     this.say.textContent = step.text;
-    this.el.classList.toggle('press', !!step.until);
-    this.el.classList.toggle('next', !step.until);
+    this.el.classList.toggle('press', !!step.until || !!step.through);
+    this.el.classList.toggle('next', !step.until && !step.through);
     this.el.classList.add('lit');
     return new Promise((r) => {
       this.open = r;
@@ -198,14 +203,17 @@ class Lamp {
     this.dark.style.setProperty('-webkit-mask-composite', 'xor');
     this.dark.style.setProperty('mask-composite', 'exclude');
     // 글은 밝힌 곳의 위나 아래, 넓은 쪽에 놓는다
-    const press = !!this.step?.until;
+    const press = !!this.step?.until || !!this.step?.through;
     const [aw, ah] = [this.arrow.offsetWidth, this.arrow.offsetHeight];
     const [w, h] = [this.say.offsetWidth, this.say.offsetHeight];
     const up = top > H - bottom;
     // 화살표는 글 쪽 끝의 것을 가리킨다: 위아래로 쌓인 칸에서 첫 칸을 가리키면 다음 칸을 가린다
     const first = holes.find((q) => (up ? q.y < top + 12 : q.y + q.h > bottom - 12))!;
     const ax = Math.min(W - aw - 6, Math.max(6, first.x + first.w / 2 - aw / 2));
-    const ay = up ? first.y - ah - 6 : first.y + first.h + 6;
+    // 밝은 테두리 안의 실제 단추에 화살촉이 닿도록 한다.
+    const [, t, , b] = all[holes.indexOf(first)];
+    const inset = Math.min(ah * 0.42, (b - t) / 2);
+    const ay = up ? t + inset - ah : b - inset;
     this.arrow.style.transform = `translate(${ax}px, ${ay}px)${up ? '' : ' rotate(180deg)'}`;
     const x = Math.min(W - w - 16, Math.max(16, (holes.length > 1 ? (Math.min(...holes.map((q) => q.x)) + Math.max(...holes.map((q) => q.x + q.w))) / 2 : first.x + first.w / 2) - w / 2));
     // 위가 모자라면 화면 위 끝이나, 그만 보기 단추와 겹치면 그 아래까지만 올라간다
@@ -290,13 +298,14 @@ export async function flowGuide(root: ShadowRoot, plan: Element | null, cells: r
   if (await lamp.show({ at: () => cells, text: '스킬을 누르면 바로 씁니다. 누르지 않으면 스스로 싸웁니다.', through: true })) lamp.done();
   else lamp.close();
 }
-export type LandGuide = 'flowFly' | 'flowLight' | 'flowBolt' | 'flowSign' | 'flowComet';
+export type LandGuide = 'flowFly' | 'flowLight' | 'flowBolt' | 'flowSign' | 'flowComet' | 'flowSand' | 'flowEcho' | 'flowDeep';
 export type LandStep = Pick<Step, 'at' | 'text'>;
 /** 지역의 규칙이 처음 보일 때(챕터 원정). 밝힌 곳을 누르면 그 일도 바로 된다 */
 export async function landGuide(root: ShadowRoot, id: LandGuide, steps: readonly LandStep[], stop: AbortSignal) {
   const lamp = new Lamp(root, id, stop);
   let shown = false;
-  for (const step of steps) shown = (await lamp.show({ ...step, through: true })) || shown;
+  // 앞 걸음은 설명, 마지막 걸음만 직접 눌러 본다.
+  for (const step of steps) shown = (await lamp.show({ ...step, through: step === steps.at(-1) })) || shown;
   if (shown) lamp.done();
   else lamp.close();
 }

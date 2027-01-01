@@ -3,7 +3,8 @@
 //   node scripts/chapter-sim.mjs tune [판 수=120] [챕터,...] [번 수=9] [번호,...]     처음 하는 계정의 권장 레벨 승률(보통 봇과 서투른 봇)과 차례가 목표에 맞게 적의 공격과 체력을 찾는다(한 줄에 하나씩 JSON)
 //   node scripts/chapter-sim.mjs mates [판 수=12] [챕터,...] [번호,...]               동료마다 한 번씩 늘 앞에 세웠을 때의 승률
 //   node scripts/chapter-sim.mjs road [사람 수=6] [씨앗=1] [계정=1] [끼니=2]           하루 30분, 되풀이 서른 번으로 마지막 에피소드까지
-// 봇: 0 서투름(공격만), 1 보통(8번), 2 잘함(40번). 계정: 0 처음(장비 없음, 하트 0), 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다). GRADE=3이면 계정 0과 1의 등급을 그것으로(UR부터 필살기), FORKS=1이면 갈래 셋을 고른 것으로
+// 봇: 0 서투름(공격만), 1 보통(8번), 2 잘함(40번). 계정: 0 처음(장비 없음, 하트 0), 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다). GRADE=3이면 계정 0과 1의 동료의 등급을 그것으로(UR부터 필살기), FORKS=1이면 갈래 셋을 고른 것으로
+// '나'의 등급은 어느 계정이든 이긴 군주의 수로 정한다: 챕터 c를 하는 동안은 챕터의 군주만 이긴 것으로 보아 c-1명. ME=5면 그 등급으로
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { botActs, botNext, botTurn, carry, psql, tripNew, tripPlay, tripSkill } from './chapter-db.mjs';
 const [, , mode, ...rest] = process.argv;
@@ -22,6 +23,7 @@ const base = JSON.parse(psql(`select jsonb_build_object(
  'join',(select jsonb_object_agg(c.no,p.hero) from content_chapters c join content_hero_people p on p.region=c.region),
  'forks',(select jsonb_object_agg(hero,f) from (select hero,jsonb_object_agg(pos,forks->0->>'id') f from content_hero_moves where pos<=3 and forks is not null group by hero) q),
  'cost',(select jsonb_agg(cost order by grade) from content_hero_ranks),
+ 'wins',(select jsonb_agg(wins order by grade) from content_hero_ranks),
  'set',(select jsonb_object_agg(substr(key,9),value) from content_settings where key like 'chapter.%'));`));
 const tune = process.env.TUNE ? JSON.parse(readFileSync(process.env.TUNE, 'utf8')).episodes : null;
 export const episodes = base.episodes.map((e) => {
@@ -33,11 +35,17 @@ export const episodes = base.episodes.map((e) => {
 const SIX = ['smith', 'doctor', 'explorer', 'chef', 'barista', 'stargazer'];
 const town = [[100, 100], [123, 121], [140, 140]];
 /** 그 레벨에 있을 법한 등급, 하트, 장비(R 0, SR 1…의 무기와 옷) */
-export const gradeOf = (level, c) => +(process.env.GRADE ?? (c > 5 ? 2 : c > 3 || level > 20 ? 1 : 0));
-const life = (account, level, c, grade) => (account === 2 ? { ...(c > 3 ? { grade: 3, hearts: 5, gear: 3 } : { grade: 2, hearts: 3, gear: 1 }), ...JSON.parse(process.env.LIFE ?? '{}') }
+export const gradeOf = (level, c) => +(process.env.GRADE ?? (c > 9 ? 4 : c > 7 ? 3 : c > 5 ? 2 : c > 3 || level > 20 ? 1 : 0));
+const life = (account, level, c, grade) => (account === 2 ? { ...(c > 7 ? { grade: c > 9 ? 5 : 4, hearts: 5, gear: 3 } : c > 3 ? { grade: 3, hearts: 5, gear: 3 } : { grade: 2, hearts: 3, gear: 1 }), ...JSON.parse(process.env.LIFE ?? '{}') }
   : { grade, hearts: c > 3 ? account * 2 : account, gear: !account ? -1 : c > 3 ? (c > 5 ? 2 : 1) : level > 20 ? 1 : level > 5 ? 0 : -1 });
 /** 규칙은 계정, 레벨, 챕터(땅의 규칙), 등급마다 하나다 */
 const keyOf = (account, level, c, grade = gradeOf(level, c)) => `${account}:${level}:${c}:${grade}`;
+/** 군주를 그만큼 이긴 '나'의 등급(hero_list와 같은 셈) */
+export const myGrade = (lords) => +(process.env.ME ?? base.wins.findLastIndex((w) => lords >= w));
+/** 나의 규칙. 계정 2의 등급은 동료의 것이라 나의 것은 따로 만든다 */
+const myKey = (account, level, c, grade = myGrade(c - 1)) => keyOf(account, level, c, grade) + (account === 2 ? ':me' : '');
+/** 그 레벨의 다섯을 만드는 데 드는 둘 */
+export const keysOf = (account, level, c) => [keyOf(account, level, c), myKey(account, level, c)];
 const made = new Map();
 // 규칙 하나에 1초 넘게 걸린다. CACHE=<폴더>면 파일로 남겨 다시 쓴다(에피소드의 값은 들어 있지 않다. 동료, 기술, 장비, 땅의 표를 고치면 폴더를 비운다)
 const CACHE = process.env.CACHE;
@@ -49,7 +57,7 @@ export function load(keys) {
     return !made.has(k);
   });
   if (!want.length) return;
-  const rows = want.map((k) => { const [account, level, c, grade] = k.split(':').map(Number), l = life(account, level, c, grade); return `('${k}',${level},${c},${l.grade},${l.hearts},${l.gear},${town[account][0]},${town[account][1]})`; });
+  const rows = want.map((k) => { const [account, level, c, grade] = k.split(':').map(Number), l = { ...life(account, level, c, grade), ...(k.endsWith(':me') && { grade }) }; return `('${k}',${level},${c},${l.grade},${l.hearts},${l.gear},${town[account][0]},${town[account][1]})`; });
   const out = psql(`begin read only;
 with a(account,lvl,ch,grade,hearts,gear,ta,th) as (values ${rows.join(',')}),
 kit as materialized (select a.account,a.lvl,m.hero,jsonb_strip_nulls(jsonb_build_object('level',greatest(a.grade,r.initial),'hearts',case when m.hero='me' then 0 else a.hearts end,'gauge',g.gauge,
@@ -75,7 +83,7 @@ const early = (e, k) => Math.round(6 * e.fights[k].atk * (1.025 * 1.01) ** (e.le
 const thick = (e, k) => Math.round(100 * e.fights[k].hp * 1.01 ** (1 - e.level));
 export function rulesOf(account, levels, e, grades = {}) {
   // 사람마다 레벨이 다르면 그 레벨의 규칙에서 그 사람의 것만 가져온다. 땅의 규칙(바람, 겹빛, 낙뢰, 별자리)은 내 것에서 온다
-  const own = (id) => made.get(keyOf(account, levels[id], e.chapter, grades[id])), first = own('me'), { always, one_of, early: _, ...land } = first.steps[0], up = (n) => Math.floor((n * 2 * early(e, 0) + Math.floor((100 + early(e, 0)) / 2)) / (100 + early(e, 0)));
+  const own = (id) => made.get((id === 'me' ? myKey : keyOf)(account, levels[id], e.chapter, grades[id])), first = own('me'), { always, one_of, early: _, ...land } = first.steps[0], up = (n) => Math.floor((n * 2 * early(e, 0) + Math.floor((100 + early(e, 0)) / 2)) / (100 + early(e, 0)));
   const heroes = {}, skills = {}, gear = {};
   for (const id of Object.keys(levels)) {
     const r = own(id);
@@ -147,33 +155,34 @@ export { base, made, rand };
 const P = (x) => String(Math.round(x * 100)).padStart(3);
 
 if (mode === 'table') {
-  const n = +(rest[0] ?? 60), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), bots = nums(rest[2], [0, 1, 2]), accounts = nums(rest[3], [1]);
+  const n = +(rest[0] ?? 60), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), bots = nums(rest[2], [0, 1, 2]), accounts = nums(rest[3], [1]);
   seed += chapters[0] * 1000 + bots[0] * 100 + accounts[0];
   const list = episodes.filter((e) => chapters.includes(e.chapter));
   const at = (e, d) => Math.max(1, e.level + d);
-  load(accounts.flatMap((a) => list.flatMap((e) => [-5, 0, 2, 5].map((d) => keyOf(a, at(e, d), e.chapter)))));
+  load(accounts.flatMap((a) => list.flatMap((e) => [-5, 0, 2, 5].flatMap((d) => keysOf(a, at(e, d), e.chapter)))));
   for (const a of accounts) for (const e of list) for (const b of bots) {
     const [lo, eq, up, hi] = [-5, 0, 2, 5].map((d) => (d === 2 && e.kind === 'fight' ? null : many(a, e, at(e, d), b, n)));
     console.log(JSON.stringify({ e: `${e.chapter}-${e.no}`, kind: e.kind, a, b, lo: lo.rate, eq: eq.rate, ...(up && { up: up.rate }), hi: hi.rate, turns: +eq.turns.toFixed(1), each: eq.each.map((x) => +x.toFixed(1)), safe: eq.safe, swift: eq.swift }));
   }
 } else if (mode === 'tune') {
-  const n = +(rest[0] ?? 120), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), rounds = +(rest[2] ?? 9), only = nums(rest[3], null);
+  const n = +(rest[0] ?? 120), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), rounds = +(rest[2] ?? 9), only = nums(rest[3], null);
   seed += chapters[0] * 1000 + (only?.[0] ?? 0);
   const list = episodes.filter((e) => chapters.includes(e.chapter) && (!only || only.includes(e.no)));
-  load(list.map((e) => keyOf(0, e.level, e.chapter)));
+  load(list.flatMap((e) => keysOf(0, e.level, e.chapter)));
   // [보통 봇의 승률, 서투른 봇의 승률, 앞의 싸움의 차례, 마지막 싸움의 차례]. 두 승률이 함께 가까워지는 세기를 찾고, 뒤쪽 여러 번의 평균을 쓴다
-  const goal = { fight: [0.95, 0.9, 2.7, 3], elite: [0.82, 0.4, 2.7, 5], boss: [0.72, 0.4, 1.9, 7.5] };
+  // 8챕터부터는 서투른 봇을 갈래를 고른 팀으로 따로 재므로(wall) 보통 봇만 본다
+  const goalOf = (e) => (e.chapter > 7 ? { fight: [0.95, null, 2.7, 3], elite: [0.68, null, 2.7, 6.5], boss: [0.68, null, 2, 9.5] } : { fight: [0.95, 0.9, 2.7, 3], elite: [0.82, 0.4, 2.7, 5], boss: [0.72, 0.4, 1.9, 7.5] })[e.kind];
   const logit = (p, g) => Math.max(-2.5, Math.min(2.5, Math.log((p + 0.02) / (1.02 - p)) - Math.log(g / (1 - g))));
   for (const e of list) {
     // 마지막 싸움이 고비다. 강적과 군주의 판은 앞의 싸움을 더 약하게
-    const last = e.fights.length - 1, lead = e.kind === 'fight' ? 0.92 : 0.75, [mid, raw, short, long] = goal[e.kind];
+    const last = e.fights.length - 1, lead = e.kind === 'fight' ? 0.92 : 0.75, [mid, raw, short, long] = goalOf(e);
     const set = (atk, hp) => e.fights.forEach((f, k) => { f.atk = Math.max(5, Math.round(k === last ? atk : atk * lead)); f.hp = Math.max(20, Math.round(hp[k])); });
     let atk = Math.log(e.fights[last].atk), hp = e.fights.map((f) => Math.log(f.hp));
     const kept = [], seen = [];
     for (let i = 0; i < rounds; i++) {
       set(Math.exp(atk), hp.map(Math.exp));
-      const eq = many(0, e, e.level, 1, n), dull = many(0, e, e.level, 0, n);
-      const gap = (logit(eq.rate, mid) + logit(dull.rate, raw)) / 2;
+      const eq = many(0, e, e.level, 1, n), dull = many(0, e, e.level, 0, raw === null ? 20 : n);
+      const gap = raw === null ? logit(eq.rate, mid) : (logit(eq.rate, mid) + logit(dull.rate, raw)) / 2;
       if (i >= rounds / 2) { kept.push([atk, ...hp]); seen.push([eq.rate, dull.rate, ...eq.each]); }
       hp = hp.map((h, k) => { const want = k === last ? long : short, got = eq.each[k] || want; return h + Math.max(-0.4, Math.min(0.4, (0.9 / (1 + i * 0.15)) * Math.log(want / got))); });
       atk += Math.max(-0.4, Math.min(0.4, (gap * 0.18) / (1 + i * 0.2)));
@@ -186,10 +195,10 @@ if (mode === 'table') {
 
 // ── 동료마다의 편차 ──
 if (mode === 'mates') {
-  const n = +(rest[0] ?? 12), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7]), a = 1;
+  const n = +(rest[0] ?? 12), chapters = nums(rest[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), a = 1;
   seed += chapters[0] * 1000;
   const only = nums(rest[2], null), list = episodes.filter((e) => chapters.includes(e.chapter) && (!only || only.includes(e.no)));
-  load(list.map((e) => keyOf(a, e.level, e.chapter)));
+  load(list.flatMap((e) => keysOf(a, e.level, e.chapter)));
   const row = {};
   for (const id of Object.keys(base.mates)) row[id] = list.reduce((x, e) => x + many(a, e, e.level, 1, n, id).rate, 0) / list.length;
   console.log(JSON.stringify({ chapters, only, row }));
@@ -204,15 +213,16 @@ if (mode === 'road') {
   const cap = (id, w) => Math.max([20, 40, 60, 80, 110, 140][w.grade[id]], w.top * 10), cost = base.cost.map((c) => Math.ceil((c * (100 - 5 * (account ? 2 : 0))) / 100));
   // 규칙은 쓸 때 몇 레벨치씩 만든다
   const fight = (w, e) => {
-    const miss = Object.entries(w.lv).filter(([id, l]) => !made.has(keyOf(account, l, e.chapter, w.grade[id])));
-    if (miss.length) load(miss.flatMap(([id, l]) => [0, 1, 2, 3].map((d) => keyOf(account, Math.min(140, l + d), e.chapter, w.grade[id]))));
+    const key = (id, l) => (id === 'me' ? myKey : keyOf)(account, l, e.chapter, w.grade[id]);
+    const miss = Object.entries(w.lv).filter(([id, l]) => !made.has(key(id, l)));
+    if (miss.length) load(miss.flatMap(([id, l]) => [0, 1, 2, 3].map((d) => key(id, Math.min(140, l + d)))));
     return play(account, w.lv, e, 1, null, w.grade);
   };
   for (let who = 0; who < n; who++) {
     const four = five(1, 1), ids = ['me', ...four];
     const w = { lv: Object.fromEntries(ids.map((x) => [x, 1])), xp: Object.fromEntries(ids.map((x) => [x, 0])), shards: Object.fromEntries(four.map((x) => [x, 0])), grade: Object.fromEntries(ids.map((x) => [x, 0])), top: 1, stars: {}, box: {} };
     const gain = (id, x) => { let v = w.xp[id] + x; while (w.lv[id] < cap(id, w) && v >= base.need[w.lv[id] - 1]) { v -= base.need[w.lv[id] - 1]; w.lv[id]++; } w.xp[id] = w.lv[id] >= cap(id, w) ? 0 : v; };
-    const rise = () => { for (const x of four) while (w.grade[x] < 5 && w.shards[x] >= cost[w.grade[x]]) w.shards[x] -= cost[w.grade[x]++]; w.grade.me = Math.max(...four.map((x) => w.grade[x])); };
+    const rise = () => { for (const x of four) while (w.grade[x] < 5 && w.shards[x] >= cost[w.grade[x]]) w.shards[x] -= cost[w.grade[x]++]; w.grade.me = myGrade(w.top - 1); };
     const mean = () => ids.reduce((x, id) => x + w.lv[id], 0) / 5;
     let next = 0, day = 0, gears = 0, shards = 0, wins = 0, minutes = 0; const marks = {}, stuck = {}, need = { at: 0, until: 0 };
     while (next < episodes.length && day < 60) {
@@ -220,7 +230,7 @@ if (mode === 'road') {
       let left = 1800, again = set.again_day;
       for (const id of ids) gain(id, meal * 90);
       const settle = (e, won, tries, fresh, rep, o) => {
-        if (fresh && e.no === 10 && e.chapter < 7) w.top = e.chapter + 1;
+        if (fresh && e.no === 10 && e.chapter < episodes.at(-1).chapter) w.top = e.chapter + 1;
         if (o?.won) {
           const had = (w.stars[e.chapter] ??= {});
           had[e.no] = (had[e.no] ?? 1) | 1 | (o.fell ? 0 : 2) | (o.turns <= e.turns ? 4 : 0);
@@ -237,14 +247,14 @@ if (mode === 'road') {
       while (left > 0 && next < episodes.length) {
         const e = episodes[next], old = episodes[next - 1];
         if (old && mean() < need.until) {
-          // 졌으면 한 레벨 오를 때까지 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
+          // 졌으면 한 레벨 오를 때까지(모두 상한이면 바로 다시) 이긴 것을 되풀이하고, 되풀이를 다 쓰면 직접 싸운다
           if (again >= 5) { again -= 5; left -= 10; settle(old, 5, 5, false, true); continue; }
           const o = fight(w, old); left -= o.turns * beat + o.each.length * 15 + 25; settle(old, +o.won, 1, false, false, o); continue;
         }
         const o = fight(w, e); left -= o.turns * beat + o.each.length * 15 + 25 + (o.won ? 60 : 0);
         settle(e, +o.won, 1, o.won, false, o);
         if (o.won) { next++; if (e.no === 10) marks[e.chapter] = [day, +mean().toFixed(1), four.map((x) => w.grade[x]).sort().join('')]; }
-        else { stuck[`${e.chapter}-${e.no}`] = (stuck[`${e.chapter}-${e.no}`] ?? 0) + 1; need.until = mean() + 1; }
+        else { stuck[`${e.chapter}-${e.no}`] = (stuck[`${e.chapter}-${e.no}`] ?? 0) + 1; need.until = Math.min(mean() + 1, ids.reduce((x, id) => x + cap(id, w), 0) / 5); }
       }
       // 남은 되풀이는 하루를 마칠 때 다 쓴다
       const old = episodes[next - 1];

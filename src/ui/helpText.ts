@@ -19,6 +19,9 @@ export type HelpId =
   | 'chapterPrism'
   | 'chapterCloud'
   | 'chapterStar'
+  | 'chapterBone'
+  | 'chapterCave'
+  | 'chapterAbyss'
   | 'crossroad'
   | 'crossMarsh'
   | 'crossForest'
@@ -155,7 +158,7 @@ const crossroad = (...rules: string[]): HelpText => ({
 const chapter = (...rules: string[]): HelpText => ({
   title: '동료 원정',
   lines: [
-    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 7챕터까지 있습니다.',
+    '챕터마다 에피소드가 열 개입니다. 다섯째에는 강적, 열째에는 군주가 있습니다. 앞의 에피소드를 이기면 다음이 열리고, 군주를 이기면 다음 챕터가 열립니다. 지금은 10챕터까지 있습니다.',
     '에피소드 하나에 싸움이 둘이고, 일곱째부터는 셋입니다. 체력은 다음 싸움까지 이어지고, 에피소드가 끝나면 모두 찹니다. 쓰러진 사람은 다음 싸움에서 체력의 4분의 1로 일어납니다.',
     '다섯이 함께 갑니다. 앞의 셋이 싸우고 뒤의 둘은 기다립니다. 편성에서도, 싸움과 싸움 사이에서도 두 사람을 차례로 누르면 자리가 바뀝니다.',
     '경험치는 다섯이 똑같이 받습니다. 레벨이 오르면 공격력, 방어력, 체력이 저절로 오릅니다. 내 캐릭터도 같습니다.',
@@ -168,7 +171,7 @@ const chapter = (...rules: string[]): HelpText => ({
     '갈래: 레벨 10, 20, 30에 기술 하나씩 갈래를 고릅니다. 기술의 수와 하는 일이 바뀝니다. 언제든 다시 고를 수 있습니다.',
     '장비: 무기, 옷, 악세서리를 하나씩 낍니다. 에피소드와 별 상자에서 나오고, 갈림길 원정과 함께 씁니다.',
     '느낌표: 등급을 올릴 수 있거나, 고를 갈래가 남았거나, 지금 것보다 센 장비가 가방에 있는 동료에게 붙습니다.',
-    '별: 이기면 하나, 아무도 쓰러지지 않으면 하나, 정해진 차례 안에 이기면 하나입니다. 한 챕터에서 별 열 개, 스무 개, 서른 개를 모으면 상자가 하나씩 열립니다. 차례로 장비, 초대장, 조각이 들어 있습니다.',
+    '별: 이기기, 아무도 안 쓰러짐, 정해진 차례 안에 이기기로 하나씩 받습니다. 한 챕터에서 별 열 개, 스무 개, 서른 개를 모으면 상자가 하나씩 열립니다. 차례로 장비, 초대장, 조각이 들어 있습니다.',
     '이야기: 지나온 에피소드의 이야기를 다시 봅니다.',
     '갈림길: 지도에서 길을 골라 가는 원정입니다. 규칙과 보상은 전과 같고, 레벨은 들지 않습니다.',
     '마을 부탁의 사냥은 여기서 이긴 것도 셉니다. 그 몬스터가 나오는 에피소드에 느낌표가 붙습니다.',
@@ -225,7 +228,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   },
   // ── 챕터 원정(2026-12-31) ──
   chapter: chapter(),
-  // 바람, 날기, 겹빛, 낙뢰, 별자리는 스스로 흘러가는 싸움에서 누르는 법까지 적는다
+  // 바람, 날기, 겹빛, 낙뢰, 별자리, 모래늪, 메아리, 수압은 스스로 흘러가는 싸움에서 누르는 법까지 적는다
   chapterCliff: chapter(
     '바람: 차례마다 순풍과 맞바람이 번갈아 붑니다. 순풍에는 우리의 피해가, 맞바람에는 적의 피해가 늘어납니다. 기력 옆에 이번 바람과 다음 바람이 보입니다.',
     '날기: 떠 있는 적은 피해를 덜 받습니다. 깃털 수만큼 맞히면 떨어져 그 차례를 쉬고, 더 아프게 맞습니다. 적을 누르면 그 차례에는 모두 그 적을 때립니다.',
@@ -246,6 +249,15 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
     RULE.comet,
     RULE.rewind,
   ),
+  chapterBone: chapter(
+    '모래늪: 한 차례 동안 기술을 한 번도 쓰지 않은 사람은 다음 차례에 발이 빠집니다. 빠진 사람의 다음 기술은 기력이 1 더 들고, 한 번 쓰면 빠져나옵니다. 이대로 쉬게 될 사람의 얼굴에는 모래가 흐릅니다. 장화 표시가 붙은 얼굴을 누르면 그 사람이 먼저 움직입니다.',
+    RULE.bury,
+  ),
+  chapterCave: chapter(
+    '메아리: 차례마다 마지막에 쓴 것이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 메아리 표시가 붙은 스킬을 누르면 이번 차례의 맨 뒤에 나갑니다. 다시 누르면 거둡니다.',
+    RULE.again,
+  ),
+  chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
@@ -837,7 +849,7 @@ const MAP_HELP: Partial<Record<MapId, HelpId>> = {
 const ROAD_HELP: Readonly<Record<string, HelpId>> = { marsh: 'crossMarsh', forest: 'crossForest', cliff: 'crossCliff', prism: 'crossPrism', cloud: 'crossCloud', star: 'crossStar', cave: 'crossCave', abyss: 'crossAbyss', hell: 'crossHell', castle: 'crossCastle', bone: 'crossBone', dragon: 'crossDragon', volcano: 'crossVolcano' };
 export const roadHelp = (land: string): HelpId => ROAD_HELP[land] ?? 'crossroad';
 /** 챕터의 글은 고른 챕터의 땅 규칙이 끝에 붙는다 */
-const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar' };
+const CHAPTER_HELP: Readonly<Record<string, HelpId>> = { forest: 'chapterForest', marsh: 'chapterMarsh', cliff: 'chapterCliff', prism: 'chapterPrism', cloud: 'chapterCloud', star: 'chapterStar', bone: 'chapterBone', cave: 'chapterCave', abyss: 'chapterAbyss' };
 export const chapterHelp = (land = ''): HelpId => CHAPTER_HELP[land] ?? 'chapter';
 
 /** 네 기술로 떠난 판에서 달라지는 줄. 앞머리가 같은 줄을 바꾸고, 새 줄은 명령 뒤에 놓는다 */

@@ -262,7 +262,7 @@ export class PlainTrip {
         this.host.travel(to, this.wake(to));
       }, road ? { lands: road.lands, book: road.heroes, visit: heartBook.storyEnabled ? visit : undefined } : undefined, home);
       // 챕터 원정이 켜져 있으면 바로 챕터 화면이고, 깊은 원정(시험판)만 켜져 있으면 문이 먼저 뜬다
-      if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, tell: (scene) => this.host.tell(scene), crossroads: usual, hunts: huntsNow });
+      if (chapters) this.open = (await import('../play/chapter/window')).openChapters({ ...this.frame, toast: (text) => this.host.toast(text), tell: (scene) => this.host.tell(scene), crossroads: usual, hunts: huntsNow });
       else this.open = deep ? (await import('../play/trek/door')).openDoor(this.frame, usual) : usual();
     } catch {
       this.host.toast('서버에 닿지 못했습니다');
