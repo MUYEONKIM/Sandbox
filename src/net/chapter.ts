@@ -245,8 +245,9 @@ const REFUSED = ['not signed in', 'off', 'no profile', 'player is down', 'alread
   'bad episode', 'locked', 'not won', 'no more today', 'bad times', 'bad party', 'bad move', 'too long',
   'bad hero', 'bad food', 'not enough', 'full today', 'at the cap', 'bad box', 'not enough stars', 'bad fork', 'no story'];
 
-async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(name, args);
+async function call<T>(name: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const query = supabase.rpc(name, args);
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw new TripError(REFUSED.find((text) => error.message === text) ?? 'failed');
   return data as T;
 }
@@ -298,9 +299,9 @@ export const chapterForks = (hero: string) => call<ChapterForks>('chapter_forks'
 /** pos는 기술의 번호(HeroBook.moves의 pos), fork는 갈래의 id. null이면 비운다 */
 export const chapterFork = (hero: string, pos: number, fork: string | null) => call<ChapterHero>('chapter_fork', { hero, pos, fork });
 /** 이야기 한 편. 나온 것과 이긴 것만 */
-export const chapterStory = (scene: string) => call<HeartScene>('chapter_story', { scene });
+export const chapterStory = (scene: string, signal?: AbortSignal) => call<HeartScene>('chapter_story', { scene }, signal);
 /** 끝까지 봤다. 두 번 불러도 같다 */
-export const chapterTold = (scene: string, picks: Record<string, string>) => call<null>('chapter_told', { scene, picks });
+export const chapterTold = (scene: string, picks: Record<string, string>, signal?: AbortSignal) => call<null>('chapter_told', { scene, picks }, signal);
 
 /** 앞 싸움에서 이긴 뒤의 체력과 독을 다음 싸움의 첫 모습에 잇는다. 쓰러진 사람은 일어난다(서버와 같은 셈) */
 export function chapterCarry(first: TripState, was: TripState, revive: number): TripState {

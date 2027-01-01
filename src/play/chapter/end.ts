@@ -85,6 +85,7 @@ export function endPage(stage: Stage): Page {
     <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${!map || ending ? push('to-book red', '지도', 5) : end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
+  el.dataset.run = run.id;
   el.classList.toggle('lost', !end.won);
   tellGear(el);
   /** 부탁의 사냥감이 나온 판이면 이름과 수 한 줄. 방금 이긴 것까지 센 수는 0.5초까지만 기다리고, 늦게 오면 그때 고쳐 쓴다 */
@@ -144,11 +145,16 @@ export function endPage(stage: Stage): Page {
         el.classList.add('ch-home');
         const finishedStory = await tellAll(stage, end.after, async () => {
           await saga.reload();
-          if (!signal.aborted) await welcome();
+          if (signal.aborted) return;
+          if (saga.run?.id !== run.id) return stage.next();
+          await welcome();
         });
         if (!finishedStory) return;
       }
-      await saga.done();
+      if (saga.run?.id !== run.id) return stage.next();
+      await saga.done(run.id);
+      if (signal.aborted) return;
+      if (saga.run) return stage.next();
       await then();
       finished = true;
     }) && finished) return true;

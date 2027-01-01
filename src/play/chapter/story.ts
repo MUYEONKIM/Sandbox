@@ -7,7 +7,7 @@ export function finale(run?: ChapterRun | null) {
   return run?.stage === 'end' && run.end?.won && run.end.after.includes('home.2');
 }
 
-/** 마지막으로 저장한 장면까지만 건너뛴다. 마을에서 이미 본 장면도 이 판에서는 한 번 보인다. */
+/** 서버나 기기에 저장한 장면까지만 건너뛴다. 마을에서 이미 본 장면도 이 판에서는 한 번 보인다. */
 const END_KEY = 'chapter-ending';
 let saved = '';
 function bookmark() {
@@ -43,7 +43,7 @@ export async function tellAll({ saga, tell, signal }: Stage, scenes: readonly st
       await saga.told(id, picks);
       mark(`${ending}:${id}`);
       if (!signal.aborted && id === 'namekeeper.1') await welcome?.();
-      if (signal.aborted) return false;
+      if (signal.aborted || saga.run?.id !== ending) return false;
     } else {
       // 다음 장면에서 방금 고른 말을 쓸 때만 기다린다. 마지막 장면은 저장을 기다리지 않고 싸운다.
       const writing = saga.told(id, picks).catch(() => undefined);

@@ -280,7 +280,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     if (!saga?.leaving && (saga?.run?.stage === 'fight' || saga?.run?.stage === 'break')) {
       host.toast('싸움을 그대로 두었습니다. 다시 들어가면 이어집니다.');
     }
-    if (page?.el.dataset.at === 'ch-end' && !finale(saga?.run)) saga?.seen();
+    if (page?.el.dataset.at === 'ch-end' && !finale(saga?.run)) saga?.seen(page.el.dataset.run!);
     page?.close?.();
     saga?.close();
     sound.overlay(null);

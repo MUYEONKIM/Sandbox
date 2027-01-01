@@ -5,6 +5,8 @@ import {
 } from '../../net/chapter';
 import { gearBag, gearEquip, heroEquip, heroOpen, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type RunGear } from '../../net/run';
 import { TripError } from '../../net/trip';
+import { currentUser } from '../../net/auth';
+import { StoryNotes } from './notes';
 import type { TripRules } from '../../game/tripRules';
 import { readGear, wornBy, type GearStore } from '../trip/bag';
 import { TripRun } from '../trip/run';
@@ -41,7 +43,9 @@ export class Saga {
   private closed = false;
   private skills: Promise<HeroBook | null> | null = null;
 
-  constructor(book: ChapterBook) {
+  private notes: StoryNotes;
+  constructor(book: ChapterBook, notes = new StoryNotes('')) {
+    this.notes = notes;
     this.book = book;
     this.run = book.run;
     this.rules = book.rules;
@@ -51,8 +55,10 @@ export class Saga {
   }
   /** 꺼져 있으면 null */
   static async open() {
+    const notes = new StoryNotes((await currentUser())?.id ?? '');
+    await notes.resend();
     const book = await chapterOpen();
-    return book && new Saga(book);
+    return book && new Saga(book, notes);
   }
 
   get r(): ChapterRun {
@@ -190,18 +196,48 @@ export class Saga {
   /** 막 이긴 것까지 센 부탁의 수가 왔다 */
   counted: Promise<unknown> = Promise.resolve();
   /** 결과를 닫고 목록을 새로 받는다 */
-  async done() {
-    const { id } = this.r;
+  async done(id = this.r.id) {
+    if (this.run?.id !== id) return;
     await this.until(() => chapterDone(id));
     if (this.run?.end?.gear.length) this.stale();
     await this.reload();
   }
 
-  story(scene: string) {
-    return this.until(() => chapterStory(scene));
+  /** 이야기만 계속 실패하는지, 서버와 통신이 끊겼는지 구별한다. 전투의 재전송에는 시간 제한을 두지 않는다. */
+  private readonly unavailable = new Set<'read' | 'write'>();
+  private scene<T>(op: 'read' | 'write', ask: (signal: AbortSignal) => Promise<T>) {
+    return this.until(async () => {
+      const ms = this.unavailable.has(op) ? 1500 : 5500;
+      const limit = AbortSignal.timeout(ms);
+      const until = Date.now() + ms;
+      for (const delay of this.unavailable.has(op) ? [0] : [0, 1000, 2000, 2000]) {
+        if (delay && !limit.aborted) await new Promise((r) => setTimeout(r, Math.min(delay, until - Date.now())));
+        if (limit.aborted || this.closed) break;
+        try {
+          const value = await ask(limit);
+          this.unavailable.delete(op);
+          return value;
+        } catch (e) {
+          if (this.closed || (e instanceof TripError && e.message !== 'failed')) throw e;
+          this.link(true);
+        }
+      }
+      if (this.closed) return;
+      this.unavailable.add(op);
+      // 목록도 받지 못하면 until이 다시 잇는다. 여기서 새 판을 받아들이거나 결과를 닫지 않는다.
+      await chapterOpen();
+    });
   }
-  told(scene: string, picks: Record<string, string>) {
-    return this.until(() => chapterTold(scene, picks));
+
+  async story(scene: string) {
+    const got = await this.scene('read', (signal) => chapterStory(scene, signal));
+    if (got) this.notes.fill(got.memory);
+    return got;
+  }
+  async told(scene: string, picks: Record<string, string>) {
+    const saved = this.notes.remember(scene, picks);
+    const answer = await this.scene('write', (signal) => chapterTold(scene, saved, signal));
+    if (answer !== undefined) this.notes.confirmed(scene, saved);
   }
 
   /** 먹이기는 다시 보내면 또 먹는다: 답을 못 받았으면 목록을 다시 받아 먹었는지 본다 */
@@ -381,9 +417,9 @@ export class Saga {
   }
 
   /** 결과를 본 채로 창을 닫았다: 그 결과는 끝난 것이라 다시 열면 지도부터다 */
-  seen() {
+  seen(id: string) {
     const run = this.run;
-    if (run?.stage === 'end') void chapterDone(run.id).catch(() => undefined);
+    if (run?.stage === 'end' && run.id === id) void chapterDone(id).catch(() => undefined);
   }
   /** 화면을 닫는다. 가던 부름은 마저 가고, 끊겨 있으면 그만 보낸다 */
   close() {
