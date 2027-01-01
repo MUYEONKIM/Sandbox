@@ -1667,6 +1667,20 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       p.style.top = tall || low1 ? '' : '66px';
       return;
     }
+    if (boss && lastLands) {
+      // 날개와 옷자락까지 화면 안에 두고, 휴대폰에서는 이름과 할 일 아래에 선다.
+      const low = all < 500;
+      const [aw, ah] = art[chief];
+      const top = low ? 22 : tall ? (manor ? 206 : 178) : 80;
+      const foot = (low ? 12 : 24) + (heat ? (low ? 32 : 42) : 0);
+      const h = Math.min(ah, H - top - foot, (W * 0.975 * ah) / aw);
+      const width = (h * aw) / ah;
+      place(chief, h, 0.5, foot + Math.max(0, H - top - foot - h) * 0.45);
+      const p = planOf(chief);
+      p.style.left = tall || low ? '' : `${Math.round(Math.min(W - 124, W * 0.5 + width * 0.4))}px`;
+      p.style.top = tall || low ? '' : '66px';
+      return;
+    }
     if (boss && nest) {
       const low = all < 500;
       const [aw, ah] = art[chief];
@@ -1747,7 +1761,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     }
     if (lastLands) {
       // 체력 줄과 스킬 칸 사이에 설명 한 줄과 열기의 금이 들어갈 자리를 남긴다.
-      const gap = (tall ? 58 : all < 500 ? 35 : 44) + (heat ? (all < 500 || tall ? 32 : 42) : 0);
+      const gap = (tall ? 58 : all < 500 ? 18 : 44) + (heat ? (all < 500 || tall ? 32 : 42) : 0);
       return stand(W, H - gap, tall, all < 500, art, (i, h, x, lift) => place(i, h, x, lift + gap));
     }
     if (prism || storm || caves || sea || court || manor || dune || !!heat || nest) return stand(W, H, tall, all < 500, art, place);
@@ -1832,18 +1846,19 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       seat(b, h(b), 0.735, floor + h(d) + up + base);
       return;
     }
-    if ((dune || heat || nest) && tall && (n === 2 || n === 3)) {
+    if ((dune || heat || nest || lastLands) && tall && (n === 2 || n === 3)) {
       // 두 줄로 엇갈려 서서, 앞에 선 적의 할 일이 뒤에 선 적의 몸에 얹히지 않는다
       const floor = 60;
-      const head = 102;
+      const head = lastLands ? (manor ? 138 : 114) : 102;
       const tier = 112;
       const [a, b, c] = order;
       const tallest = (i: number) => art[i][2] * (1 + float(i));
-      let u = Math.min(520, ...order.map((i) => fits(i, n === 2 ? 0.68 : 0.56, n === 2 ? 0.43 : 0.36) / art[i][2]));
+      let u = Math.min(520, ...order.map((i) => fits(i, lastLands ? 0.5 : n === 2 ? 0.68 : 0.56, n === 2 ? 0.43 : 0.36) / art[i][2]));
       if (n === 3) u = Math.min(u, (H - floor - head - tier) / (tallest(a) + tallest(c)));
       const h = (i: number) => u * art[i][2];
       const side = (i: number, right: boolean) => {
-        const half = Math.max(84, (h(i) * art[i][0]) / art[i][1] / 2 - 8) / W;
+        const radius = (h(i) * art[i][0]) / art[i][1] / 2;
+        const half = (lastLands ? Math.max(Math.min(94, W * 0.26), radius + 5) : Math.max(84, radius - 8)) / W;
         return right ? 1 - half : half;
       };
       const top = (i: number) => H - head - u * tallest(i);
@@ -1855,12 +1870,15 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const lone = elite && n === 1;
     const [mw, mh] = n === 4 ? [0.29, low1 ? 0.46 : 0.45] : (tall ? TALL_ROOM : WIDE_ROOM)[lone ? 1 : n - 1];
     const u = Math.min(520, ...order.map((i) => fits(i, mw, mh) / art[i][2]));
-    const near = Math.min(1, (u * (n === 4 ? (low1 ? 4.6 : 3.9) : 2.7)) / W);
+    // 가로가 넓고 낮아도 이름과 체력, 할 일이 몸과 함께 가운데로 몰리지 않는다.
+    const pair = lastLands && n === 2;
+    const near = Math.min(1, Math.max(pair ? 800 : 0, u * (n === 4 ? (low1 ? 4.6 : 3.9) : 2.7)) / W);
     // 수압의 줄이 걸린 왼쪽 위는 조금 더 비운다
     const hung = (x: number) => (sea && x < 0.55 ? (low1 ? 0 : tall ? (lone ? 78 : 62) : 36) : 0);
     const spots = n === 4 ? WIDE_FOUR : (tall ? TALL_SPOTS : WIDE_SPOTS)[n - 1];
     order.forEach((i, at) => {
-      const x = 0.5 + (spots[at][0] - 0.5) * near;
+      // 낮은 화면에서는 오른쪽 위의 그만두기 왼편까지가 두 할 일이 설 자리다.
+      const x = pair && low1 ? (at ? 0.54 : 0.28) : 0.5 + (spots[at][0] - 0.5) * near;
       const h = lone ? Math.min(u * art[i][2] * 1.4, fits(i, tall ? 0.94 : 0.62, tall ? 0.66 : 0.74), sea && tall ? (H - 252) / (1 + float(i)) : H - (low1 ? 118 : 142)) : u * art[i][2];
       // 할 일 아래에 빛이 모이는 칸이 한 줄 더 있다
       seat(i, h, x, Math.max(60, Math.min(spots[at][1] * H + 60, H - h * (1 + float(i)) - (x > 0.55 ? (tall ? 168 : 118) : low1 ? 56 : 112) - hung(x))));

@@ -101,6 +101,12 @@
 /* 접는 휴대폰의 군주: 오른쪽은 몇째 싸움과 그만두기의 자리라 다음 수압이 지금의 아래에 선다 */
 @media (min-width: 700px) and (max-width: 1000px) and (min-height: 501px) { .flow.boss .ab-now { width: 90px; height: 58px; top: 5px; --k: .78; } .flow.boss .ab-now .blot.k { width: 134px; height: 92px; margin: -46px -67px; } .flow.boss .ab-next { left: calc(var(--sz) + 3px); top: 67px; width: 88px; } }
 @media (prefers-reduced-motion: reduce) { .ch-stir { animation: none !important; } }
+/* 어두운 옷과 갑옷의 윤곽 뒤로 창에서 들어오는 빛을 받친다. */
+.flow.manor:not(.boss) .art::before { content: ''; position: absolute; inset: -8% -16%; background: radial-gradient(ellipse closest-side, #efd8b353, transparent); pointer-events: none; }
+@media (max-width: 699px) {
+  .flow.boss:is(.nest, .volcanic, .court, .manor) > .plan { top: calc(132px + env(safe-area-inset-top)); }
+  .flow:is(.nest, .volcanic, .court, .manor) .foe .in-plan { padding: 4px 7px; }
+}
 /* 금빛 비늘의 칼과 기술 칸의 표시는 동시에 하나만 나온다. */
 .flow:is(.nest, .volcanic, .court, .manor) .sign-note { z-index: 21; }
 .flow .dr-scale { pointer-events: auto; cursor: pointer; z-index: 2; }
