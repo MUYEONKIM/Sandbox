@@ -18,6 +18,8 @@ select
  coalesce((select bool_and((known is not null)=(no=10)) from e),false) as known,
  coalesce((select bool_and(cardinality(hints)=2 and array_position(hints,'') is null) from e where no in (5,10)),false) as hints,
  (select count(*)=273 and not bool_or(enabled) from public.content_story_scenes where section='episode') as scenes,
+ (select count(*)=2 from public.content_story_scenes where (id='harbor.1' and script#>>'{1,배경}'='kitchen')
+  or (id='harbor.2' and backdrop='kitchen' and script#>>'{0,지문}' like '%해솔이 건진 편지를 다시%')) as harbor,
  coalesce((select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id ~ '^e[1-7]\.')='843068353d62a1a2477b0c99d31024ba',false) as old_scenes_same,
  coalesce((select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id ~ '^e(8|9|10)\.')='00385a64f4ddc87f0076b3fa46fc58b1',false) as part_three_scenes,
  coalesce((select md5(string_agg(concat_ws('|',id,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled),'/' order by id collate "C")) from public.content_story_scenes where section='episode' and id ~ '^e1[1-4]\.')='1a5f3bbab164e709c8f5b58d9503bd33',false) as part_four_scenes,

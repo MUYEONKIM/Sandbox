@@ -5,7 +5,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const [, , from, to, before] = process.argv;
 const REGION = { 1: 'plain', 2: 'forest', 3: 'marsh', 4: 'cliff', 5: 'prism', 6: 'cloud', 7: 'star', 8: 'bone', 9: 'cave', 10: 'abyss', 11: 'dragon', 12: 'volcano', 13: 'hell', 14: 'castle' };
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
-const list = JSON.parse(readFileSync(from, 'utf8')).filter((e) => e.script);
+const scenes = JSON.parse(readFileSync(from, 'utf8'));
+const list = scenes.filter((e) => e.script);
 const ids = new Set(list.map((e) => e.id));
 if (ids.size !== list.length || list.some((e) => !/^e\d+\.\d+\.[ab]$/.test(e.id) || !REGION[e.chapter] || !e.title || !e.backdrop)) throw Error('꼴이 다른 장면');
 const rows = list.map((e) => ` (${q(e.id)},'episode',${q(`e${e.chapter}.${e.no}`)},${e.id.endsWith('a') ? 1 : 2},${10000 + e.chapter * 100 + e.no * 2 + (e.id.endsWith('a') ? 0 : 1)},${q(REGION[e.chapter])},${q(e.when === 'before' ? 'begin' : 'won')},${q(e.title)},${q(e.slot)},${q(e.backdrop)},${q(e.fact)},${q(JSON.stringify(e.script))},false)`);
@@ -16,10 +17,19 @@ update public.content_story_scenes s set backdrop=v.backdrop from (values
 ${placed.map((e) => ` (${q(e.id)},${q(e.backdrop)})`).join(',\n')}
 ) v(id,backdrop) where s.id=v.id and s.section='episode';
 ` : '';
+// 11-1 뒤에서 그대로 이어 읽는 기존 두 장면. 항구가 보이는 첫 줄 뒤에 창고로 들어간다.
+const harbor = scenes.some((e) => e.use?.includes('harbor.1') && e.use.includes('harbor.2')) ? `
+-- 11-1 뒤. 첫 지문은 바깥, 둘째 지문부터는 난로가 있는 실내다.
+update public.content_story_scenes set script=jsonb_insert(script,'{1}','{"배경":"kitchen"}')
+ where id='harbor.1' and script#>>'{1,지문}' like '(안에는 난로%';
+update public.content_story_scenes set backdrop='kitchen',
+ script=jsonb_set(script,'{0,지문}',to_jsonb('(편지 건지는 자 해솔이 건진 편지를 다시 편다. 이번에는 끝까지 읽지 못한다.)'::text))
+ where id='harbor.2' and script#>>'{0,지문}' like '(편지 건지는 자 해솔이 성에 보낸 편지를 다시%';
+` : '';
 writeFileSync(to, `-- 챕터 원정의 이야기(scripts/chapter-text.mjs가 만든다). enabled=false: 갈림길 원정이 고르지 않고 chapter_story만 읽는다
 insert into public.content_story_scenes(id,section,series,seq,sort,region,cue,title,slot,backdrop,fact,script,enabled) values
 ${rows.join(',\n')}
 on conflict(id) do update set section=excluded.section,series=excluded.series,seq=excluded.seq,sort=excluded.sort,region=excluded.region,cue=excluded.cue,
  title=excluded.title,slot=excluded.slot,backdrop=excluded.backdrop,fact=excluded.fact,script=excluded.script,enabled=excluded.enabled;
-${fix}`);
+${fix}${harbor}`);
 console.log(`장면 ${list.length}개, 배경만 ${placed.length}개`);

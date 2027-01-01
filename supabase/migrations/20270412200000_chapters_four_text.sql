@@ -78,3 +78,10 @@ insert into public.content_story_scenes(id,section,series,seq,sort,region,cue,ti
  ('e14.10.b','episode','e14.10',2,11421,'castle','won','성의 주인','any','land-castle','앞에 가는 사람과 나란히 마을로 돌아감','[{"지문":"(앞에 가는 사람이 새로 뜬 별을 한참 올려다보다가 책을 안고 돌아선다.)"},{"지문":"(성문 쪽으로 먼저 한 걸음을 떼더니 멈춰 서서 우리가 올 때까지 기다린다.)"},{"지문":"(마을에서 저녁 짓는 냄새가 난다. 나란히 걸어 성문으로 간다.)"}]',false)
 on conflict(id) do update set section=excluded.section,series=excluded.series,seq=excluded.seq,sort=excluded.sort,region=excluded.region,cue=excluded.cue,
  title=excluded.title,slot=excluded.slot,backdrop=excluded.backdrop,fact=excluded.fact,script=excluded.script,enabled=excluded.enabled;
+
+-- 11-1 뒤. 첫 지문은 바깥, 둘째 지문부터는 난로가 있는 실내다.
+update public.content_story_scenes set script=jsonb_insert(script,'{1}','{"배경":"kitchen"}')
+ where id='harbor.1' and script#>>'{1,지문}' like '(안에는 난로%';
+update public.content_story_scenes set backdrop='kitchen',
+ script=jsonb_set(script,'{0,지문}',to_jsonb('(편지 건지는 자 해솔이 건진 편지를 다시 편다. 이번에는 끝까지 읽지 못한다.)'::text))
+ where id='harbor.2' and script#>>'{0,지문}' like '(편지 건지는 자 해솔이 성에 보낸 편지를 다시%';
