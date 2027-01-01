@@ -52,7 +52,7 @@ export const PACE = {
   hold: 400,
 } as const;
 
-/** 누른 스킬의 줄: 한 사람에 하나, 누른 차례대로. 규칙은 모르고 차례만 안다 */
+/** 누른 스킬은 한 사람에 하나씩 둔다. 맨 뒤에 쓸 것은 기력을 먼저 떼어 둔다. */
 export class Orders {
   private list: { who: string; id: string; end?: boolean }[] = [];
   get size() {
@@ -86,12 +86,22 @@ export class Orders {
   ordinary() {
     for (const x of this.list) x.end = false;
   }
-  /** 앞에서 나갈 것들이 기력을 쓰고도 지금 차례에 나갈 수 있는가 */
+  /** 맨 뒤에 둔 것을 쓴 뒤에 누르면 기력이 돌아와도 다음 차례에 쓴다. */
+  closing = false;
+  /** 먼저 남겨 둔 몫과 앞에서 나갈 것들을 빼고도 이번 차례에 쓸 수 있는가 */
   thisTurn(R: TripRun, id: string) {
-    if (R.over || !R.canUse(id)) return false;
-    let left = R.fight!.energy;
+    if (this.closing || R.over || !R.canUse(id)) return false;
+    const last = this.last;
+    if (last === id) return true;
+    const held = last && R.canUse(last) ? R.skill(last) : null;
+    // 짝 기술도 맨 뒤에 움직일 사람의 차례를 쓰지 못한다.
+    const pair = R.rules.pair;
+    const later = held && pair?.who.includes(held.who) ? pair.id : undefined;
+    if (id === later) return false;
+    let left = R.fight!.energy - (held?.cost ?? 0);
     for (const x of this.list) {
       if (x.id === id) break;
+      if (x.end || x.id === later) continue;
       const cost = R.skill(x.id).cost;
       if (cost <= left && R.canUse(x.id)) left -= cost;
     }
@@ -192,6 +202,7 @@ export interface PanelView {
   host: FlowHost;
   stop: AbortSignal;
   hud: HTMLElement;
+  placeNote(): void;
   /** 적의 차례(판은 이미 다음 차례다) */
   theirs(): boolean;
   /** 기술의 비용만큼 점 */
@@ -271,9 +282,8 @@ export function flowPanel(v: PanelView) {
     tip.innerHTML = `<span><b>${nameOf(id)}</b>${n.all}${n.main}${n.rest}</span><span>${host.deed(id)}</span>`;
     const [a, c] = [hud.getBoundingClientRect(), b.getBoundingClientRect()];
     const w = tip.offsetWidth;
+    v.placeNote();
     tip.style.left = `${Math.round(Math.min(a.width - w - 6, Math.max(6, c.left + c.width / 2 - a.left - w / 2)))}px`;
-    // 그 사람의 칸들 위에 둔다: 아래 칸의 설명이 위 칸을 가리지 않는다
-    tip.style.bottom = `${Math.round(a.bottom - b.parentElement!.getBoundingClientRect().top + 8)}px`;
   }
   let timer = 0;
   let holding = false;
