@@ -15,6 +15,8 @@ export interface FlowHost {
   next(last?: string): string;
   /** 지금 계획대로 다 움직여도 이번 차례에 쉬게 되는 사람들. 이기는 차례면 없다 */
   resting(): readonly string[];
+  /** 다음 명령을 꺼내기 전의 남은 계획. 표시는 이 줄을 바꾸지 않는다. */
+  plan(): readonly string[];
   /** 사람이 눌러 판이 달라졌다: 남은 차례의 계획을 다시 짠다 */
   again(): void;
   /** 멈춰 있는지(설명, 물음, 안내, 가려진 탭, 꾹 누르기). 바뀌면 root에 TRIP_HALT가 온다 */

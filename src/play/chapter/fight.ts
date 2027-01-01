@@ -45,6 +45,7 @@ export function fightPage(stage: Stage): Page {
   }
   const flow: FlowHost = {
     orders: new Orders(),
+    plan: () => planned(),
     next: (last) => autoNext(trip.rules, trip.s, planned(last)),
     resting() {
       const rest = [...planned()];
