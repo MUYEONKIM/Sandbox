@@ -24,6 +24,8 @@ export interface At {
 export class Saga {
   book: ChapterBook;
   run: ChapterRun | null;
+  /** 사이 화면을 지나 다음 무리에서 다시 살필 기술. 표적과 메아리 순서는 넘기지 않는다. */
+  carry?: { run: string; at: number; ids: readonly string[] };
   rules: TripRules | null;
   /** 지도에서 고른 에피소드 */
   at: At;

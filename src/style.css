@@ -3315,6 +3315,9 @@ canvas {
 }
 
 /* 버튼: 보통은 초록, 주 버튼은 밝은 초록, 고른 탭은 밝은 초록이 눌린 모양, 누르는 동안은 눌린 그림 */
+#hud button {
+  -webkit-tap-highlight-color: transparent;
+}
 #hud button,
 .login button {
   color: var(--button-text);

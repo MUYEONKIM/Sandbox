@@ -210,7 +210,10 @@ class Lamp {
     // 화살표는 글 쪽 끝의 것을 가리킨다: 위아래로 쌓인 칸에서 첫 칸을 가리키면 다음 칸을 가린다
     const first = holes.find((q) => (up ? q.y < top + 12 : q.y + q.h > bottom - 12))!;
     const ax = Math.min(W - aw - 6, Math.max(6, first.x + first.w / 2 - aw / 2));
-    const ay = up ? first.y - ah - 6 : first.y + first.h + 6;
+    // 밝은 테두리 안의 실제 단추에 화살촉이 닿도록 한다.
+    const [, t, , b] = all[holes.indexOf(first)];
+    const inset = Math.min(ah * 0.42, (b - t) / 2);
+    const ay = up ? t + inset - ah : b - inset;
     this.arrow.style.transform = `translate(${ax}px, ${ay}px)${up ? '' : ' rotate(180deg)'}`;
     const x = Math.min(W - w - 16, Math.max(16, (holes.length > 1 ? (Math.min(...holes.map((q) => q.x)) + Math.max(...holes.map((q) => q.x + q.w))) / 2 : first.x + first.w / 2) - w / 2));
     // 위가 모자라면 화면 위 끝이나, 그만 보기 단추와 겹치면 그 아래까지만 올라간다

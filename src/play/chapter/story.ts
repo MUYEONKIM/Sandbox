@@ -25,6 +25,7 @@ export async function tellAll({ saga, tell, signal }: Stage, scenes: readonly st
   const ending = finale(saga.run) ? saga.r.id : null;
   const last = ending ? bookmark() : '';
   const start = last ? scenes.findIndex((id) => `${ending}:${id}` === last) + 1 : 0;
+  let complete = true;
   for (const id of scenes.slice(start)) {
     const scene = await saga.story(id).catch((error) => {
       // 운영 중 이야기가 꺼져도 지도로는 돌아갈 수 있다.
@@ -32,7 +33,10 @@ export async function tellAll({ saga, tell, signal }: Stage, scenes: readonly st
       return null;
     });
     if (signal.aborted) return false;
-    if (!scene) continue;
+    if (!scene) {
+      if (!ending) complete = false;
+      continue;
+    }
     const picks = await tell(scene);
     if (signal.aborted || !picks) return false;
     if (ending) {
@@ -46,5 +50,5 @@ export async function tellAll({ saga, tell, signal }: Stage, scenes: readonly st
       if (Object.keys(picks).length && id !== scenes.at(-1)) await writing;
     }
   }
-  return true;
+  return complete;
 }

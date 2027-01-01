@@ -62,6 +62,13 @@ export function fightPage(stage: Stage): Page {
     last: run.at >= run.fights.length - 1,
   };
 
+  // 새로 앞에 선 사람과 새 판의 기력, 필살기 눈금으로 다시 가린다.
+  const { carry } = saga;
+  saga.carry = undefined;
+  if (carry?.run === run.id && carry.at === run.at) {
+    for (const id of carry.ids) if (trip.canUse(id)) flow.orders.press(trip.skill(id).who, id);
+  }
+
   let screen: TripScreen | null = null;
   let done = false;
   let fresh = !trip.moved;
@@ -79,7 +86,11 @@ export function fightPage(stage: Stage): Page {
         return;
       }
     }
-    if (!signal.aborted && !saga.leaving) stage.next();
+    if (signal.aborted || saga.leaving) return;
+    if (saga.run?.stage === 'break' && flow.orders.size) {
+      saga.carry = { run: run.id, at: run.at + 1, ids: flow.orders.ids };
+    }
+    stage.next();
   }
   function draw() {
     if (signal.aborted) return;

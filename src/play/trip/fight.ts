@@ -229,9 +229,13 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // 다음 비늘은 차례를 끝까지 돌려 보는 값이라, 명령을 낼 때만 다시 센다.
   let scalesNow = R.scale();
   const nest = !!scalesNow;
+  const scaleBonus = scalesNow?.more;
   /** 모래늪이 있는 판. 파묻기도 여기에만 있다 */
   const dune = !!R.sand();
   const heat = R.heat();
+  // 적의 움직임이 끝나기 전에는 판보다 늦게 바뀌는 금과 분출 예고를 읽는다.
+  let heatShown = heat;
+  let levelShown = heat?.now ?? 0;
   const lastLands = !!flow && (nest || !!heat || court || manor);
   const stuffOf = (i: number) => Art.stuff[f0.foes[i].kind] ?? '';
   const painted = (i: number) => caves && Art.painted.includes(f0.foes[i].kind);
@@ -344,7 +348,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (flow && manor && body && !foe.broken && ['hit', 'big', 'drink', 'all'].includes(R.moveOf(foe).t) && !delayed(R, i)) {
       const n = (sips ?? R.sips())?.find((x) => x.i === i)?.n ?? 0;
       const blow = cls.startsWith('big') ? body : `<span class="blow">${body}</span>`;
-      return [`${cls} ch-drain`, `${blots}${blow}<span class="ch-sip">흡혈 +${n}</span>`];
+      return [`${cls} ch-drain`, `${blots}${blow}<span class="ch-sip" data-n="${n}">흡혈 +${n}</span>`];
     }
     return foe.air && body ? [`${cls} air`, `${blots}${cls === 'big' ? body : `<span class="blow">${body}</span>`}${wings(foe)}`] : [cls, blots + body];
   }
@@ -529,6 +533,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     set($('b', el), flow ? `${n}/${heat.max}　+${n * heat.more}%` : `+${n * heat.more}%`);
     flag(el, 'full', n === heat.max);
     flag(el, 'due', erupts);
+    if (flow && n !== levelShown) {
+      levelShown = n;
+      if (theirs && !n) heatShown = R.over ? null : R.heat();
+      if (readingHeat) writeNote(heatNote());
+    }
     $$('span i', el).forEach((x, i) => {
       flag(x, 'hot', i < n);
       flag(x, 'rise', i >= n && i < preview);
@@ -545,6 +554,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const id = pending && !pending.item ? pending.id : ((pointed >= 0 && cur && skillsOf(cur)[pointed]) || '');
     const preview = id && R.canUse(id);
     const next = preview ? R.heat(id, takes(id)) : R.heat();
+    if (flow && !preview) heatShown = next;
     // 적의 공격과 분출을 합친 수 한 번만 보인다. 기술로 달라지는 방패와 끊기도 반영한다.
     let total = ahead;
     if (preview && next && 'sure' in next && next.sure) {
@@ -975,6 +985,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!gauge || !p || (theirs && !turned && gauge.dataset.now)) return;
     const next = R.over ? p.now : p.deep;
     gauge.dataset.now = String(p.now);
+    gauge.dataset.next = String(next);
+    if (readingPress) writeNote(deepNote());
     gauge.style.setProperty('--at', String(p.now / 20));
     gauge.style.setProperty('--to', String(next / 20));
     gauge.style.setProperty('--p', String(p.now / 100));
@@ -2017,14 +2029,45 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   // 적과 우리 곁의 표시를 누르면 이름과 하는 일 한 줄. 누른 것이 하는 일(적 겨누기, 사람 고르기)은 그대로 된다
   let noted = 0;
   const note = $('.sign-note');
+  let readingPress = false;
+  let readingHeat = false;
+  /** 적이 앞뒤로 엇갈려 서므로 설명이 뜰 때 예고와 이름 사이에서 가장 넓은 빈 줄을 찾는다. */
+  function placeNote() {
+    const floor = hud.getBoundingClientRect().top;
+    const busy = $$('.plan:not(:empty), .foe .base, .lordbar, .vc-rift')
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.height)
+      .sort((a, b) => a.top - b.top);
+    let y = field.getBoundingClientRect().top + 64;
+    let gap = 0;
+    let lift = (floor - y) / 2;
+    for (const r of [...busy, { top: floor - 18, bottom: floor }]) {
+      if (r.top - y > gap) {
+        gap = r.top - y;
+        lift = floor - y - gap / 2;
+      }
+      y = Math.max(y, r.bottom);
+    }
+    hud.style.setProperty('--note-lift', `${lift}px`);
+  }
+  function writeNote(sign: readonly [string, string]) {
+    set(note, `<b>${sign[0]}</b>${sign[1]}`);
+  }
   function showNote(sign?: readonly [string, string] | null) {
     clearTimeout(noted);
+    readingPress = sign?.[0] === '수압';
+    readingHeat = !!sign?.[0].startsWith('열기 +');
     note.classList.toggle('on', !!sign);
     if (!sign) return;
-    note.innerHTML = `<b>${sign[0]}</b>${sign[1]}`;
-    noted = window.setTimeout(() => note.classList.remove('on'), SIGN_MS);
+    if (flow) placeNote();
+    writeNote(sign);
+    noted = window.setTimeout(() => showNote(), SIGN_MS);
   }
-  /** 안내가 켜져 있는 동안에는 싸움이 멈추고, 설명 줄은 지우고 새로 띄우지 않는다: 두 글이 겹친다 */
+  /** 수압 설명은 눈금과 함께 다시 쓴다. 나머지는 판이 바뀌면 거둔다. */
+  function clearForecast() {
+    if (!readingPress) showNote();
+  }
+  /** 첫 안내를 끝내며 직접 누른 표시만 곧바로 설명한다. */
   let taught = false;
   function teaching(on: boolean) {
     taught = on;
@@ -2036,7 +2079,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     (e) => {
       const just = told;
       told = undefined;
-      if (taught) return;
+      if (taught && !(e.target as Element).closest('.ab-now, .dr-scale, .vc-rift, .ch-brand, .ch-sip')) return;
       const sign = just ?? (pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && (landNote(e.target as Element) || foretold(e.target as Element))) || signAt(e.target as Element, (i) => {
         const f = R.fight?.foes[i < 0 ? chief : i];
         return !f || f.hp <= 0 ? null : f.broken ? 'broken' : delayed(R, i < 0 ? chief : i) ? 'delay' : R.moveOf(f).t;
@@ -2206,7 +2249,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       spend(cost, sewer);
     }
     // 첫 안내가 풀리자마자 예약한 기술이 나가도 그 누름의 한 줄은 보인다.
-    showNote(sign);
+    if (sign) showNote(sign);
+    else clearForecast();
     const delay = !c.item && R.skill(c.id).delay;
     const ev = R.play(`${c.item ? 'i' : 'a'}:${c.id}${at === undefined ? '' : `:${at}`}`);
     if (dune && flow) drawSand();
@@ -2234,7 +2278,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 적마다 이번에 하는 일. 판은 바로 다음 차례로 넘어가므로 적어 둔다 */
   let acts: (TripMove | null)[] = [];
   async function finish() {
-    showNote();
+    clearForecast();
     busy = theirs = true;
     if (lastLands) unmark();
     hint = undefined;
@@ -2254,7 +2298,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (clock) await clock.until(clock.now() + PACE.foes);
     else await wait(300);
     acts = R.fight!.foes.map((f) => (f.hp > 0 && !f.broken ? R.moveOf(f) : null));
-    showNote();
+    // 적이 움직이기 직전에 누른 표시의 설명은 다음 내 차례까지 읽을 수 있다.
+    if (!lastLands) clearForecast();
     const ev = R.play('t');
     if (nest) scalesNow = R.over ? null : R.scale();
     if (prism)
@@ -2265,7 +2310,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     aim = null;
     await play(ev);
     if (clock && foeAt && !R.over) await clock.until(foeAt + PACE.last);
-    showNote();
+    clearForecast();
     theirs = false;
     if (!R.over) {
       cur = nextOf(party[0].id);
@@ -2325,7 +2370,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 다음에 스스로 할 것. 사람이 누르면 버리고 다시 묻는다 */
   let soon: string | null = null;
   const full = (id: string) => hero(id).hp > 0 && (gaugeOf(R, id) ?? 0) >= 1;
-  const panel = flow && flowPanel({ R, kit, host: flow, stop, hud, theirs: () => theirs, blown: sky || sea, price, mark: suits, press: order });
+  const panel = flow && flowPanel({ R, kit, host: flow, stop, hud, placeNote, theirs: () => theirs, blown: sky || sea, price, mark: suits, press: order });
   /** 이 지역의 규칙에 드는 스킬: 별자리의 다음 별을 켜는 것, 먹구름이 모인 사람의 번개를 튕기는 것 */
   function suits(id: string) {
     if (!R.canUse(id)) return '';
@@ -2421,6 +2466,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     free = at + PACE.sign;
     due = at + (star && R.sky()?.stars.length ? PACE.star : first ? PACE.first : PACE.turn);
     soon = null;
+    flow!.orders.closing = false;
     seek();
     if (lastLands) {
       showNote();
@@ -2428,16 +2474,32 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (nest || !busy) seekLand();
     }
   }
+  /** 판이 바뀌어 정말 쓸 수 없게 된 때에만 맨 뒤 예약을 푼다. */
+  function checkEcho() {
+    const id = flow?.orders.last;
+    if (!flow || !id || R.over || R.canUse(id)) return;
+    const k = R.skill(id);
+    const fallen = hero(k.who).hp <= 0;
+    flow.orders.ordinary();
+    if (fallen) flow.orders.drop(id);
+    hint = undefined;
+    soon = null;
+    flow.again();
+    const why = fallen ? '쓰러져서 메아리 예약을 거두었습니다.' : k.cost > R.fight!.energy ? '기력이 모자라 다음 차례로 미뤘습니다.' : '이번 차례에는 쓸 수 없어 다음 차례로 미뤘습니다.';
+    showNote([R.forkOf(id)?.name ?? k.name, why]);
+    relit();
+  }
   /** 다음 것을 잡아 둔다. 누른 것이 먼저이고, 없으면 틈이 지난 뒤 스스로 */
   function run() {
     if (!flow || !clock || gone()) return;
     clock.off(run);
     if (busy || theirs || R.over || clock.halted) return ring(null);
+    checkEcho();
     const top = Math.max(R.rules.cfg.energy, R.fight!.energy);
     // 쓰러지거나 묶여 이제 쓸 수 없는 것은 조용히 거둔다
     flow.orders.tidy((id) => hero(R.skill(id).who).hp > 0 && R.skill(id).cost <= top && (id !== specialOf(R, R.skill(id).who) || full(R.skill(id).who)) && (id !== duo?.id || (R.fight!.pair ?? 0) >= duo.need));
     const now = clock.now();
-    const told = flow.orders.first((id) => R.canUse(id));
+    const told = flow.orders.first((id) => flow.orders.thisTurn(R, id));
     if (told) {
       ring(null);
       if (now < free) return clock.at(free, run);
@@ -2454,7 +2516,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (soon === null) {
       const { last } = flow.orders;
       const end = last && R.canUse(last) ? aimedAt(last) : undefined;
-      soon = flow.next(end);
+      soon = flow.orders.closing ? 't' : flow.next(end);
       // 다 움직였으면 맨 뒤에 둔 것이 나간다
       if (soon === 't' && end) soon = end;
       const join = mine !== null && pull === R.fight!.turn && soon ? joinIn(R, mine, soon, (who) => flow.orders.of(who)) : null;
@@ -2472,7 +2534,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const [k, id, to] = soon.split(':');
     soon = null;
     if (k === 't') return void finish();
-    if (id === flow.orders.last) flow.orders.drop(id);
+    if (id === flow.orders.last) {
+      flow.orders.drop(id);
+      flow.orders.closing = true;
+    }
     if (k === 'i') return void use({ id, item: true, at: to });
     if (R.skill(id).to === 'foe') {
       aim = mine !== null && R.reach().includes(mine) ? mine : +to;
@@ -2515,11 +2580,6 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const stir = dune && id === boot(who);
     const action = lastLands && actionNow();
     const kept = flow.orders.press(who, id, at);
-    const last = flow.orders.last;
-    if (last && !flow.orders.thisTurn(R, last)) {
-      flow.orders.ordinary();
-      hint = undefined;
-    }
     play1(kept ? 'trip_pick' : 'ui_close');
     const named = R.forkOf(id)?.name ?? R.skill(id).name;
     if (lastLands) {
@@ -2622,23 +2682,25 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const guard = $$('.tags [data-sign=guard]', m)[0]?.textContent;
     return [name(h.id), `${text}${guard ? ` 방패 ${guard}만큼은 이미 뺀 수입니다.` : ''}${h.bound ? ' 묶여서 기술의 기력이 1 더 듭니다.' : ''}`];
   }
-  /** 네 지역에만 있는 것: 떨어지는 별, 군주와 적의 몸에 뜨는 되돌릴 피해, 얼굴의 번개와 빛, 되감아 돌아갈 자리 */
+  function heatNote(): readonly [string, string] {
+    const h = theirs || R.over ? heatShown : R.heat();
+    if (!h) return ['열기', '분출이 끝났습니다.'];
+    // 좁은 화면에는 얼굴이 위에서 아래로 놓인다. 쓰러진 자리도 남겨 수가 밀리지 않는다.
+    const loss = innerWidth < 460 && h.party.length > 1
+      ? '위부터 ' + party.map((p) => h.party.find((x) => x.who === p.id)?.n ?? '–').join(' · ')
+      : h.party.map((p) => `${short(p.who)} ${p.n}`).join(' · ');
+    return [`열기 +${levelShown * h.more}%`, `${h.erupts ? '곧 분출' : '분출 피해'} ${loss}`];
+  }
+  /** 각 땅의 표시를 누르면 그때 화면에 뜬 수를 설명한다. */
   function landNote(at: Element): readonly [string, string] | undefined {
     // 적의 차례에는 판이 이미 다음 차례라 수를 적지 않는다
     if (theirs && at.closest('.omened-by, .comet')) return ['떨어지는 별', '남은 차례가 지나면 모두에게 떨어집니다. 그 전에 별자리를 다 이으면 적에게 떨어집니다.'];
     if (at.closest('.ab-gauge')) return deepNote();
-    if (at.closest('.dr-scale')) return ['역린', at.closest('.dr-next') ? '다음 차례에 비늘이 벌어집니다.' : '세게 때립니다. 적이 살아남으면 성이 납니다.'];
-    if (at.closest('.vc-rift')) {
-      const h = !theirs && !R.over && R.heat();
-      if (!h) return ['열기', '금이 다 차면 차례 끝에 양쪽 모두 다칩니다.'];
-      // 좁은 화면에는 얼굴이 위에서 아래로 놓인다. 쓰러진 자리도 남겨 수가 밀리지 않는다.
-      const loss = innerWidth < 460 && h.party.length > 1
-        ? '위부터 ' + party.map((p) => h.party.find((x) => x.who === p.id)?.n ?? '–').join(' · ')
-        : h.party.map((p) => `${short(p.who)} ${p.n}`).join(' · ');
-      return [`열기 +${h.up}%`, `${h.erupts ? '곧 분출' : '분출 피해'} ${loss}`];
-    }
+    if (at.closest('.dr-scale')) return ['역린', at.closest('.dr-next') ? '다음 차례에 비늘이 벌어집니다.' : `기본 피해의 ${scaleBonus}% 추가 · 살면 성이 납니다.`];
+    if (at.closest('.vc-rift')) return heatNote();
     if (at.closest('.ch-brand')) return ['낙인', '지난 차례에 가장 큰 피해를 줬습니다.'];
-    if (at.closest('.ch-sip')) return ['흡혈', '적이 되찾을 체력입니다. 방패로 줄입니다.'];
+    const sip = at.closest<HTMLElement>('.ch-sip')?.dataset.n;
+    if (sip) return [`흡혈 +${sip}`, sip === '0' ? '지금은 되찾을 체력이 없습니다.' : '되찾을 체력입니다. 방패로 줄입니다.'];
     if (theirs && at.closest('.jolt')) return ['번개', '이 사람에게 떨어집니다. 방패 스킬로 지키면 적에게 튕깁니다.'];
     if (theirs || R.over) return;
     const who = (i: number) => (i < 0 ? '적' : kindOf(i).name);
@@ -2661,11 +2723,10 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const back = hp ? R.rewinds().find((r) => r.i === (hp.dataset.foe ? +hp.dataset.foe : chief)) : undefined;
     return back && ['되감기', `적의 차례에 체력이 ${back.to}까지 돌아갑니다.${R.fight!.foes[back.by].brk > 0 ? ' 주황 눈금을 모두 없애면 멈춥니다.' : ''}`];
   }
-  /** 수압: 보이는 줄의 지금과 다음. 적의 차례에는 판이 이미 다음 차례라 수를 적지 않는다 */
+  /** 적이 움직이는 동안 판은 한 차례 앞서 있으므로 화면의 눈금을 읽는다. */
   function deepNote(): readonly [string, string] {
-    const p = R.press()!;
+    const p = { now: Number(gauge!.dataset.now), deep: Number(gauge!.dataset.next) };
     const all = '우리와 적의 피해가 모두';
-    if (theirs || R.over) return ['수압', `차례마다 ${all} 커집니다.`];
     if (p.deep <= p.now) return ['수압', `지금 ${all} ${p.now}% 큽니다. 더는 커지지 않습니다.`];
     return ['수압', p.now ? `지금 ${all} ${p.now}% 큽니다. 다음 차례에는 ${p.deep}%입니다.` : `지금은 0%입니다. 다음 차례에는 ${all} ${p.deep}% 커집니다.`];
   }
@@ -2847,14 +2908,17 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   function blot(e: HTMLElement, ms: number, stain = e) {
     const a = anim(stain.firstElementChild, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 0.88, offset: 0.16 }, { transform: 'none', opacity: 0.88, offset: 0.68 }, { transform: 'scale(1.1)', opacity: 0 }], ms);
     if (stain !== e) fleeting(stain, a);
-    return anim(e.lastElementChild, [{ transform: 'scale(2.5)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms);
+    const start = e.lastElementChild!.classList.contains('word') ? 'scale(.8)' : 'scale(2.5)';
+    return anim(e.lastElementChild, [{ transform: start, opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.17 }, { transform: 'translateY(-4px)', opacity: 1, offset: 0.68 }, { transform: 'translateY(24px)', opacity: 0 }], ms);
   }
   /** 끝에 걸린 숫자를 화면 안으로 당긴다. 넉넉히 안쪽이면 재지 않는다 */
   function inward(e: HTMLElement, x: number, size: number, text: string) {
     const W = app.clientWidth;
     const far = size * (0.4 * text.replace(/<[^>]*>/g, '0').length + 1);
-    if (x > far && x < W - far) return;
     const n = e.lastElementChild as HTMLElement;
+    // 글은 먹 얼룩보다 길 수 있어 글 자체의 가운데를 맞추고 실제 폭을 잰다.
+    if (n.classList.contains('word')) e.style.justifyContent = 'center';
+    else if (x > far && x < W - far) return;
     // 기울기와 그림자의 몫
     const edge = size * 0.12 + 6;
     const fit = (W - edge * 2) / n.offsetWidth;
@@ -5292,6 +5356,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           play1('trip_down');
           who!.classList.add('dead');
           if (flow) {
+            if (flow.orders.of(e.who) && flow.orders.of(e.who) === flow.orders.last) checkEcho();
             // 담아 둔 것도 거둔다. 둘의 필살기는 둘이 다 서 있어야 한다
             flow.orders.tidy((id) => R.skill(id).who !== e.who && (id !== duo?.id || e.who === 'me'));
             flag(who!, 'kept', false);
@@ -5771,6 +5836,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (flow) {
         dodged.length = 0;
         foes.forEach((_, i) => alive(i) && drawPlan(i));
+        if (hud.querySelector('.sign-note.on, .ch-tip.on')) placeNote();
       }
       // 화면이 바뀌면 떨어지는 별도 빈 하늘을 새로 찾는다
       if (cometEl?.classList.contains('on')) hang(true);
