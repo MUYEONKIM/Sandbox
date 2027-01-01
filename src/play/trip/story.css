@@ -84,6 +84,8 @@
 .hs-late .vn-text::after { content: ''; display: inline-block; width: 1.6em; }
 @media (max-width: 699px) {
   .hs-late .hs-title { left: 50%; top: 60%; transform: translateX(-50%); }
+  /* 싸움 그림은 정수리에서 바로 시작하므로 건너뛰기 아래에 세운다. */
+  .talk.one.hs-late .vn-char.pt:has(> .vn-char-art[src*="/trip/foe-"]) { --w: min(110vw, (100vh - 180px - env(safe-area-inset-top)) / 1.5); }
 }
 
 /* 지나간 이야기 */
