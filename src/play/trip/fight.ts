@@ -5769,6 +5769,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (!id || !steps || guided(id)) return false;
     teaching(true);
     await landGuide(root, id, steps, stop);
+    // 안내를 늦게 연 기기에서도 첫 입력과 설명이 자동 공격에 밀리지 않게 한다. 예약은 그대로 나간다.
+    if (lastLands) due = Math.max(due, clock!.now() + PACE.turn);
     teaching(false);
     return true;
   }
