@@ -257,7 +257,7 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
     '메아리: 차례마다 마지막에 쓴 것이 그 차례 끝에 한 번 더 울립니다. 피해, 방패, 회복, 힘 모으기가 절반만큼 울리고, 기력은 들지 않습니다. 메아리 표시가 붙은 스킬을 누르면 이번 차례의 맨 뒤에 나갑니다. 다시 누르면 거둡니다.',
     RULE.again,
   ),
-  chapterAbyss: chapter(`${RULE.press} 왼쪽 위의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
+  chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──
