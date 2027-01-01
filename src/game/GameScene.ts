@@ -8051,7 +8051,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.chat.isOpen ||
       this.advField?.levelUpOpen === true ||
       anyModalOpen();
-    return !windowOpen && !this.meetingGuest && !this.traveling && !this.down && !this.advBusy && !this.plain?.busy;
+    // 입구에서 기다리는 동안에는 모닥불을 거두면 서버의 답이 아직 없어도 움직일 수 있다.
+    const busy = this.openingTrip ? !!this.openingTrip.hold : this.plain?.busy;
+    return !windowOpen && !this.meetingGuest && !this.traveling && !this.down && !this.advBusy && !busy;
   }
 
   private advancePlayer(delta: number) {
@@ -10779,22 +10781,35 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       this.me.teleport({ x: 53, y: 49 });
       this.session.sendMove(53, 49, 0);
     }
-    // 창이 뜨기 전에 또 누르면 판을 두 번 불러와 먼저 뜬 창이 버려진 쪽에 떠나기를 보낸다.
-    let coming = false;
-    const run = () => {
-      if (coming) return;
-      coming = true;
+    // 처음 누른 한 번만 판을 부른다. 기다리다 다시 누르면 그 부름에 모닥불만 새로 붙인다.
+    const run = async () => {
+      if (this.openingTrip?.hold) return;
+      const pending = this.openingTrip;
       const hold = camp.waitForTrip(document.getElementById('hud')!);
-      void this.readyPlain()
-        .then(async (plain) => {
-          // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
-          const road = this.readyRoad().then((r) => r.gate());
-          if (!(await plain.gate(road)) && this.world === world && this.canAct) this.plays.show(camp.CAMP_SPOTS[0]);
-        })
-        .finally(() => {
-          hold.remove();
-          coming = false;
-        });
+      const late = window.setTimeout(() => {
+        if (this.openingTrip?.hold !== hold) return;
+        hold.remove();
+        this.openingTrip.hold = null;
+        if (this.world === world) this.hud.toast('연결이 늦습니다. 잠시 뒤 다시 눌러 주세요.');
+      }, 12_000);
+      this.openingTrip = { hold, late };
+      if (pending) return;
+
+      let opened: boolean;
+      try {
+        const plain = await this.readyPlain();
+        const road = this.readyRoad().then((r) => r.gate());
+        opened = await plain.gate(road);
+      } catch {
+        if (this.world === world) this.hud.toast('서버에 닿지 못했습니다');
+        return;
+      } finally {
+        window.clearTimeout(this.openingTrip.late);
+        this.openingTrip.hold?.remove();
+        this.openingTrip = null;
+      }
+      // 평원 설정이 꺼져 있으면 예전 원정 창을 연다.
+      if (!opened && this.world === world && this.canAct) this.plays.show(camp.CAMP_SPOTS[0]);
     };
     for (const spot of camp.CAMP_SPOTS) this.plays.add({ ...spot, run });
     this.campGate = { world, open: run };
@@ -10804,6 +10819,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.keepClear.add(old.image);
     if (viewTurn() === 3) this.keepViewClear();
   }
+
+  /** 마을을 나갔다 들어와도 첫 부름과 그 위에 다시 띄운 모닥불을 함께 정리한다. */
+  private openingTrip: { hold: HTMLElement | null; late: number } | null = null;
 
   /** 야영지가 선 시작마을과 그 돌문을 여는 일. 길 끝의 '모험하기' 포탈도 이것을 부른다 */
   private campGate: { world: World; open: () => void } | null = null;
