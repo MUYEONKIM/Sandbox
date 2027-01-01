@@ -1,0 +1,13 @@
+-- 4부에서 chapter_boost의 설정 읽기를 고친 것만 되돌린다.
+do $$
+declare
+ body text:=pg_get_functiondef('public.chapter_boost(jsonb,jsonb)'::regprocedure);
+ dst text:='with s as (select public.chapter_setting(''grade_pct'',4)';
+ src text:='with s as materialized (select public.chapter_setting(''grade_pct'',4)';
+begin
+ if strpos(body,src)>0 then
+  execute replace(body,src,dst);
+ elsif strpos(body,dst)=0 then
+  raise exception 'check chapter_boost first';
+ end if;
+end $$;
