@@ -119,14 +119,14 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     shell.say(text);
     if (ms) hush = window.setTimeout(() => shell.say(''), ms);
   };
-  /** 이 싸움들에 나오는 부탁의 적. 같은 적은 가장 많이 남은 것 하나 */
+  /** 이 싸움들에 나오는 부탁의 적(id는 그 적의 것). 같은 적은 가장 많이 남은 것 하나 */
   function hunts(fights: readonly (readonly string[])[]): Hunt[] {
     const all = host.hunts?.() ?? [];
     if (!all.length || !saga) return [];
     const foes = new Set(fights.flat());
     const { foes: names } = saga.book;
     const left = (h: Hunt) => h.count - h.have;
-    return [...foes].flatMap((id) => all.filter((h) => h.id === id || h.label === names[id]).sort((a, b) => left(b) - left(a)).slice(0, 1));
+    return [...foes].flatMap((id) => all.filter((h) => h.id === id || h.label === names[id]).sort((a, b) => left(b) - left(a)).slice(0, 1).map((h) => ({ ...h, id })));
   }
   /** 아직 남은 부탁의 적이 나오는 에피소드. 앞에서부터 */
   function asked(): At[] {

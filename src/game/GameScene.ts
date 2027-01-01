@@ -1874,8 +1874,20 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
   private storyRoad?: { from: string; to: MapId; line: string; label: string; next?: MapId };
   /** 다른 맵에 있는 다음 일로 가는 단추의 이름 */
   private roadLabel(to: MapId) {
+    return josaRo(this.roadName(to)) + ' 가기';
+  }
+
+  private roadName(to: MapId) {
     const outside = landmarkMap(to);
-    return josaRo(MAPS[outside !== landmarkMap(this.mapId) && isMapId(outside) ? outside : to].name) + ' 가기';
+    return MAPS[outside !== landmarkMap(this.mapId) && isMapId(outside) ? outside : to].name;
+  }
+
+  /** 이야기의 가는 길: 지나는 맵이 닿을 곳(큰 단추의 곳)과 다르면 둘을 차례로 적는다 */
+  private journeyRoad(trail: Trail, next: MapId) {
+    const { map } = this.goalOf(trail.journey!);
+    const to = trail.place ? trail.place.name : isMapId(map) ? this.roadName(map) : '';
+    const via = MAPS[next].name;
+    return ` · 가는 길: ${via}${to && to !== via ? ` →\u00a0${to}` : ''}`;
   }
 
   /** 떠날 사람을 만나러 가는 할 일이면 앞의 시간 안내를 뺀 그 말이 단추다 */
@@ -2276,7 +2288,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       return { text, place: at && { id: `who:${who ?? name}`, ...at, lift: this.world.groundLift(at.x, at.y) + (person ? HEAD_HEIGHT + 22 : 48), press } };
     }
     const by = next === place?.map ? '' : ` · 가는 길: ${MAPS[next].name}`;
-    const text = trail.journey ? this.stepText(trail.journey) + by : ripe ?? (errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by && `: ${MAPS[next].name}`}` : this.restText(trail));
+    const text = trail.journey ? this.stepText(trail.journey) + (by && this.journeyRoad(trail, next)) : ripe ?? (errand?.of ? needLine(errand) + by : walking ? `${to} 가는 길${by && `: ${MAPS[next].name}`}` : this.restText(trail));
     return { text, place: this.trailExitPress(next, press) };
   }
 
@@ -7889,7 +7901,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     const picking = this.updateUseHint(time);
     this.updateFarmPanel(picking);
     this.tickHillPosts(time);
-    this.placeNameTags();
+    // 창이 게임 화면을 덮은 동안(카메라를 끔)에는 이름표를 옮기지 않는다. 걷힌 프레임에 바로 맞춘다.
+    if (this.cameras.main.visible) this.placeNameTags();
     if (time >= this.nextTagRangeAt) {
       this.nextTagRangeAt = time + TAG_RANGE_MS;
       const pointer = this.input.activePointer;
@@ -9486,8 +9499,12 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.session.sendHarvest(rare);
     if (this.mapId !== 'fishing' && this.mapId === info.workplace) moments.work(result.item, result.count);
     this.economy.add(result.item, result.count);
-    const name = result.count > 1 ? `${info.name} ×${result.count}` : info.name;
-    this.hud.toast(`${name} 획득 (${info.price}G) · 경험치 +${result.gained}`, info.blurb, this.economy.isRare(info));
+    // 같은 것을 잇달아 거두면 한 장에 수와 경험치를 더한다
+    this.hud.toast('', info.blurb, this.economy.isRare(info), undefined, {
+      key: `gain:${result.item}`,
+      add: [result.count, Number(result.gained)],
+      title: ([count, gained]) => `${count > 1 ? `${info.name} ×${count}` : info.name} 획득 (${info.price}G) · 경험치 +${gained}`,
+    });
     this.gainExp(BigInt(result.level), result.exp);
   }
 
@@ -9516,7 +9533,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     sound.play('level_up');
     this.session.refreshPresence();
     if (!animated) this.showLevel(this.session.profile.id, level);
-    this.hud.toast(`레벨 업! Lv. ${formatNumber(level)}`, `다음 레벨까지 경험치 ${formatNumber(levelNeed(level))}`);
+    const up = `마을 레벨 업! Lv. ${formatNumber(level)}`;
+    this.hud.toast(up, `다음 레벨까지 경험치 ${formatNumber(levelNeed(level))}`, false, undefined, { key: 'level', add: [], title: () => up });
   }
 
   /**
@@ -9981,7 +9999,8 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       }
     }
     for (const { image, tag, exit } of this.portalSprites) place(tag, image.x, image.y - (exit ? EXIT_TAG_HEIGHT : PORTAL_TAG_HEIGHT));
-    for (const { tag, x, y } of this.signs) place(tag, x, y);
+    // 가까운 길 끝 이름은 placeWayEnds만 놓는다. 여기서도 놓으면 프레임마다 두 자리를 오가며 다시 쓴다.
+    for (const sign of this.signs) if (!this.wayEnds.some((way) => way.near && way.sign === sign)) place(sign.tag, sign.x, sign.y);
     this.placeStoryWay(view);
     if (this.wayEnds.length) this.placeWayEnds(view);
     this.npcs.placeTags(place, HEAD_HEIGHT);

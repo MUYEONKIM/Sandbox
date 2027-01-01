@@ -33,6 +33,8 @@
 .tm-go { position: absolute; z-index: 34; width: calc(var(--w) * .62); height: calc(var(--w) * .34); transform: translate(calc(-50% - var(--side) * var(--w) * .08), -72%); }
 .tm-go:focus-visible { outline: 0; }
 .tm-go .nm { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); top: 76%; font-size: var(--name); line-height: 1.1; white-space: nowrap; color: #efe3cb; text-shadow: 0 2px 0 #140d0a, 0 0 4px #140d0a, 0 0 9px #140d0a, 0 0 18px #140d0a; transform: translateX(-50%); transition: color .15s, transform .15s; }
+/* 누를 수 있는 곳의 이름은 다른 화면의 단추처럼 붓 자국 위에 선다 */
+.tm-go .nm > .k { z-index: -1; inset: -5px -30px -5px -26px; } .tm-go .nm > span { position: relative; }
 .tm-go:hover .nm, .tm-go:focus-visible .nm { color: #ffcf86; transform: translateX(-50%) scale(1.07); }
 .tm-go.now .nm { color: #ffdf9f; font-size: calc(var(--name) * 1.16); }
 .tm-flag, .tm-camp { position: absolute; left: calc(50% + var(--side) * var(--w) * .08); bottom: 26%; pointer-events: none; }
