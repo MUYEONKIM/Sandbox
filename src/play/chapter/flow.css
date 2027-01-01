@@ -18,6 +18,9 @@
 .ch-skv { position: absolute; left: 42px; bottom: 4px; height: 15px; display: flex; align-items: center; color: var(--glow); } .ch-skv .w { font-size: 15px; line-height: 1; } .ch-skv .w-hit .g { display: none; }
 .ch-cell .cost { position: absolute; right: 5px; bottom: 5px; gap: 1px; padding: 0; --d: 12px; }
 .ch-ord { position: absolute; z-index: 3; right: 6px; top: 3px; font: 400 15px/1 var(--head); color: #fff1cf; text-shadow: var(--shade-text); } .ch-ord:empty { display: none; }
+.ch-cell.later .ch-ord, .flow .mate.kept.later::after, .flow .sewn.later .knot::after { position: absolute; z-index: 4; inset: auto auto -3px -3px; padding: 1px 3px; font: 400 12px/1.2 var(--body); color: #fff1cf; background: var(--clot); white-space: nowrap; pointer-events: none; }
+.flow .mate.kept.later .ch-ult { visibility: hidden; }
+.flow .mate.kept.later::after, .flow .sewn.later .knot::after { content: '다음 차례'; left: 50%; bottom: 18%; transform: translateX(-50%); }
 .ch-cell .sg { --sg: 14px; left: calc(3px + var(--s) - 12px); top: calc(50% + var(--s) / 2 - 12px); }
 
 /* 겹치는 차례: 적 쪽의 조각(low) < 바닥(먹) < 사람과 기력 < 이펙트 < 누를 칸 < 숫자 < 글. 그래서 아래 칸은 어떤 이펙트에도 가리지 않는다. 적을 때리는 동안(ch-out)에는 그림판도 바닥 뒤로 지나간다 */
@@ -60,6 +63,7 @@
 @media (max-width: 699px), (max-height: 500px) and (min-width: 700px) {
   .ch-cells { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 9px; }
   .ch-cell { --s: 29px; } .ch-cell .lay.k { inset: -2px -5px -2px -4px; } .ch-cell .ic { left: 2px; top: 3px; margin: 0; }
+  .ch-cell.later .ch-ord { top: -3px; bottom: auto; }
   .ch-skn { left: 4px; right: 0; top: auto; bottom: 5px; font-size: 15px; } .ch-cell.long .ch-skn { bottom: 3px; font-size: 14px; white-space: normal; word-break: keep-all; }
   .ch-skv { left: 33px; right: 0; top: 11px; bottom: auto; white-space: nowrap; } .ch-skv .w { gap: 1px; } .ch-cell .cost { right: 2px; top: 2px; bottom: auto; --d: 10px; } .ch-ord { right: 3px; top: 13px; font-size: 14px; } .ch-cell .sg { --sg: 13px; left: calc(2px + var(--s) - 11px); top: calc(3px + var(--s) - 11px); }
 }

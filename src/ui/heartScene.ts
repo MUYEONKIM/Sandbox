@@ -248,13 +248,17 @@ export async function playHeartScene(screen: VnScreen, box: HTMLElement, scene: 
   const choose = (options: HeartOption[]) =>
     new Promise<HeartOption>((done) => {
       const list = document.createElement('div');
-      list.className = o.camp ? 'vn-choice-list opts' : 'vn-choice-list';
+      list.className = o.camp ? 'vn-choice-list opts' : 'vn-choice-list hs-options';
+      const ready = performance.now() + 600;
       for (const option of options) {
         const button = element(o.camp ? 'vn-choice ember' : 'vn-choice', list, 'button') as HTMLButtonElement;
         button.type = 'button';
         if (o.camp) element('seed', button, 'i');
         (o.camp ? element('', button, 'span') : button).textContent = text(option.글);
-        button.addEventListener('click', () => {
+        let early = false;
+        button.addEventListener('pointerdown', (e) => { early = e.timeStamp < ready; });
+        button.addEventListener('click', (e) => {
+          if (e.timeStamp < ready || (e.detail && early)) return;
           list.remove();
           done(option);
         });

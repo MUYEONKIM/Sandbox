@@ -118,6 +118,10 @@ export class TripRun {
   get moved() {
     return this.count > 0;
   }
+  /** 응답이 올 때까지 보내는 중인 묶음도 줄에 남아 있다. */
+  get pending() {
+    return this.queue.length > 0;
+  }
   /** 하고 있는 판 */
   get s(): TripState {
     if (!this.state) throw new Error('판이 없습니다');

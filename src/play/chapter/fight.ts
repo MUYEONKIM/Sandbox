@@ -47,8 +47,10 @@ export function fightPage(stage: Stage): Page {
     orders: new Orders(),
     plan: () => planned(),
     next: (last) => autoNext(trip.rules, trip.s, planned(last)),
-    resting() {
+    resting(soon) {
       const rest = [...planned()];
+      // next가 줄에서 꺼내 놓고 아직 쓰지 않은 수도 함께 센다.
+      if (soon && soon !== 't') rest.unshift(soon);
       const t = structuredClone(trip.s);
       for (let m = ''; t.phase === 'fight' && (m = botNext(trip.rules, t, rest)) !== 't'; ) tripPlay(trip.rules, t, m);
       return t.phase === 'fight' ? t.party.filter((p) => p.hp > 0 && !p.acted).map((p) => p.id) : [];

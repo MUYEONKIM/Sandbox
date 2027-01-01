@@ -14,7 +14,7 @@ export interface FlowHost {
   /** 스스로 할 것 하나('a:hammer:0', 'a:forge', 't'). last('a:ram:0')가 있으면 그것을 맨 뒤에 쓸 수 있게 남겨 두고 짠다 */
   next(last?: string): string;
   /** 지금 계획대로 다 움직여도 이번 차례에 쉬게 되는 사람들. 이기는 차례면 없다 */
-  resting(): readonly string[];
+  resting(soon: string | null): readonly string[];
   /** 다음 명령을 꺼내기 전의 남은 계획. 표시는 이 줄을 바꾸지 않는다. */
   plan(): readonly string[];
   /** 사람이 눌러 판이 달라졌다: 남은 차례의 계획을 다시 짠다 */
@@ -84,6 +84,20 @@ export class Orders {
   /** 차례의 맨 뒤에 쓸 것(메아리) */
   get last() {
     return this.list.find((x) => x.end)?.id;
+  }
+  ordinary() {
+    for (const x of this.list) x.end = false;
+  }
+  /** 앞에서 나갈 것들이 기력을 쓰고도 지금 차례에 나갈 수 있는가 */
+  thisTurn(R: TripRun, id: string) {
+    if (R.over || !R.canUse(id)) return false;
+    let left = R.fight!.energy;
+    for (const x of this.list) {
+      if (x.id === id) break;
+      const cost = R.skill(x.id).cost;
+      if (cost <= left && R.canUse(x.id)) left -= cost;
+    }
+    return R.skill(id).cost <= left;
   }
   /** 지금 쓸 수 있는 첫 번째. 못 쓰는 것과 맨 뒤에 쓸 것은 남아 기다린다 */
   first(can: (id: string) => boolean) {
@@ -209,14 +223,16 @@ export function flowPanel(v: PanelView) {
   };
   const nameOf = (id: string) => R.forkOf(id)?.name ?? R.skill(id).name;
 
-  /** 받아 둔 것의 붉은 칸과 차례 수. 판을 읽지 않으므로 누가 움직이는 동안에도 부른다 */
+  /** 받아 둔 것의 붉은 칸과 차례 수 */
   function lit() {
     for (const b of cells) {
       const at = host.orders.at(b.dataset.skill!);
       if (at && !b.classList.contains('kept')) paint(b.querySelector('.red')!, 130);
       flag(b, 'kept', at > 0);
       b.setAttribute('aria-pressed', String(at > 0));
-      set(b.querySelector('.ch-ord')!, at && host.orders.size > 1 ? String(at) : '');
+      const later = at > 0 && (v.theirs() || !host.orders.thisTurn(R, b.dataset.skill!));
+      flag(b, 'later', later);
+      set(b.querySelector('.ch-ord')!, later ? '다음 차례' : at && host.orders.size > 1 ? String(at) : '');
     }
   }
   /** 지역 규칙의 표시. 적의 차례에는 없다 */
@@ -225,6 +241,7 @@ export function flowPanel(v: PanelView) {
     for (const b of cells) set(b.querySelector('.ch-mark')!, off ? '' : v.mark(b.dataset.skill!));
   }
   function draw() {
+    if (!holding) tell(null);
     lit();
     marks();
     const theirs = v.theirs();
@@ -316,6 +333,7 @@ export function flowPanel(v: PanelView) {
     draw,
     lit,
     marks,
+    marked: (id: string) => !!cells.find((b) => b.dataset.skill === id)?.querySelector('.ch-mark:not(:empty)'),
     /** 할 수 없는 누름: 칸이 고개를 젓는다 */
     refuse: (id: string) => cells.find((b) => b.dataset.skill === id)?.animate([0, -7, 6, -4, 3, 0].map((x) => ({ translate: `${x}px 0` })), 260),
     /** 자판의 1~9 */

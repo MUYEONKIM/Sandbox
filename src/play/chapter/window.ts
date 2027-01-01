@@ -166,7 +166,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const next = pageFor(stage);
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
-    back.hidden = run ? run.stage !== 'end' : to === 'book';
+    back.hidden = run ? run.stage !== 'end' || !saga!.episode(run) : to === 'book';
     help.hidden = !!run && run.stage !== 'fight' && run.stage !== 'break';
     count.hidden = run?.stage !== 'fight';
     if (run && !count.hidden) {
@@ -237,17 +237,21 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
       const el = root.host as HTMLElement;
       const fighting = saga!.run?.stage === 'fight';
       let quit = false;
+      let pending = false;
       saga!.leaving = el.inert = true;
       halt('leaving', true);
       const ok = await ask(async () => {
-        quit = await saga!.quit();
+        const result = await saga!.quit();
+        pending = result === 'pending';
+        quit = result === 'quit';
         if (quit) await saga!.done();
       }, signal);
       // 그만두지 못했으면 멈춘 싸움을 서버의 판으로 다시 연다
       if (!ok && fighting && !signal.aborted && modal.isOpen) await saga!.reload().catch(() => undefined);
       saga!.leaving = el.inert = false;
       halt('leaving', false);
-      if (ok) void show(quit ? 'book' : undefined);
+      if (ok && pending) say('연결이 끊겼습니다. 다시 잇는 중입니다.');
+      else if (ok) void show(quit ? 'book' : undefined);
       else if (fighting && !signal.aborted && modal.isOpen) void show();
     });
   }

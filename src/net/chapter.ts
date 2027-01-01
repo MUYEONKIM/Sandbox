@@ -133,6 +133,8 @@ export interface ChapterGain {
 }
 export interface ChapterEnd {
   won: boolean;
+  /** 이번 군주 승리로 오른 나의 등급과 이때 열린 것. 지난 판에는 없을 수 있다. */
+  rise?: { was: number; now: number; moves: { id: string; name: string; act: string }[]; fine: boolean };
   /** 이번에 받은 별과 전부터 있던 별. 되풀이는 마지막 판의 것 */
   stars: Stars;
   had: Stars;

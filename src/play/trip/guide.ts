@@ -29,7 +29,7 @@ const ALL = Object.keys(KEYS) as GuideId[];
 export const GUIDE_AGAIN = 'trip-guide';
 
 interface Step {
-  /** 어디를 눌러도 넘어가지만, 밝힌 곳을 누르면 그 일도 바로 된다 */
+  /** 밝힌 곳을 누르면 그 일도 바로 된다 */
   through?: boolean;
   /** 밝힐 곳. 비면 이 걸음을 건너뛴다 */
   at: () => readonly (Element | null | undefined)[];
@@ -40,7 +40,7 @@ interface Step {
   clear?: () => readonly Element[];
   /** 아래로 더 밝힐 만큼(높이의 배). 지도의 칸은 이름이 칸 아래에 있다 */
   low?: number;
-  /** 있으면 밝힌 곳을 눌러야 하고, 참이 되면 넘어간다. 없으면 아무 곳이나 누르면 넘어간다 */
+  /** 밝힌 곳에서 할 일을 마치면 넘어간다 */
   until?: () => boolean;
   /** 밝힌 곳을 대신 누르는 자판. Enter는 늘 밝힌 첫 단추를 누른다 */
   keys?: (key: string) => boolean;
@@ -117,7 +117,12 @@ class Lamp {
     if (e.type === 'click') this.next();
   }
   private next() {
-    if (this.step && !this.step.until && performance.now() - this.since > SETTLE_MS) this.finish(true);
+    if (!this.step) return;
+    if (this.step.until || this.step.through) {
+      for (const el of this.targets()) el.animate([{}, { filter: 'brightness(2) drop-shadow(0 0 8px #ffcd6e)', offset: .35 }, {}], 380);
+      return;
+    }
+    if (performance.now() - this.since > SETTLE_MS) this.finish(true);
   }
   private key(event: Event) {
     if (!this.step && !this.shut) return;
@@ -128,7 +133,7 @@ class Lamp {
     if (this.root.activeElement?.classList.contains('tutor-quit') && (e.key === 'Enter' || e.key === ' ')) return;
     if (e.key !== 'Tab') e.preventDefault();
     if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
-    if (!this.step?.until) return this.next();
+    if (!this.step?.until && !this.step?.through) return this.next();
     const b = this.targets()[0];
     if (e.key === 'Enter') (b?.closest('button') as HTMLElement | null)?.click();
   }
@@ -151,8 +156,8 @@ class Lamp {
     this.since = performance.now();
     this.drawn = '';
     this.say.textContent = step.text;
-    this.el.classList.toggle('press', !!step.until);
-    this.el.classList.toggle('next', !step.until);
+    this.el.classList.toggle('press', !!step.until || !!step.through);
+    this.el.classList.toggle('next', !step.until && !step.through);
     this.el.classList.add('lit');
     return new Promise((r) => {
       this.open = r;
@@ -198,7 +203,7 @@ class Lamp {
     this.dark.style.setProperty('-webkit-mask-composite', 'xor');
     this.dark.style.setProperty('mask-composite', 'exclude');
     // 글은 밝힌 곳의 위나 아래, 넓은 쪽에 놓는다
-    const press = !!this.step?.until;
+    const press = !!this.step?.until || !!this.step?.through;
     const [aw, ah] = [this.arrow.offsetWidth, this.arrow.offsetHeight];
     const [w, h] = [this.say.offsetWidth, this.say.offsetHeight];
     const up = top > H - bottom;
@@ -296,7 +301,8 @@ export type LandStep = Pick<Step, 'at' | 'text'>;
 export async function landGuide(root: ShadowRoot, id: LandGuide, steps: readonly LandStep[], stop: AbortSignal) {
   const lamp = new Lamp(root, id, stop);
   let shown = false;
-  for (const step of steps) shown = (await lamp.show({ ...step, through: true })) || shown;
+  // 앞 걸음은 설명, 마지막 걸음만 직접 눌러 본다.
+  for (const step of steps) shown = (await lamp.show({ ...step, through: step === steps.at(-1) })) || shown;
   if (shown) lamp.done();
   else lamp.close();
 }

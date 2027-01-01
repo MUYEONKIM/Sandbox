@@ -16,9 +16,9 @@ export const starRow = (list: readonly boolean[]) => {
   const n = list.filter(Boolean).length;
   return `<span class="ch-stars" role="img" aria-label="별 ${n}">${[0, 1, 2].map((i) => star(i < n)).join('')}</span>`;
 };
-/** 별 셋의 조건: 이기기, 모두 서 있기, 정한 차례 안. 받은 것은 밝고 못 받은 것은 흐리다. turns는 이번에 걸린 차례 */
+/** 별 셋의 조건: 이기기, 아무도 안 쓰러짐, 정한 차례 안. 받은 것은 밝고 못 받은 것은 흐리다. turns는 이번에 걸린 차례 */
 export const goals = (list: readonly boolean[], limit: number, turns?: number) =>
-  `<span class="ch-goals">${['이기기', '모두 서 있기', `${limit}차례 안${turns !== undefined && !list[2] ? `<em>이번 ${turns}</em>` : ''}`].map((t, i) => `<span class="${list[i] ? 'on' : ''}">${star(list[i])}<small>${t}</small></span>`).join('')}</span>`;
+  `<span class="ch-goals">${['이기기', '아무도 안 쓰러짐', `${limit}차례 안${turns !== undefined && !list[2] ? `<em>이번 ${turns}</em>` : ''}`].map((t, i) => `<span class="${list[i] ? 'on' : ''}">${star(list[i])}<small>${t}</small></span>`).join('')}</span>`;
 export const level = (n: number) => `<span class="ch-lv"><small>Lv.</small><b>${n}</b></span>`;
 
 /** 지금 할 수 있는 일이 있다는 표시 */
