@@ -51,6 +51,8 @@ export interface ToastSame {
 
 /** 한 번에 보이는 알림의 수 */
 const TOAST_SHOWN = 2;
+/** 자리를 내줄 때 이보다 오래 본 알림은 다시 띄우지 않고, 그보다 짧게 본 것만 뒤에 다시 띄운다 */
+const TOAST_SEEN_MS = 2000;
 
 interface ToastCard {
   box: HTMLElement;
@@ -59,6 +61,9 @@ interface ToastCard {
   ms: number;
   sum: readonly number[];
   timer: number;
+  /** 지금 글이 화면에 보인 시간(ms). since는 이번에 뜬 때 */
+  seen: number;
+  since: number;
 }
 
 /** 왼쪽 위 조작 안내: [이름, 키들, 덧붙임] */
@@ -705,7 +710,8 @@ export class Hud {
 
   /**
    * 화면 아래쪽에 잠깐 뜨는 알림. 오래 두는 것(ms)은 뒤에 온 것보다 아래에 남는다.
-   * 두 장까지만 보인다. 새것은 바로 보이고 밀린 것은 자리가 나면 다시 보인다. 같은 것(same의 key, 없으면 같은 글)은 한 장에 모은다.
+   * 두 장까지 보인다. 새것은 바로 보이고, 밀린 것은 잠깐만 보였으면 자리가 날 때 다시 보인다(오래 보였으면 버린다).
+   * 오래 두는 것이 자리를 다 쓰면 새것은 한 장 더 뜬다. 같은 것(same의 key, 없으면 같은 글)은 한 장에 모은다.
    */
   toast(title: string, detail = '', rare = false, ms = TOAST_MS, same?: ToastSame): Toast {
     const key = same?.key ?? `${title}\n${detail}`;
@@ -717,7 +723,7 @@ export class Hud {
       const stay = ms > TOAST_MS;
       if (stay) box.classList.add('stay');
       element('toast-title', box);
-      card = { box, key, stay, ms, sum: [], timer: 0 };
+      card = { box, key, stay, ms, sum: [], timer: 0, seen: 0, since: 0 };
     }
     card.sum = same?.add.map((n, i) => n + (card.sum[i] ?? 0)) ?? [];
     this.writeToast(card, same?.title(card.sum) ?? title);
@@ -745,7 +751,11 @@ export class Hud {
 
   private writeToast(card: ToastCard, text: string) {
     const head = card.box.firstElementChild!;
-    if (head.textContent !== text) head.textContent = text;
+    if (head.textContent === text) return;
+    head.textContent = text;
+    // 바뀐 글은 아직 안 본 것이다
+    card.seen = 0;
+    card.since = performance.now();
   }
 
   /** 기다리는 것이 있으면 때를 다시 세지 않는다. 같은 것이 잇달아 와도 차례가 돌아온다 */
@@ -753,22 +763,34 @@ export class Hud {
     if (this.shownToasts.includes(card) && !this.waitingToasts.length) this.timeToast(card);
   }
 
+  /** 지금 보이는 자리 수. 낮은 마우스 창에 큰 행동 단추가 떠 있으면 CSS가 맨 아래 한 장만 남긴다(ui/wood.css) */
+  private toastRoom() {
+    const low = matchMedia('(pointer: fine) and (max-height: 690px)').matches && this.toastBox.parentElement?.querySelector(':scope > .pickup-hint:not([hidden])');
+    return low ? 1 : TOAST_SHOWN;
+  }
+
   private showToast(card: ToastCard) {
-    if (this.shownToasts.length >= TOAST_SHOWN) {
+    const room = this.toastRoom();
+    if (this.shownToasts.length >= room) {
       const oldest = this.shownToasts.find((c) => !c.stay);
-      if (!oldest) return void this.waitingToasts.push(card);
-      this.hideToast(oldest);
-      this.waitingToasts.unshift(oldest);
+      if (oldest) {
+        this.hideToast(oldest);
+        if (oldest.seen <= TOAST_SEEN_MS) this.waitingToasts.push(oldest);
+      }
     }
+    // 오래 두는 것이 자리를 다 쓰고 있으면 새것은 한 장 더, 맨 아래(CSS가 남기는 자리)에 둔다
+    const extra = this.shownToasts.length >= room;
     this.shownToasts.push(card);
     const last = this.toastBox.lastElementChild;
-    if (!card.stay && last?.classList.contains('stay')) last.before(card.box);
+    if (!extra && !card.stay && last?.classList.contains('stay')) last.before(card.box);
     else this.toastBox.append(card.box);
+    card.since = performance.now();
     this.timeToast(card);
   }
 
   private hideToast(card: ToastCard) {
     window.clearTimeout(card.timer);
+    card.seen += performance.now() - card.since;
     card.box.remove();
     this.shownToasts.splice(this.shownToasts.indexOf(card), 1);
   }
@@ -777,6 +799,7 @@ export class Hud {
     window.clearTimeout(card.timer);
     card.timer = window.setTimeout(() => {
       this.hideToast(card);
+      if (this.shownToasts.length >= this.toastRoom()) return;
       const next = this.waitingToasts.shift();
       if (next) this.showToast(next);
     }, card.ms);
