@@ -224,6 +224,11 @@ export class Saga {
       const got = await this.until(() => chapterBox(chapter, stars));
       const c = this.chapter(chapter)!;
       c.boxes = c.boxes.map((b) => (b.stars === stars ? got.box : b));
+      // 상자를 연 뒤 지도를 다시 열지 않아도 방금 받은 조각으로 등급을 올릴 수 있다.
+      for (const [id, shards] of Object.entries(got.shards)) {
+        const h = this.hero(id);
+        if (h) h.shards = shards.was + shards.got;
+      }
       if (got.gear) this.stale();
       return got;
     } catch (e) {

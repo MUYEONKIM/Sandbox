@@ -76,6 +76,7 @@ export function matePage(stage: Stage, first?: string): Page {
   };
   const cost = (n: number) => (n ? `<span class="ch-cost" role="img" aria-label="기력 ${n}">${dot().repeat(n)}</span>` : '');
   const crew = () => skills?.roster[who];
+  const strongerSpecial = (grade?: number) => grade === 5 && Object.values(skills?.moves ?? {}).some((m) => m.hero === who && m.act === 'special' && m.fine);
   /** 그 자리에 지금 든 기술 */
   const held = (at: number) => (at < 4 ? crew()?.skills[at] : (crew()?.special ?? Object.values(skills?.moves ?? {}).find((m) => m.hero === who && m.act === 'special')?.id));
   /** 아직 안 열린 기술의 때. 나는 등급 대신 챕터와 갈림길에서 이긴 군주의 수로 열린다 */
@@ -128,10 +129,9 @@ export function matePage(stage: Stage, first?: string): Page {
     if (!h.up) return '';
     const grade = skills?.ranks.find((x) => x.label === h.up!.grade)?.grade;
     const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === grade).sort((a, b) => a.pos - b.pos);
-    const best = grade === 5 && Object.values(skills?.moves ?? {}).some((m) => m.hero === who && m.act === 'special' && m.fine);
     const kind = (act: string) => (act === 'trait' ? '특성' : act === 'special' ? '필살기' : '기술');
     // 지금 챕터의 권장 레벨이 등급의 상한보다 높으면 올려도 상한은 그대로다
-    const text = [...(h.up.cap > h.cap ? [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`] : []), '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(best ? ['필살기가 더 세집니다'] : [])];
+    const text = [...(h.up.cap > h.cap ? [`레벨 상한 ${h.cap}${TO}<b>${h.up.cap}</b>`] : []), '공격력, 체력 오름', ...news.map((m) => `새 ${kind(m.act)} <b>${m.name}</b>`), ...(strongerSpecial(grade) ? ['필살기가 더 세집니다'] : [])];
     return `<span>${h.up.grade}이 되면</span>${text.map((x) => `<span>${x}</span>`).join('')}`;
   }
   function drawDoes() {
@@ -358,6 +358,7 @@ export function matePage(stage: Stage, first?: string): Page {
         if (signal.aborted) return;
         const now = saga.hero(who)!;
         const news = Object.values(skills?.moves ?? {}).filter((m) => m.hero === who && m.grade === crew()?.level).map((m) => `<small>새 ${m.act === 'trait' ? '특성' : m.act === 'special' ? '필살기' : '기술'} ${m.name}</small>`);
+        if (strongerSpecial(crew()?.level)) news.push('<small>필살기 강화</small>');
         draw(was);
         await gradeRite({ place: el, body: $('.ch-body'), was: was.grade!, now: now.grade!, alive: () => !signal.aborted, note: `${now.cap > was.cap ? `<span>레벨 ${now.cap}까지</span>` : ''}${news.join('')}` });
         if (signal.aborted) return;

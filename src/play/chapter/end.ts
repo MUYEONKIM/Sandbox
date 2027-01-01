@@ -60,11 +60,13 @@ export function endPage(stage: Stage): Page {
   /** 누구의 레벨이 올랐는지. 셋부터는 수만 */
   const whose = grown.length === end.heroes.length ? '모두의' : grown.length > 2 ? `${COUNT[grown.length]} 사람의` : grown.length === 1 && grown[0].id === 'me' ? '내' : `${grown.map((h) => (h.id === 'me' ? '나' : short(h.name))).join(' ').replace(/(.) /, (_, c: string) => `${c}${(c.charCodeAt(0) - 0xac00) % 28 ? '과' : '와'} `)}의`;
 
+  // 더 올릴 등급이 없는 사람의 조각은 결과의 두 자리에서 모두 뺀다.
+  const shards = Object.fromEntries(Object.entries(end.shards).filter(([id]) => saga.hero(id)?.grade !== 'SPR'));
   const one = (h: ChapterGain, i: number) => {
     const up = h.now.level > h.was.level;
     const grew = up ? ([[ATK, '공격', h.now.stats.atk - h.was.stats.atk], [DEF, '방어', h.now.stats.def - h.was.stats.def], [HP, '체력', h.now.stats.hp - h.was.stats.hp]] as const).map(([m, name, n]) => `<span>${m}${name}<b>+${num(n)}</b></span>`).join('') : `<span>경험치<b>+${num(h.xp)}</b></span>`;
-    const got = end.shards[h.id]?.got ?? 0;
-    return `<div class="ch-one ${up ? 'rose' : ''}" data-id="${h.id}" style="--i:${i}"><span class="ch-stand">${standing(h.id, i, up)}</span><b class="nm">${short(h.name)}</b><span class="ch-to"><small>Lv.</small><b>${h.was.level}</b>${up ? `${TO}<b class="up">${h.now.level}</b>` : ''}</span>${h.capped ? `<span class="ch-cap">${saga.hero(h.id)?.up ? '레벨 상한' : '가장 높은 레벨'}</span>` : gauge(up ? 0 : ratio(h.was), ratio(h.now), i % 2)}<span class="ch-grew">${grew}</span><span class="ch-shard">${got ? `${shard}<small>조각</small><b>+${got}</b>` : ''}</span></div>`;
+    const got = shards[h.id]?.got ?? 0;
+    return `<div class="ch-one ${up ? 'rose' : ''}" data-id="${h.id}" style="--i:${i}"><span class="ch-stand">${standing(h.id, i, up)}</span><b class="nm">${short(h.name)}</b><span class="ch-to"><small>Lv.</small><b>${h.was.level}</b>${up ? `${TO}<b class="up">${h.now.level}</b>` : ''}</span>${h.capped ? `<span class="ch-cap">${saga.hero(h.id)?.up ? '레벨 상한' : '최고 레벨'}</span>` : gauge(up ? 0 : ratio(h.was), ratio(h.now), i % 2)}<span class="ch-grew">${grew}</span><span class="ch-shard">${got ? `${shard}<small>조각</small><b>+${got}</b>` : ''}</span></div>`;
   };
   const mine = saga.learned().map((m) => `<span><small>새 ${m.act === 'trait' ? '특성' : m.act === 'special' ? '필살기' : '기술'}</small><b>${m.name}</b></span>`);
   if (end.rise?.fine) mine.push('<span><b>필살기 강화</b></span>');
@@ -74,7 +76,7 @@ export function endPage(stage: Stage): Page {
     ...(mine.length ? [`<span class="ch-new mine">${ink('stroke', 5, '--c:var(--clot)')}<small>나</small>${mine.join('')}</span>`] : []),
   ].join('');
   // 팀에 없는 사람의 조각과 장비는 아래 한 줄에
-  const others = Object.fromEntries(Object.entries(end.shards).filter(([id]) => !end.heroes.some((h) => h.id === id)));
+  const others = Object.fromEntries(Object.entries(shards).filter(([id]) => !end.heroes.some((h) => h.id === id)));
   const loot = lootHtml(saga, others, end.gear, 0, end.foods ?? []);
   const count = again ? `<span class="ch-count">${end.wins}번 이김</span>` : '';
   const el = pageOf(
