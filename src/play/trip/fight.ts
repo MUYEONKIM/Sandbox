@@ -2497,7 +2497,12 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
           document.addEventListener('visibilitychange', step, { once: true, signal: stop });
           return;
         }
-        it ??= landAction(R.rules, R.s, panel!.cells.map((b) => b.dataset.skill!), flow.plan());
+        if (!it) {
+          // 적을 바꿀 때 이미 줄에서 꺼내 놓은 첫 수도 함께 겨눈다.
+          const plan = [...flow.plan()];
+          if (soon && soon !== 't') plan.unshift(soon);
+          it = landAction(R.rules, R.s, panel!.cells.map((b) => b.dataset.skill!), plan, mine);
+        }
         const x = it.next();
         if (!x.done) return void window.setTimeout(step, 0);
         advice = x.value;
@@ -2718,10 +2723,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   function target(i: number) {
     if (R.over) return;
-    if (mine !== i) play1('trip_pick');
+    const changed = mine !== i;
+    if (changed) play1('trip_pick');
     mine = i;
     if (!busy) aim = i;
     aimed(i);
+    if (changed && lastLands && !busy) {
+      unmark();
+      panel!.marks();
+      seekLand();
+    }
     if (!flow || (!sky && !prism)) return;
     pull = R.fight!.turn;
     soon = null;

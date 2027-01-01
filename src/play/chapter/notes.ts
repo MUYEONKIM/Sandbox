@@ -1,51 +1,67 @@
+import { currentUser } from '../../net/auth';
 import { chapterTold } from '../../net/chapter';
 
 type Picks = Record<string, string>;
-const pending = new Map<string, Map<string, Picks>>();
+const pending = new Map<string, Picks>();
 
-/** 아직 서버에서 확인하지 못한 장면. 같은 기기를 쓰더라도 다른 사람의 이름이나 선택을 보내지 않는다. */
+/** 아직 서버에서 확인하지 못한 장면. 다른 탭의 답을 덮어쓰지 않게 사람과 장면마다 따로 둔다. */
 export class StoryNotes {
   private key: string;
-  private notes: Map<string, Picks>;
+  private notes = new Map<string, Picks>();
 
-  constructor(player: string) {
-    this.key = player && 'chapter-picks:' + player;
-    this.notes = pending.get(this.key) ?? new Map();
-    if (!this.key || pending.has(this.key)) return;
+  constructor(private readonly player: string) {
+    this.key = player && 'chapter-picks:' + player + ':';
+    if (!this.key) return;
+    const keys = new Set(pending.keys());
     try {
-      const raw = localStorage.getItem(this.key);
-      if (raw) {
-        for (const [id, picks] of Object.entries(JSON.parse(raw))) {
-          if (picks && typeof picks === 'object' && Object.values(picks).every((v) => typeof v === 'string')) {
-            this.notes.set(id, picks as Picks);
-          }
-        }
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(this.key)) keys.add(key);
       }
     } catch { /* 저장소가 막힌 기기에서는 이 창에서만 이어 간다. */ }
-    pending.set(this.key, this.notes);
+    for (const key of keys) {
+      if (!key.startsWith(this.key)) continue;
+      const picks = this.read(key);
+      if (picks) this.notes.set(key.slice(this.key.length), picks);
+    }
   }
 
-  private keep() {
-    if (!this.key) return;
+  private read(key: string): Picks | undefined {
+    if (pending.has(key)) return pending.get(key);
     try {
-      if (this.notes.size) localStorage.setItem(this.key, JSON.stringify(Object.fromEntries(this.notes)));
-      else localStorage.removeItem(this.key);
-    } catch { /* 이 창에서만 기억한다. */ }
+      const raw = localStorage.getItem(key);
+      const picks = raw && JSON.parse(raw);
+      if (picks && typeof picks === 'object' && !Array.isArray(picks) && Object.values(picks).every((v) => typeof v === 'string')) return picks;
+    } catch { /* 읽지 못한 장면은 건드리지 않는다. */ }
   }
 
-  /** 이미 고른 말은 다시 읽고 건너뛰어도 빈 값으로 바꾸지 않는다. */
+  /** 건너뛴 장면만 앞의 답을 쓴다. 이름을 비워 직접 제출한 것도 새 답이다. */
   remember(id: string, picks: Picks) {
-    const saved = this.notes.get(id);
-    if (saved) return saved;
-    this.notes.set(id, picks);
-    this.keep();
-    return picks;
+    if (!this.key) return picks;
+    const key = this.key + id;
+    const saved = Object.keys(picks).length ? picks : this.read(key) ?? picks;
+    this.notes.set(id, saved);
+    try {
+      localStorage.setItem(key, JSON.stringify(saved));
+      pending.delete(key);
+    } catch { pending.set(key, saved); }
+    return saved;
   }
 
-  confirmed(id: string, picks: Picks) {
-    if (this.notes.get(id) !== picks) return;
+  async owned() {
+    return !!this.player && (await currentUser())?.id === this.player;
+  }
+
+  /** 재시도 사이에 계정이나 답이 바뀌면 앞의 답을 보내거나 새 답을 지우지 않는다. */
+  async send(id: string, picks: Picks, limit: AbortSignal) {
+    const key = this.key + id;
+    const same = () => this.notes.get(id) === picks && JSON.stringify(this.read(key)) === JSON.stringify(picks);
+    if (!(await this.owned()) || !same()) return;
+    await chapterTold(id, picks, limit);
+    if (!(await this.owned()) || !same()) return;
     this.notes.delete(id);
-    this.keep();
+    pending.delete(key);
+    try { localStorage.removeItem(key); } catch { /* 다음에 다시 확인한다. */ }
   }
 
   /** 바로 다음 장면에서도 방금 고른 말을 쓴다. */
@@ -60,8 +76,7 @@ export class StoryNotes {
     for (const [scene, picks] of this.notes) {
       if (limit.aborted) return;
       try {
-        await chapterTold(scene, picks, limit);
-        this.confirmed(scene, picks);
+        await this.send(scene, picks, limit);
       } catch { /* 이 장면은 다음에 다시 보낸다. */ }
     }
   }

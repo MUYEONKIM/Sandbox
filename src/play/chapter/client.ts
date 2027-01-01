@@ -1,6 +1,6 @@
 import { refreshHunt } from '../../game/landmarkGuests/route';
 import {
-  chapterAgain, chapterBox, chapterDone, chapterFeed, chapterFork, chapterForks, chapterMoves, chapterNext, chapterOpen, chapterQuit, chapterStart, chapterStory, chapterTold,
+  chapterAgain, chapterBox, chapterDone, chapterFeed, chapterFork, chapterForks, chapterMoves, chapterNext, chapterOpen, chapterQuit, chapterStart, chapterStory,
   type Chapter, type ChapterBook, type ChapterBoxed, type ChapterFed, type ChapterForks, type ChapterHero, type ChapterRun, type Episode,
 } from '../../net/chapter';
 import { gearBag, gearEquip, heroEquip, heroOpen, heroPromote, type GearSlot, type HeroBook, type HeroPicks, type RunGear } from '../../net/run';
@@ -58,7 +58,7 @@ export class Saga {
     const notes = new StoryNotes((await currentUser())?.id ?? '');
     await notes.resend();
     const book = await chapterOpen();
-    return book && new Saga(book, notes);
+    return book && await notes.owned() ? new Saga(book, notes) : null;
   }
 
   get r(): ChapterRun {
@@ -236,8 +236,7 @@ export class Saga {
   }
   async told(scene: string, picks: Record<string, string>) {
     const saved = this.notes.remember(scene, picks);
-    const answer = await this.scene('write', (signal) => chapterTold(scene, saved, signal));
-    if (answer !== undefined) this.notes.confirmed(scene, saved);
+    await this.scene('write', (signal) => this.notes.send(scene, saved, signal));
   }
 
   /** 먹이기는 다시 보내면 또 먹는다: 답을 못 받았으면 목록을 다시 받아 먹었는지 본다 */

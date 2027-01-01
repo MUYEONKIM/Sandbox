@@ -60,14 +60,27 @@ function burned(r: TripRules, s: TripState) {
   return h?.erupts ? h.party.filter((p) => p.n && !p.hp).map((p) => p.who) : [];
 }
 
-/** 남은 자동 수만 먼저 써 본다. 적의 차례는 부른 곳에서 따로 본다. */
-function follow(r: TripRules, s: TripState, plan: readonly string[]) {
+/** 싸움에서처럼 직접 겨눈 적에게 닿는 동안에만 그쪽으로 친다. */
+function aimed(r: TripRules, s: TripState, move: string, mine: number | null) {
+  if (mine === null) return move;
+  const [kind, id] = move.split(':');
+  return kind === 'a' && tripSkill(r, s, id).to === 'foe' && tripReach(s).some((x) => x.i === mine) ? 'a:' + id + ':' + mine : move;
+}
+
+/** 적의 차례는 부른 곳에서 따로 본다. 겨눈 곳이 달라졌으면 실제로 써 본 수를 돌려준다. */
+function follow(r: TripRules, s: TripState, plan: readonly string[], mine: number | null) {
   const rest = [...plan];
-  for (let m = ''; s.phase === 'fight' && (m = botNext(r, s, rest)) !== 't'; ) tripPlay(r, s, m);
+  const after: string[] | undefined = mine === null ? undefined : [];
+  for (let m = ''; s.phase === 'fight' && (m = botNext(r, s, rest)) !== 't'; ) {
+    const move = aimed(r, s, m, mine);
+    after?.push(move);
+    tripPlay(r, s, move);
+  }
+  return after;
 }
 
 /** 그대로 해도 분출로 쓰러질 사람이 있고, 그 사람을 살리는 기술이 있을 때만 불을 붙인다. */
-function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], plan: readonly string[]): Generator<void, LandAction | undefined> {
+function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], plan: readonly string[], mine: number | null): Generator<void, LandAction | undefined> {
   const heat = s.fight!.heat;
   if (!heat) return;
   const exposed = burned(r, s);
@@ -76,7 +89,7 @@ function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], pla
   const moves = [...plan];
   yield;
   const idle = structuredClone(s);
-  follow(r, idle, moves);
+  follow(r, idle, moves, mine);
   if (idle.phase !== 'fight') return;
   const lost = burned(r, idle).filter((id) => exposed.includes(id));
   if (!lost.length) return;
@@ -100,14 +113,14 @@ function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], pla
       const saved = tripUp(alone).filter((p) => lost.includes(p.id));
       if (!saved.length) continue;
       yield;
-      follow(r, trial, moves);
+      const after = follow(r, trial, moves, mine) ?? moves;
       if (trial.phase === 'fight') tripPlay(r, trial, 't');
       // 이번 분출로 이길 싸움을 한 차례 더 끌지 않는다.
       if (idle.won && !trial.won) continue;
       if (!tripUp(trial).some((p) => saved.some((q) => q.id === p.id))) continue;
       const value = botWorth(r, trial);
       if (value > high) {
-        best = { kind: 'heat', id, at, cool, after: moves };
+        best = { kind: 'heat', id, at, cool, after };
         high = value;
       }
     }
@@ -116,7 +129,8 @@ function* saveFromHeat(r: TripRules, s: TripState, cells: readonly string[], pla
 }
 
 /** 판결과 들이켜기는 기술 하나를 쓴 직후의 변화를 확인한다. */
-export function* landAction(rules: TripRules, s: TripState, cells: readonly string[], plan: readonly string[]): Generator<void, LandAction | undefined> {
+export function* landAction(rules: TripRules, s: TripState, cells: readonly string[], plan: readonly string[], mine: number | null = null): Generator<void, LandAction | undefined> {
+  const planned = (move: string) => plan.some((m) => aimed(rules, s, m, mine) === move);
   const f = s.fight!;
   const step = rules.steps[s.step];
   if (step.scale) {
@@ -125,14 +139,14 @@ export function* landAction(rules: TripRules, s: TripState, cells: readonly stri
     if (!best) return;
     // 자동으로도 그 적을 세게 때릴 차례이거나, 그 한 번으로 쓰러뜨리면 칼을 보인다.
     const move = 'a:' + best.id + (best.at === undefined ? '' : ':' + best.at);
-    if (plan.includes(move)) return best;
+    if (planned(move)) return best;
     const trial = structuredClone(s);
     tripPlay(rules, trial, move);
     if (!trial.fight?.foes[f.scale]?.hp) return best;
     return;
   }
   const r = { ...rules, items: [] };
-  if (step.heat) return yield* saveFromHeat(r, s, cells, plan);
+  if (step.heat) return yield* saveFromHeat(r, s, cells, plan, mine);
   if (step.brand && !f.brand) return;
   const move = step.sip ? 'drink' : 'verdict';
   if (!tripFoes(s).some(({ i, f: foe }) => !foe.broken && !f.fx?.[i]?.delay && foe.stamp !== 3 && rules.foes[foe.kind].moves[foe.move].t === move)) return;
@@ -164,9 +178,9 @@ export function* landAction(rules: TripRules, s: TripState, cells: readonly stri
     // 확실히 위험을 줄이는 기술끼리만, 나머지 동료가 이어서 움직였을 때의 형편을 견준다.
     const rest = structuredClone(s);
     tripPlay(r, rest, move);
-    follow(r, rest, plan);
+    follow(r, rest, plan, mine);
     if (rest.phase === 'fight') tripPlay(r, rest, 't');
-    const value = botWorth(r, rest) + (plan.includes(move) ? 5 * (r.cfg.unit ?? 1) : 0);
+    const value = botWorth(r, rest) + (planned(move) ? 5 * (r.cfg.unit ?? 1) : 0);
     if (value > high) {
       best = action;
       high = value;
