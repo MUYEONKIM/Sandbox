@@ -75,8 +75,8 @@ const line = (s: Sign, flow = false) => {
   const it = SIGNS[s.key];
   return it && ([it[0], ((flow && FLOW[s.key]) || it[1])(s.n)] as const);
 };
-/** 누른 곳에 있는 표시. plan(적의 번호)은 그 적이 이번에 할 일의 갈래, flow는 스스로 흘러가는 싸움인지 */
-export function signAt(at: Element, plan: (foe: number) => string | null, flow = false) {
+/** 누른 곳에 보이는 표시와 수를 읽는다. flow는 스스로 흘러가는 싸움인지 */
+export function signAt(at: Element, flow = false) {
   const tag = at.closest<HTMLElement>('.tags [data-sign]');
   const text = (e: Element) => e.textContent!.replace(/→.*/, '').trim();
   if (tag) return line({ key: tag.dataset.sign!, n: text(tag) });
@@ -85,7 +85,7 @@ export function signAt(at: Element, plan: (foe: number) => string | null, flow =
   const inn = at.closest('.in:not(.prick)');
   if (inn && flow && inn.classList.contains('fatal')) return [SIGNS.in[0], '이대로면 적의 차례에 쓰러집니다.'] as const;
   if (inn) return line({ key: 'in', n: text(inn) }, flow);
-  const box = at.closest('.plan');
+  const box = at.closest<HTMLElement>('.plan');
   if (box) {
     const ail = at.closest('.ail');
     const part = at.closest('.pips.wing') ? 'fly' : at.closest('.pips') ? 'brk' : at.closest('.volts') ? 'volt' : at.closest('.lights') ? 'lights' : '';
@@ -95,8 +95,7 @@ export function signAt(at: Element, plan: (foe: number) => string | null, flow =
       return name ? ([name, what!] as const) : undefined;
     }
     if (part) return line({ key: part, n: '' });
-    const foe = box.closest<HTMLElement>('.foe')?.dataset.foe;
-    const kind = plan(foe === undefined ? -1 : +foe);
+    const kind = box.dataset.move;
     const num = [...box.querySelectorAll('b')].map(text).find((t) => /^[+−]?\d/.test(t)) ?? '';
     if (kind === 'echo' && box.querySelector('.every')) return ['되풀이', all(num)] as const;
     const it = kind ? line({ key: DOES[kind] ?? kind, n: num }, flow) : undefined;

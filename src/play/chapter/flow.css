@@ -29,7 +29,7 @@
 
 /* 얼굴: 맨 윗줄은 받을 피해, 그 아래 왼쪽은 표시들, 오른쪽은 끝. 맨 아랫줄은 막대와 그 오른쪽의 수. 서로 겹치지 않는다 */
 .flow .mate .pic { bottom: 17px; } .flow .halo.k { inset: -6px -7px 10px; } .flow .mate .nm { left: 5px; bottom: 14px; font-size: 17px; } .flow .mate .nm.long { font-size: 14px; } .flow .mate .hp { height: 13px; right: 41px; } .flow .mate .hp em { font-size: 17px; right: -41px; }
-.flow .in { font-size: 21px; } .flow .in.fatal { font-size: 23px; } .flow .in:not(:empty) ~ .tags { top: 27px; } .flow .mate .fin { display: block; padding: 0; left: auto; right: 3px; top: 28px; font-size: 21px; }
+.flow .in, .flow .in.fatal { font-size: 21px; white-space: nowrap; } .flow .in:not(:empty) ~ .tags { top: 27px; } .flow .mate .fin { display: block; padding: 0; left: auto; right: 3px; top: 28px; font-size: 21px; }
 /* 쓰러질 만큼 받는다: 깨진 하트 */
 .ch-fall { position: relative; display: inline-block; width: .82em; height: .82em; margin-right: 2px; vertical-align: -.08em; } .ch-fall > i { position: absolute; inset: 0; background: currentColor; -webkit-mask: var(--img-marks-forks) 50% 100% / 300% 200% no-repeat; mask: var(--img-marks-forks) 50% 100% / 300% 200% no-repeat; } .ch-fall > i + i { inset: -4% 8%; background: #1a0d0a; -webkit-mask: var(--img-states) 25% 20% / 500% 600% no-repeat; mask: var(--img-states) 25% 20% / 500% 600% no-repeat; } .flow .great-mark { display: none; }
 /* 다음에 움직일 사람: 옅은 테 위로 밝은 테가 차오른다. 밀리는 것은 붙인 두 겹뿐이라 다시 칠하지 않는다 */
@@ -68,6 +68,9 @@
   .flow .mate .hp { right: 38px; } .flow .mate .hp em { font-size: 16px; right: -38px; } .flow .mate .tags, .flow .in:not(:empty) ~ .tags { left: -3px; top: 2px; gap: 1px; } .flow .tags span { gap: 1px; font-size: 14px; } .flow .mate .tags:has(> :nth-child(3)) span { font-size: 12px; }
 }
 @media (max-width: 699px), (max-height: 500px) and (min-width: 700px) {
+  /* 피해와 방패를 두 줄로 나눈다. 방패 밑에 표시가 더 있으면 이름 자리를 쓴다. */
+  .flow .in:not(:empty) ~ .tags:has(> [data-sign=guard]) { top: 20px; gap: 0; }
+  .flow .mate:has(.in:not(:empty) ~ .tags > [data-sign=guard] + span) .nm { opacity: 0; }
   .ch-cells { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 9px; }
   .ch-cell { --s: 29px; } .ch-cell .lay.k { inset: -2px -5px -2px -4px; } .ch-cell .ic { left: 2px; top: 3px; margin: 0; }
   .ch-cell.later .ch-ord { top: -3px; bottom: auto; }

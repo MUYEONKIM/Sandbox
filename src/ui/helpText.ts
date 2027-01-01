@@ -267,8 +267,8 @@ export const HELP_TEXT: Record<HelpId, HelpText> = {
   chapterAbyss: chapter(`${RULE.press} 위쪽의 수압을 누르면 지금과 다음 차례의 수가 나옵니다.`),
   chapterDragon: chapter(`${RULE.scale} 금빛 비늘을 누르면 그 적에게 가장 센 공격이 먼저 나갑니다. 칼은 지금 때리면 좋다는 표시입니다.`, RULE.coil),
   chapterVolcano: chapter(`${RULE.heat} 금을 누르면 터질 때 다칠 양이 나옵니다. 불 표시는 분출로 쓰러질 동료를 살릴 수 있을 때 붙습니다.`, RULE.stoke),
-  chapterHell: chapter(RULE.brand, `${RULE.verdict} 판결봉이 붙은 방패를 누르면 낙인 찍힌 사람을 지킵니다.`),
-  chapterCastle: chapter(RULE.sip, `${RULE.drink} 잔이 붙은 스킬을 누르면 방패로 피해를 줄이거나 공격을 끊습니다.`),
+  chapterHell: chapter(RULE.brand, `${RULE.verdict} 방패에 판결봉이 붙으면 낙인 찍힌 사람을 지킬 수 있다는 뜻입니다.`),
+  chapterCastle: chapter(RULE.sip, `${RULE.drink} 스킬에 잔이 붙으면 들이켜기를 막거나 줄일 수 있다는 뜻입니다.`),
   chapterForest: chapter(RULE.bound, RULE.thorn, RULE.call),
   chapterMarsh: chapter(SINK, '독: 차례가 끝날 때 숫자만큼 체력이 닳고 1씩 줄어듭니다. 다음 싸움까지 남습니다. 회복 기술은 독을 반으로 줄이고, 에피소드가 끝나면 없어집니다.'),
   // ── 갈림길 한 판(2026-12-27) ──

@@ -149,6 +149,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     ends.abort();
     const mark = (ends = new AbortController());
     const gone = page;
+    const fromFinale = gone?.el.classList.contains('ch-home');
     place = to;
     who = id;
     const run = saga!.run;
@@ -190,8 +191,8 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     page = next;
     hold.remove();
     root.append(next.el);
-    // 마지막 대사와 결과 단추 자리에 지도의 출발이 나타난다. 종이가 펼쳐질 때까지 누름을 받지 않는다.
-    if (gone?.el.dataset.at === 'ch-end' && next.el.dataset.at === 'ch-book') stage.hold(1000);
+    // 결말을 넘기던 손이 지도의 동료나 출발을 이어 누르지 않게 한다.
+    if (gone?.el.dataset.at === 'ch-end' && next.el.dataset.at === 'ch-book') stage.hold(fromFinale ? 1500 : 1000);
     if (run?.stage !== 'fight') sound.overlay(null);
     next.size?.();
     next.shown?.();

@@ -340,12 +340,16 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   /** 적의 할 일: 먹 얼룩 위의 표식과 숫자 */
   /** 떨어지기까지 남은 횟수: 끊기 칸과 같은 자리에 깃털로 */
   const wings = (foe: TripFoe) => (foe.air ? `<span class="pips wing">${Array.from({ length: R.rules.foes[foe.kind].fly ?? foe.air }, (_, i) => `<span class="${i < foe.air! ? '' : 'off'}">${GLYPH.plume}</span>`).join('')}</span>` : '');
-  function plan(i: number, sips?: ReturnType<typeof R.sips>): [string, string] {
+  function plan(i: number, p: HTMLElement, sips?: ReturnType<typeof R.sips>): [string, string] {
     const foe = R.fight!.foes[i];
-    const [cls, blots, body] = deed(foe);
+    // 움직임을 보여 주는 동안 판은 이미 다음 차례다. 그림과 설명에 같은 갈래를 쓴다.
+    const move = foe.hp <= 0 ? null : foe.broken ? 'broken' : delayed(R, i) ? 'delay' : R.moveOf(foe);
+    const kind = typeof move === 'string' ? move : move?.t ?? '';
+    if (p.dataset.move !== kind) p.dataset.move = kind;
+    const [cls, blots, body] = deed(foe, move);
     if (prism && body) return [`${cls} lit`, `${blots}${cls === 'big' ? body : `<span class="blow">${body}</span>`}<span class="row">${cls === 'big' ? brks(foe) : ''}${lamps(i)}</span>`];
     if (storm && body && R.charge(i)) return [`${cls} lit`, `${blots}${cls.startsWith('big') ? body : `<span class="blow">${body}</span>`}<span class="row">${cls === 'big' ? brks(foe) : ''}${volts(i)}</span>`];
-    if (flow && manor && body && !foe.broken && ['hit', 'big', 'drink', 'all'].includes(R.moveOf(foe).t) && !delayed(R, i)) {
+    if (flow && manor && body && ['hit', 'big', 'drink', 'all'].includes(kind)) {
       const n = (sips ?? R.sips())?.find((x) => x.i === i)?.n ?? 0;
       const blow = cls.startsWith('big') ? body : `<span class="blow">${body}</span>`;
       return [`${cls} ch-drain`, `${blots}${blow}<span class="ch-sip" data-n="${n}">흡혈 +${n}</span>`];
@@ -373,12 +377,11 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     return c ? `<span class="volts">${Array.from({ length: c.max }, (_, n) => `<i class="vt${n < cells[i] ? ' on' : ''}">${GLYPH.volt}</i>`).join('')}</span>` : '';
   }
   /** 할 일의 갈래, 먹 얼룩, 내용 */
-  function deed(foe: TripFoe): [string, string, string] {
-    if (foe.hp <= 0) return ['', '', ''];
+  function deed(foe: TripFoe, m: TripMove | 'broken' | 'delay' | null): [string, string, string] {
+    if (!m) return ['', '', ''];
     const blot = (n: number, c = 'var(--ink)') => ink('splat', n, `--c:${c}`, 'blot');
-    if (foe.broken) return ['off', blot(2), '<b>휘청</b>'];
-    if (delayed(R, R.fight!.foes.indexOf(foe))) return ['off', blot(2), GLYPH.delay];
-    const m = R.moveOf(foe);
+    if (m === 'broken') return ['off', blot(2), '<b>휘청</b>'];
+    if (m === 'delay') return ['off', blot(2), GLYPH.delay];
     // 맞바람 차례에는 늘어난 피해가 바람의 빛깔이다
     // 번개는 맞을 사람이 젖은 것까지 센다
     const rage = scalesNow && scalesNow.now === R.fight!.foes.indexOf(foe) ? R.rage(foe) : null;
@@ -1243,8 +1246,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
   }
   /** 적의 할 일 하나를 다시 쓴다 */
   function drawPlan(i: number, sips?: ReturnType<typeof R.sips>) {
-    const [cls, html] = plan(i, sips);
     const p = planOf(i);
+    const [cls, html] = plan(i, p, sips);
     if (p.dataset.c !== cls) {
       p.dataset.c = cls;
       p.className = `plan ${cls}`;
@@ -2132,10 +2135,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       if (taught && !(e.target as Element).closest('.ab-now, .dr-scale, .vc-rift, .ch-brand, .ch-sip')) return;
       // 방패가 올라오는 동안 얼굴 위의 피해는 아직 전 기술의 수다. draw()에서 다시 셀 때까지 읽지 않는다.
       if (!just && flow && busy && (e.target as Element).closest('.mate .in')) return;
-      const sign = just ?? (pending ? undefined : flow && (e.target as Element).closest('.sign') ? weave() : (flow && (landNote(e.target as Element) || foretold(e.target as Element))) || signAt(e.target as Element, (i) => {
-        const f = R.fight?.foes[i < 0 ? chief : i];
-        return !f || f.hp <= 0 ? null : f.broken ? 'broken' : delayed(R, i < 0 ? chief : i) ? 'delay' : R.moveOf(f).t;
-      }, !!flow) || (flow && (faceNote(e.target as Element) || foeNote(e.target as Element))));
+      const at = e.target as Element;
+      const sign = just ?? (pending ? undefined : flow && at.closest('.sign') ? weave() : (flow && (landNote(at) || foretold(at))) || signAt(at, !!flow) || (flow && (faceNote(at) || foeNote(at))));
       if (sign) readUntil = taught && lastLands ? performance.now() + 1550 : 0;
       showNote(sign);
     },
@@ -2738,7 +2739,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const harm = $('.in', m);
     if (!harm.textContent || m.classList.contains('dead')) return;
     const h = hero(m.dataset.hero!);
-    const [, text] = signAt(harm, () => null, true)!;
+    const [, text] = signAt(harm, true)!;
     if (harm.classList.contains('fatal')) return [name(h.id), text];
     const guard = $$('.tags [data-sign=guard]', m)[0]?.textContent;
     return [name(h.id), `${text}${guard ? ` 방패 ${guard}만큼은 이미 뺀 수입니다.` : ''}${h.bound ? ' 묶여서 기술의 기력이 1 더 듭니다.' : ''}`];
@@ -2781,7 +2782,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     if (m && !full(m.dataset.hero!) && m.classList.contains('bn-in')) return [name(m.dataset.hero!), `모래에 발이 빠졌습니다. 다음 기술의 기력이 ${R.sand()!.more} 더 듭니다. 한 번 쓰면 빠져나옵니다.`];
     if (m && !full(m.dataset.hero!) && m.classList.contains('bn-due')) return [name(m.dataset.hero!), R.sand()!.bury.some((x) => x.who === m.dataset.hero) ? '적이 파묻으려고 합니다. 다음 차례에 발이 빠집니다.' : '이번 차례에 아무것도 쓰지 않으면 다음 차례에 모래에 발이 빠집니다.'];
     // 빛은 받을 피해보다 먼저 말한다
-    if (at.closest('.lamp')) return signAt(at, () => null, true);
+    if (at.closest('.lamp')) return signAt(at, true);
     const hp = star && at.closest('.hp') && at.closest<HTMLElement>('.foe, .lordbar');
     const back = hp ? R.rewinds().find((r) => r.i === (hp.dataset.foe ? +hp.dataset.foe : chief)) : undefined;
     return back && ['되감기', `적의 차례에 체력이 ${back.to}까지 돌아갑니다.${R.fight!.foes[back.by].brk > 0 ? ' 주황 눈금을 모두 없애면 멈춥니다.' : ''}`];
@@ -2809,7 +2810,7 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const m = at.closest<HTMLElement>('.mate');
     if (!m || full(m.dataset.hero!)) return;
     const h = hero(m.dataset.hero!);
-    const on = $$('.tags [data-sign]', m).map((e) => signAt(e, () => null)).filter((x) => x) as [string, string][];
+    const on = $$('.tags [data-sign]', m).map((e) => signAt(e)).filter((x) => x) as [string, string][];
     if (h.bound) on.unshift(['묶임', '기술의 기력이 1 더 듭니다.']);
     if (h.hp <= 0) return [name(h.id), '쓰러졌습니다.'];
     if (on.length) return [name(h.id), on.slice(0, 2).map(([a, b]) => `${a}: ${b}`).join(' ')];
@@ -5816,8 +5817,8 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
     const [id, steps] = ((): readonly [LandGuide, readonly LandStep[]] | readonly [] => {
       if (nest && scalesNow?.now != null) return ['flowScale', [{ at: () => [$('.dr-open .dr-scale')], text: '금빛으로 벌어진 비늘을 누르면 그 적에게 가장 센 공격이 먼저 나갑니다. 살아남은 적은 성이 납니다.' }]];
       if (heat) return ['flowHeat', [{ at: () => [$('.vc-rift')], text: '이 금을 누르면 열기와 분출 피해가 보입니다. 때리면 열기가 오르고, 때리지 않는 스킬을 쓰면 내려갑니다.' }]];
-      if (court && R.fight!.brand) return ['flowBrand', [{ at: () => [$('.jd-hot .ch-brand')], text: '낙인을 누르면 찍힌 까닭이 나옵니다. 판결봉이 붙은 방패를 누르면 이 사람을 지킵니다.' }]];
-      if (manor && $$('.ch-sip').length) return ['flowLeech', [{ at: () => [$('.ch-sip')], text: '흡혈을 누르면 적이 되찾는 체력을 알 수 있습니다. 잔이 붙은 스킬을 누르면 들이켜기를 막거나 줄입니다.' }]];
+      if (court && R.fight!.brand) return ['flowBrand', [{ at: () => [$('.jd-hot .ch-brand')], text: '낙인을 누르면 찍힌 까닭이 나옵니다. 방패에 판결봉이 붙으면 이 사람을 지킬 수 있다는 뜻입니다.' }]];
+      if (manor && $$('.ch-sip').length) return ['flowLeech', [{ at: () => [$('.ch-sip')], text: '흡혈을 누르면 적이 되찾는 체력을 알 수 있습니다. 스킬에 잔이 붙으면 들이켜기를 막거나 줄일 수 있다는 뜻입니다.' }]];
       if (flier !== undefined) return ['flowFly', [{ at: () => [planOf(flier).querySelector('.wing')], text: '깃털 수만큼 맞히면 떨어집니다.' }, ...near(flier, '적을 때리는 스킬을 누르면 깃털이 줄어듭니다.')]];
       if (prism && list.length) return ['flowLight', [{ at: () => [planOf(list[0]).querySelector('.lights')], text: '셋이 같은 적을 때리면 흰빛이 터집니다.' }, ...near(list[0], '한 사람에 하나씩, 적을 때리는 스킬을 누르세요.')]];
       if (bolt) return ['flowBolt', [{ at: () => mates.filter((m) => m.dataset.hero === omen?.who), text: '차례가 끝나면 이 사람에게 번개가 떨어집니다.' }, { at: () => panel!.cells.filter((b) => R.canUse(b.dataset.skill!) && guards(b.dataset.skill!)), text: '방패 스킬을 누르면 번개가 적에게 튕깁니다.' }]];
