@@ -1,6 +1,6 @@
 import '../trek/window.css';
 import './window.css';
-import { botLast, botNext, botTurn } from '../../game/tripBot';
+import { botLast, botNext, chapterTurn } from '../../game/tripBot';
 import { tripPlay } from '../../game/tripRules';
 import { sound } from '../../sound/engine';
 import { footRing } from '../trek/ring';
@@ -12,8 +12,8 @@ import { tripScreen, type TripScreen } from '../trip/ui';
 import { deedOf } from './deeds';
 import type { Page, Stage } from './stage';
 
-/** 한 차례를 짜 보는 횟수. 균형을 잰 보통 봇과 같다 */
-const TRIES = 8;
+/** 맨 뒤에 쓸 기술을 눌렀을 때 그 앞을 짜 보는 횟수 */
+const LAST_TRIES = 8;
 const GATHER_MS = 7000;
 
 /** 에피소드의 싸움 하나(2026-12-31). 화면은 동료 원정의 것(trip/ui.ts) 그대로이고, 누르지 않아도 스스로 이어진다(trip/flow.ts). 끝나면 서버의 판을 받아 다음 화면으로 간다 */
@@ -40,8 +40,8 @@ export function fightPage(stage: Stage): Page {
       plan = null;
     }
     // 맨 뒤에 쓸 것을 지금은 쓸 수 없으면 없는 것처럼 짠다
-    if (!plan && last && trip.canUse(last.split(':')[1])) plan = botLast(rules, s, last, TRIES).plan;
-    return (plan ??= botTurn(rules, s, TRIES));
+    if (!plan && last && trip.canUse(last.split(':')[1])) plan = botLast(rules, s, last, LAST_TRIES).plan;
+    return (plan ??= chapterTurn(rules, s));
   }
   const flow: FlowHost = {
     orders: new Orders(),

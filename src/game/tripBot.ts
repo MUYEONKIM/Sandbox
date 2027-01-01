@@ -46,6 +46,47 @@ export function botTurn(r: TripRules, s: TripState, tries = 40, rand: () => numb
   return best;
 }
 
+/** 챕터의 자동 차례. 일부 후보는 필살기가 찬 사람의 행동을 남겨 두되, 쓰는 순서와 대상은 여러 가지로 견준다. */
+export function chapterTurn(r: TripRules, s: TripState, rand: () => number = Math.random): string[] {
+  const ready = new Set<string>();
+  for (const p of s.party) {
+    const id = r.heroes[p.id].special;
+    if (id && tripCanUse(r, s, id)) ready.add(p.id);
+  }
+  if (r.pair && tripCanUse(r, s, r.pair.id)) for (const id of r.pair.who) ready.add(id);
+  if (!ready.size) return botTurn(r, s, 8, rand);
+
+  let best: string[] = [];
+  let top = -Infinity;
+  // 네 번은 필살기를 쓸 자리를 남기고, 세 번은 평소처럼 짜 본다.
+  for (let i = 0; i < 7; i++) {
+    const reserve = i < 4;
+    const t = structuredClone(s);
+    t.seed = 1 + Math.floor(rand() * 2147483645);
+    const plan: string[] = [];
+    let used = 0;
+    while (t.phase === 'fight') {
+      let list = botActs(r, t);
+      if (reserve) list = list.filter((m) => {
+        const k = r.skills[m.split(':')[1]];
+        return !k || k.special || k.pair || !ready.has(k.who);
+      });
+      if (!list.length || (!reserve && plan.length && rand() < 0.08)) break;
+      const m = list[Math.floor(rand() * list.length)];
+      const skill = r.skills[m.split(':')[1]];
+      if (skill?.special || skill?.pair) used++;
+      plan.push(m);
+      tripPlay(r, t, m);
+    }
+    if (t.phase === 'fight') tripPlay(r, t, 't');
+    // 이번 차례에 쓰러진 사람이 있으면 필살기를 쓴 데 가점을 주지 않는다.
+    const fell = t.party.some((p, j) => p.hp <= 0 && s.party[j].hp > 0);
+    const v = worth(r, t) + (fell ? 0 : 10 * used * (r.cfg.unit ?? 1));
+    if (v > top) [top, best] = [v, plan];
+  }
+  return best;
+}
+
 /** first를 먼저 하고 나머지를 아무렇게나 여러 번 이어 본 것 가운데 가장 나은 차례의 값. first를 다 할 수 없으면 -Infinity */
 export function botAfter(r: TripRules, s: TripState, first: readonly string[], tries = 6, rand: () => number = Math.random): number {
   const from = structuredClone(s);
