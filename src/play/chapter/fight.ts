@@ -99,7 +99,15 @@ export function fightPage(stage: Stage): Page {
     if (!trip.state) return void settle();
     done = false;
     turn = -1;
-    screen = tripScreen(shell.root, trip, { onPlace: () => undefined, onGains: () => undefined, over: () => void settle(), back, fresh, more: { absent, flow, headroom: true } });
+    const entering = fresh;
+    const onPlace = (at: string) => {
+      // 그림을 다 받고 기술 칸을 여는 때부터 센다. 앞 이야기나 자리 바꾸기에서 누르던 손이 닿지 않게 한다.
+      if (!entering || at !== 'fight') return;
+      const app = shell.root.getElementById('app')!;
+      app.inert = true;
+      window.setTimeout(() => { app.inert = false; }, 600);
+    };
+    screen = tripScreen(shell.root, trip, { onPlace, onGains: () => undefined, over: () => void settle(), back, fresh, more: { absent, flow, headroom: true } });
     fresh = false;
     screen.open();
   }

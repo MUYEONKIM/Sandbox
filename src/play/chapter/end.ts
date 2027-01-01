@@ -82,7 +82,7 @@ export function endPage(stage: Stage): Page {
   const el = pageOf(
     'ch-end',
     `<div class="ch-strip"></div><header class="ch-head"><h1>${named(end.won ? `${run.chapter}-${run.no} ${run.title}` : '이번에는 졌습니다', 1, end.won ? '--c:var(--blood)' : '')}</h1>${again ? '' : end.won ? `${goals(end.stars.map((s, i) => s || end.had[i]), end.limit, end.turns)}` : `<span class="ch-mean"><small>권장</small><b>Lv. ${end.level}</b><small>평균</small><b class="${Math.round(mean) < end.level ? 'low' : ''}">Lv. ${Math.round(mean)}</b></span>${grown.length ? `<p class="ch-word">${whose} 레벨이 올랐습니다.${worth ? ' 다시 해 볼 만합니다.' : ''}</p>` : ''}`}${count}<p class="ch-hunt" hidden></p></header>
-    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${!map || ending ? push('to-book red', '지도', 5) : end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
+    <section class="ch-sum"><div class="ch-ones">${end.heroes.map(one).join('')}</div><div class="ch-acts">${news || loot ? `<div class="ch-loot">${news}${loot}</div>` : ''}${!map || ending ? push('to-book red', ending ? '이어서' : '지도', 5) : end.won ? `${lost ? push('to-lost red', `${lost.chapter}-${lost.no} 다시`, 5) : go ? push('on-next red', '다음 에피소드', 5) : push('to-book red', '챕터 지도', 5)}${push('re', '한 번 더', 2)}` : `<p class="ch-hint">${end.hint ? `<b>${end.hint}</b>` : ''}<small>질 때도 경험치를 받습니다.</small></p><span class="ch-lost"></span>`}</div></section>`,
     'ch',
   );
   el.dataset.run = run.id;
@@ -232,7 +232,6 @@ export function endPage(stage: Stage): Page {
 
   return {
     el,
-    toBook: ending ? toBook : undefined,
     ready: Promise.all([Promise.race([saga.packs(), wait(500)]).then(lostWays), Promise.race([saga.counted.then(drawHunt, drawHunt), wait(500).then(drawHunt)]), readyBrush(), ...['map-paper', 'map-edge', 'gear-96', `ink-map-${run.region}`, ...end.heroes.map((h) => figureArt(h.id))].map(load)]),
     size() {
       map?.size();

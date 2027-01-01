@@ -57,7 +57,7 @@ export interface ChapterHost {
  * 판이 없을 때의 화면(챕터, 동료, 편성, 이야기)은 place로 옮겨 다닌다. 앞의 화면은 다음 화면의 그림이 읽힌 뒤에 치운다.
  */
 export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWindow {
-  const shell = tripShell(host.parent, '동료 원정', { help: () => chapterHelp(saga?.chapter(saga.run?.chapter ?? saga.at.chapter)?.region), cover: host.cover });
+  const shell = tripShell(host.parent, '동료 원정', { help: () => chapterHelp(saga?.chapter(saga.run?.chapter ?? saga.at.chapter)?.region, saga?.run?.stage === 'fight' || saga?.run?.stage === 'break'), cover: host.cover });
   const { modal, root } = shell;
   modal.box.classList.add('ch-window');
   const style = document.createElement('style');
@@ -87,7 +87,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
   shell.above = () => telling || quitAsk?.isOpen === true;
   const leave = shell.button('그만두기', '이번 에피소드 그만두기', askQuit);
   const back = shell.button('지도', '챕터 지도로', () => {
-    if (finale(saga?.run)) return page?.toBook?.();
+    if (finale(saga?.run)) return;
     sound.play('ui_click');
     // 결과에서는 그 결과를 닫고 지도로 간다
     if (saga?.run?.stage === 'end') {
@@ -154,7 +154,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const run = saga!.run;
     const holder = { hold: (_ms: number) => undefined as void };
     const stage: Stage = { saga: saga!, shell, halts, halt, signal: mark.signal, hold: (ms) => holder.hold(ms), ask: (work) => ask(work, mark.signal), next: (p, h) => void show(p, h), say, asked, hunts, tell, crossroads, close: () => modal.close() };
-    // 집에 돌아가는 이야기는 결과를 본 뒤 지도를 누를 때 시작한다.
+    // 집에 돌아가는 이야기는 결과를 본 뒤 이어서 단추를 누를 때 시작한다.
     const ending = finale(run);
     const scenes = run?.stage === 'fight' ? run.before : run?.stage === 'end' && !ending ? (run.end?.after ?? []) : [];
     const key = `${run?.id}:${run?.stage}`;
@@ -173,7 +173,7 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     const next = pageFor(stage);
     holder.hold = steady(next.el);
     leave.hidden = !run || run.stage === 'end';
-    back.hidden = run ? run.stage !== 'end' || !saga!.episode(run) : to === 'book';
+    back.hidden = run ? run.stage !== 'end' || !!ending || !saga!.episode(run) : to === 'book';
     help.hidden = !!run && run.stage !== 'fight' && run.stage !== 'break';
     count.hidden = run?.stage !== 'fight';
     if (run && !count.hidden) {
@@ -190,6 +190,8 @@ export function openChapters(host: ChapterHost, opening = Saga.open()): PlainWin
     page = next;
     hold.remove();
     root.append(next.el);
+    // 마지막 대사와 결과 단추 자리에 지도의 출발이 나타난다. 종이가 펼쳐질 때까지 누름을 받지 않는다.
+    if (gone?.el.dataset.at === 'ch-end' && next.el.dataset.at === 'ch-book') stage.hold(1000);
     if (run?.stage !== 'fight') sound.overlay(null);
     next.size?.();
     next.shown?.();

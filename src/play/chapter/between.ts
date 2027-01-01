@@ -64,6 +64,10 @@ export function betweenPage(stage: Stage): Page {
     press(go);
     void on();
   };
+  // 손을 떼서 클릭이 오기 전에 다음 싸움이 시작되지 않게 한다. 자리를 고르면 아래에서 더 기다린다.
+  five.addEventListener('pointerdown', (event) => {
+    if (!busy && event.isPrimary && event.button === 0 && (event.target as Element).closest('.ch-mate')) count(held ? PICK_MS : GO_MS);
+  });
   five.addEventListener('click', (event) => {
     const id = (event.target as Element).closest<HTMLElement>('.ch-mate')?.dataset.id;
     if (!id || busy) return;
