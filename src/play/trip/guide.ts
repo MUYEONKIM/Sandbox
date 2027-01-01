@@ -7,7 +7,7 @@ import { josa } from '../../ui/notice';
  * 처음 안내(2026-12-30): 첫 전투, 첫 지도, 첫 고르기에서 기기마다 한 번. 볼 곳 하나만 밝히고 글 한 줄을 적는다.
  * 판은 건드리지 않는다: 누르는 것은 모두 사람이 하고, 여기서는 밝힌 곳 밖의 누르기를 막을 뿐이다. 할 수 없는 걸음은 건너뛴다.
  */
-const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', flowSwap: 'chapter-guide-swap', flowFly: 'chapter-guide-fly', flowLight: 'chapter-guide-light', flowBolt: 'chapter-guide-bolt', flowSign: 'chapter-guide-sign', flowComet: 'chapter-guide-comet', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
+const KEYS = { fight: 'trip-guide-fight', brk: 'trip-guide-brk', road: 'trip-guide-road', gift: 'trip-guide-gift', pal: 'trip-guide-pal', flow: 'chapter-guide-fight', flowBrk: 'chapter-guide-brk', flowSwap: 'chapter-guide-swap', flowFly: 'chapter-guide-fly', flowLight: 'chapter-guide-light', flowBolt: 'chapter-guide-bolt', flowSign: 'chapter-guide-sign', flowComet: 'chapter-guide-comet', flowSand: 'chapter-guide-sand', flowEcho: 'chapter-guide-echo', flowDeep: 'chapter-guide-deep', hero: 'trek-guide-hero', card: 'trek-guide-card', swap: 'trek-guide-swap' } as const;
 export type GuideId = keyof typeof KEYS;
 /** 이 기기에서 이미 보았는지. 저장소가 막힌 기기에서는 매번 나오지 않게 본 것으로 친다 */
 export function guided(id: GuideId) {
@@ -290,7 +290,7 @@ export async function flowGuide(root: ShadowRoot, plan: Element | null, cells: r
   if (await lamp.show({ at: () => cells, text: '스킬을 누르면 바로 씁니다. 누르지 않으면 스스로 싸웁니다.', through: true })) lamp.done();
   else lamp.close();
 }
-export type LandGuide = 'flowFly' | 'flowLight' | 'flowBolt' | 'flowSign' | 'flowComet';
+export type LandGuide = 'flowFly' | 'flowLight' | 'flowBolt' | 'flowSign' | 'flowComet' | 'flowSand' | 'flowEcho' | 'flowDeep';
 export type LandStep = Pick<Step, 'at' | 'text'>;
 /** 지역의 규칙이 처음 보일 때(챕터 원정). 밝힌 곳을 누르면 그 일도 바로 된다 */
 export async function landGuide(root: ShadowRoot, id: LandGuide, steps: readonly LandStep[], stop: AbortSignal) {

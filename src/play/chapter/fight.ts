@@ -1,6 +1,7 @@
 import '../trek/window.css';
 import './window.css';
-import { botTurn } from '../../game/tripBot';
+import { botLast, botNext, botTurn } from '../../game/tripBot';
+import { tripPlay } from '../../game/tripRules';
 import { sound } from '../../sound/engine';
 import { footRing } from '../trek/ring';
 import { autoNext, sparing } from '../trek/auto';
@@ -31,17 +32,25 @@ export function fightPage(stage: Stage): Page {
   let turn = -1;
   let plan: string[] | null = null;
   /** 싸움은 늘 스스로 이어진다. 사람이 누르지 않으면 균형을 잰 보통 봇과 같은 것을 한다 */
+  function planned(last?: string) {
+    const rules = sparing(trip.rules);
+    const s = trip.s;
+    if (s.fight!.turn !== turn) {
+      turn = s.fight!.turn;
+      plan = null;
+    }
+    // 맨 뒤에 쓸 것을 지금은 쓸 수 없으면 없는 것처럼 짠다
+    if (!plan && last && trip.canUse(last.split(':')[1])) plan = botLast(rules, s, last, TRIES).plan;
+    return (plan ??= botTurn(rules, s, TRIES));
+  }
   const flow: FlowHost = {
     orders: new Orders(),
-    next() {
-      const { rules } = trip;
-      const s = trip.s;
-      if (s.fight!.turn !== turn) {
-        turn = s.fight!.turn;
-        plan = null;
-      }
-      plan ??= botTurn(sparing(rules), s, TRIES);
-      return autoNext(rules, s, plan);
+    next: (last) => autoNext(trip.rules, trip.s, planned(last)),
+    resting() {
+      const rest = [...planned()];
+      const t = structuredClone(trip.s);
+      for (let m = ''; t.phase === 'fight' && (m = botNext(trip.rules, t, rest)) !== 't'; ) tripPlay(trip.rules, t, m);
+      return t.phase === 'fight' ? t.party.filter((p) => p.hp > 0 && !p.acted).map((p) => p.id) : [];
     },
     again: () => void (plan = null),
     halted: () => stage.halts.size > 0,

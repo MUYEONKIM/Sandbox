@@ -93,5 +93,11 @@
 @media (max-width: 699px) { .flow .jolt { left: -3px; top: 1px; font-size: 16px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 18px; } .flow .omen { top: -8px; height: 32px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
 @media (max-height: 500px) and (min-width: 700px) { .flow .jolt { left: -2px; top: 0; font-size: 14px; } .flow .mate.omened .tags, .flow .omened .in:not(:empty) ~ .tags { top: 15px; } .flow .omen { top: -7px; height: 26px; } .flow .omened:has(.tags > :nth-child(2)) .nm { opacity: 0; } }
 @media (min-width: 700px) and (min-height: 501px) { .flow .omened .in { top: 25px; } } @media (min-width: 1500px) and (min-height: 501px) { .flow .omened .in { top: 33px; } } @media (max-height: 500px) and (min-width: 700px) { .flow .omened .in { top: 14px; } }
+/* 세 지역의 규칙(2027-01-01). 모래: 쉴 사람의 얼굴에 장화가 뜨고, 얼굴을 누르면 먼저 움직인다. 메아리: 맨 뒤에서 울릴 칸에 고리가 붙고, 눌러 둔 동안에도 남는다. 수압: 누르면 지금과 다음을 말한다 */
+.ch-stir { position: absolute; z-index: 4; left: 50%; top: 34%; font-size: 34px; line-height: 0; color: #ffe2a0; filter: drop-shadow(0 0 2px #2a1a08) drop-shadow(0 0 4px #2a1a08); transform: translate(-50%, 0); opacity: 0; visibility: hidden; pointer-events: none; } .bn-stir:not(.dead) .ch-stir { opacity: 1; visibility: visible; animation: ch-stir .9s ease-in-out infinite alternate; } @keyframes ch-stir { to { transform: translate(-50%, -6px); } }
+.caves .ch-mark { color: var(--echo); font-size: 24px; } .caves .ch-cell.kept .ch-mark:not(:empty) { display: block; color: #ffe2b0; }
+.flow .ab-now, .flow .ab-next, .flow .ab-lead { pointer-events: auto; cursor: help; }
+@media (max-width: 699px) { .ch-stir { font-size: 28px; top: 26%; } .caves .ch-mark { font-size: 20px; } } @media (max-height: 500px) and (min-width: 700px) { .ch-stir { font-size: 22px; top: 24%; } .caves .ch-mark { font-size: 17px; } } @media (min-width: 1500px) { .ch-stir { font-size: 44px; } .caves .ch-mark { font-size: 31px; } }
+@media (prefers-reduced-motion: reduce) { .ch-stir { animation: none !important; } }
 /* 뒤에 싸움이 더 있을 때의 띠: 말이 길어 글씨가 승리보다 작다 */
 #cut.verdict.ch-onward > b { font-size: 84px; margin-top: 14px; } @media (max-width: 699px) { #cut.verdict.ch-onward > b { font-size: 62px; margin-top: 12px; } } @media (max-height: 500px) and (min-width: 700px) { #cut.verdict.ch-onward > b { font-size: 58px; margin-top: 8px; } }

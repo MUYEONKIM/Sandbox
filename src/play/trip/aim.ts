@@ -1,4 +1,4 @@
-import { botAfter } from '../../game/tripBot';
+import { botAfter, botLast } from '../../game/tripBot';
 import { tripUp, type TripFoe, type TripState } from '../../game/tripRules';
 import type { TripRun } from './run';
 
@@ -109,6 +109,39 @@ export function shelter(R: TripRun, ids: readonly string[], act: (id: string) =>
   const rules = { ...R.rules, items: [] };
   // 방패를 먼저 정하면 남은 갈래가 줄어 같은 수로는 방패가 실제보다 좋아 보인다. 지키지 않는 쪽을 세 배 더 이어 본다
   return botAfter(rules, R.s, [act(best)], 14) >= botAfter(rules, R.s, [], 42) ? best : undefined;
+}
+/** 이번 차례에 쉴 사람(who)이 먼저 쓰면 좋은 기술 하나(모래늪). 쉬는 것이 나으면 없다. 하나 셈할 때마다 yield해 여러 장에 나눈다 */
+export function* stirring(R: TripRun, who: readonly string[], act: (id: string) => string): Generator<void, string | undefined> {
+  const s = structuredClone(R.s);
+  const rules = { ...R.rules, items: [] };
+  const acts = who.flatMap((h) => R.rules.heroes[h].skills.filter((id) => R.canUse(id))).map((id) => [id, act(id)] as const);
+  const best = yield* most(acts, (a) => botAfter(rules, s, [a], 14));
+  // 견줄 때 쉬는 쪽을 세 배 더 이어 보는 까닭은 shelter와 같다
+  return best && best[1] >= (yield* rest(() => botAfter(rules, s, [], 14))) ? best[0] : undefined;
+}
+/** 차례의 맨 뒤에 두어 메아리로 한 번 더 울리면 가장 나은 스킬 하나. 그냥 두는 것이 나으면 없다 */
+export function* lastWord(R: TripRun, ids: readonly string[], act: (id: string) => string): Generator<void, string | undefined> {
+  const s = structuredClone(R.s);
+  const rules = { ...R.rules, items: [] };
+  const best = yield* most(ids.map((id) => [id, act(id)] as const), (a) => botLast(rules, s, a, 5).value);
+  return best && best[1] >= (yield* rest(() => botAfter(rules, s, [], 5))) ? best[0] : undefined;
+}
+function* most(acts: readonly (readonly [string, string])[], worth: (act: string) => number): Generator<void, [string, number] | undefined> {
+  let best: [string, number] | undefined;
+  for (const [id, act] of acts) {
+    const v = worth(act);
+    if (v > (best?.[1] ?? -Infinity)) best = [id, v];
+    yield;
+  }
+  return best;
+}
+function* rest(worth: () => number): Generator<void, number> {
+  let top = -Infinity;
+  for (let i = 0; i < 3; i++) {
+    top = Math.max(top, worth());
+    yield;
+  }
+  return top;
 }
 function bestOf(R: TripRun, all: readonly string[][], act: (id: string) => string): string[] | null {
   if (all.length < 2) return all[0] ?? null;
