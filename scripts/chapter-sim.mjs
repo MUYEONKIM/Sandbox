@@ -3,10 +3,10 @@
 //   node scripts/chapter-sim.mjs tune [판 수=120] [챕터,...] [번 수=9] [번호,...]     처음 하는 계정의 권장 레벨 승률(보통 봇과 서투른 봇)과 차례가 목표에 맞게 적의 공격과 체력을 찾는다(한 줄에 하나씩 JSON)
 //   node scripts/chapter-sim.mjs mates [판 수=12] [챕터,...] [번호,...]               동료마다 한 번씩 늘 앞에 세웠을 때의 승률
 //   node scripts/chapter-sim.mjs road [사람 수=6] [씨앗=1] [계정=1] [끼니=2]           하루 30분, 되풀이 서른 번으로 마지막 에피소드까지
-// 봇: 0 서투름(공격만), 1 보통(8번), 2 잘함(40번). 계정: 0 처음(장비 없음, 하트 0), 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다). GRADE=3이면 계정 0과 1의 동료의 등급을 그것으로(UR부터 필살기), FORKS=1이면 갈래 셋을 고른 것으로
+// 봇: 0 서투름(공격만), 1 보통(챕터 자동), 2 잘함(40번). 계정: 0 처음(장비 없음, 하트 0), 1 지금, 2 오래(LIFE='{"grade":2,"hearts":3,"gear":1}'로 바꾼다). GRADE=3이면 계정 0과 1의 동료의 등급을 그것으로(UR부터 필살기), FORKS=1이면 갈래 셋을 고른 것으로
 // '나'의 등급은 어느 계정이든 이긴 군주의 수로 정한다: 챕터 c를 하는 동안은 챕터의 군주만 이긴 것으로 보아 c-1명. ME=5면 그 등급으로
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { botActs, botNext, botTurn, carry, psql, tripNew, tripPlay, tripSkill } from './chapter-db.mjs';
+import { botActs, botNext, botTurn, chapterTurn, carry, psql, tripNew, tripPlay, tripSkill } from './chapter-db.mjs';
 const [, , mode, ...rest] = process.argv;
 const nums = (s, d) => (s ? s.split(',').map(Number) : d);
 let seed = 20261231;
@@ -108,7 +108,7 @@ function open(r, e, k, front) {
 }
 function oneTurn(r, s, bot) {
   // bot이 함수면 그 규칙대로 하나씩 고른다(귀띔이 참인지 잴 때)
-  const own = typeof bot === 'function', plan = bot && !own ? botTurn(r, s, bot === 1 ? 8 : 40, rand) : [];
+  const own = typeof bot === 'function', plan = bot && !own ? (bot === 1 ? chapterTurn(r, s, rand) : botTurn(r, s, 40, rand)) : [];
   for (let m = ''; s.phase === 'fight' && m !== 't'; ) {
     if (own) m = bot(r, s);
     else if (bot) m = botNext(r, s, plan);
