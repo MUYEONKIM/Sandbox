@@ -72,7 +72,7 @@
 @media (max-height: 500px) and (min-width: 700px) {
   .fight.flow { --hud: 88px; --hh: 56px; } #app[data-at=fight]:has(.flow) { --hud: 88px; }
   .flow .hud { grid-template: "en" 20px "mates" minmax(0, 1fr) / minmax(0, 1fr); gap: 2px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); } .flow .en { height: 20px; --d: 14px; justify-content: flex-start; } .flow .en > small { font-size: 14px; } .flow .en > b { font-size: 19px; } .flow .hud > .k { inset: -14px -30px -40px; }
-  .flow .mates, .flow.paired .mates { gap: 12px; } .ch-man { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .ch-cells { gap: 7px; } .ch-cell { --s: 24px; } .ch-skn { font-size: 13px; bottom: 2px; white-space: normal; word-break: keep-all; } .ch-cell.long .ch-skn { font-size: 12.5px; bottom: 2px; } .ch-skv { left: 27px; top: 9px; } .ch-skv .w { font-size: 14px; }
+  .flow .mates, .flow.paired .mates { gap: 12px; } .ch-man { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .ch-cells { gap: 7px; } .ch-cell { --s: 24px; } .ch-skn { font-size: 13px; bottom: 2px; white-space: normal; word-break: keep-all; } .ch-cell.long .ch-skn { font-size: 12.5px; bottom: 2px; } .ch-skv { left: 26px; top: 10px; } .ch-skv .w { font-size: 12.5px; letter-spacing: -.03em; gap: 0; }
   .flow .mate .pic { bottom: 11px; } .flow .mate .nm { left: 3px; bottom: 10px; font-size: 13px; } .flow .mate .nm.long { font-size: 11px; } .flow .mate .hp { height: 11px; right: 28px; } .flow .mate .hp em { font-size: 14px; right: -34px; } .flow .halo.k, .ch-ring { inset: -4px -5px 6px; } .flow .in, .flow .in.fatal { right: -4px; top: 0; font-size: 16px; letter-spacing: -.02em; } .flow .mate .tags { left: -2px; top: 1px; gap: 0; } .flow .in:not(:empty) ~ .tags { top: 15px; } .flow .mate .tags span { gap: 1px; font-size: 12px; } .flow .mate .fin { right: -3px; top: 17px; font-size: 14px; }
 }
 /* 네 지역의 규칙(2027-01-01). 사람의 빛은 셋이 저마다 다르고, 별자리는 통째로 누른다. .by는 그 별을 맡은 사람, .ch-mark는 다음 별을 켜거나 번개를 튕기는 칸 */
@@ -98,6 +98,8 @@
 .caves .ch-mark { color: var(--echo); font-size: 24px; } .caves .ch-cell.kept .ch-mark:not(:empty) { display: block; color: #ffe2b0; }
 .flow .ab-now, .flow .ab-next, .flow .ab-lead { pointer-events: auto; cursor: help; }
 @media (max-width: 699px) { .ch-stir { font-size: 28px; top: 26%; } .caves .ch-mark { font-size: 20px; } } @media (max-height: 500px) and (min-width: 700px) { .ch-stir { font-size: 22px; top: 24%; } .caves .ch-mark { font-size: 17px; } } @media (min-width: 1500px) { .ch-stir { font-size: 44px; } .caves .ch-mark { font-size: 31px; } }
+/* 접는 휴대폰의 군주: 오른쪽은 몇째 싸움과 그만두기의 자리라 다음 수압이 지금의 아래에 선다 */
+@media (min-width: 700px) and (max-width: 1000px) and (min-height: 501px) { .flow.boss .ab-now { width: 90px; height: 58px; top: 5px; --k: .78; } .flow.boss .ab-now .blot.k { width: 134px; height: 92px; margin: -46px -67px; } .flow.boss .ab-next { left: calc(var(--sz) + 3px); top: 67px; width: 88px; } }
 @media (prefers-reduced-motion: reduce) { .ch-stir { animation: none !important; } }
 /* 뒤에 싸움이 더 있을 때의 띠: 말이 길어 글씨가 승리보다 작다 */
 #cut.verdict.ch-onward > b { font-size: 84px; margin-top: 14px; } @media (max-width: 699px) { #cut.verdict.ch-onward > b { font-size: 62px; margin-top: 12px; } } @media (max-height: 500px) and (min-width: 700px) { #cut.verdict.ch-onward > b { font-size: 58px; margin-top: 8px; } }

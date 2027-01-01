@@ -1224,24 +1224,41 @@ export function fightScreen({ R, app, screen, cut, kit, calm, signal, root, over
       p.className = `plan ${cls}`;
     }
     set(p, html && `<span class="in-plan">${html}</span>`);
-    if (flow) dodge(i, `${cls} ${html}`);
+    if (flow && !lordly(i) && dodged[i] !== `${cls} ${html}`) {
+      dodged[i] = `${cls} ${html}`;
+      // 체력까지 다 그려야 적이 제자리에 선다: 한 번에 모아 그린 다음에 잰다
+      if (!astray.size) queueMicrotask(() => {
+        for (const n of astray) dodge(n);
+        astray.clear();
+      });
+      astray.add(i);
+    }
   }
   /** 좁은 화면에서 할 일이 오른쪽 위의 단추에 가리면 그 아래로 내린다. 할 일이 바뀌거나 화면의 크기가 달라진 때만 잰다 */
   const dodged: string[] = [];
-  function dodge(i: number, key: string) {
-    if (dodged[i] === key || lordly(i)) return;
-    dodged[i] = key;
+  const astray = new Set<number>();
+  function dodge(i: number) {
     const p = planOf(i);
     p.style.translate = '';
     const a = p.getBoundingClientRect();
     if (!a.width) return;
     // 낮은 화면에서 떠 있는 적의 할 일이 위로 넘치면 내려온다
-    let down = Math.max(0, Math.ceil(4 - ($('.in-plan', p).getBoundingClientRect().top - root.host.getBoundingClientRect().top)));
+    let down = Math.max(0, Math.ceil(2 - (a.top - root.host.getBoundingClientRect().top)));
     for (const c of root.host.parentElement!.querySelectorAll('.trip-corner > *')) {
       const b = c.getBoundingClientRect();
       if (b.width && b.left < a.right + 4 && b.right > a.left - 4 && b.top < a.bottom + down) down = Math.max(down, Math.round(b.bottom + 2 - a.top));
     }
-    if (down > 0) p.style.translate = `0 ${down}px`;
+    // 좁은 화면에서 옆의 할 일과 글자가 겹치면 한 줄 위로 비켜 선다. 위에 자리가 없으면 그대로 둔다. 안쪽(in-plan)은 튀어나오는 중이라 크기가 다르므로 바깥 상자로 잰다
+    if (!down) {
+      for (let j = 0; j < foes.length; j++) {
+        const o = j !== i && !foes[j].classList.contains('down') && planOf(j).childElementCount && planOf(j).getBoundingClientRect();
+        if (!o || !o.width || Math.min(o.right, a.right) - Math.max(o.left, a.left) < 12 || Math.min(o.bottom, a.bottom) - Math.max(o.top, a.top) < 6) continue;
+        down = Math.min(down, Math.round(o.top - a.bottom) + 4);
+      }
+      const ceil = Math.max(0, ...[...root.host.parentElement!.querySelectorAll('.trip-corner > *')].map((c) => c.getBoundingClientRect()).filter((c) => c.width && c.left < a.right && c.right > a.left).map((c) => c.bottom));
+      if (a.top + down < ceil) down = 0;
+    }
+    if (down) p.style.translate = `0 ${down}px`;
   }
   /** 적과 체력, 상태. 움직임을 다 보인 뒤에 맞춘다 */
   function bodies() {
