@@ -59,6 +59,7 @@ import { fishBook } from '../net/fishing';
 import { cityDecor } from '../net/cityShop';
 import { heartBook, type HeartScene, type StoryMoment } from '../net/heartScene';
 import { favorBook } from '../net/favor';
+import { openExtras } from '../net/extras';
 import { npcHello } from '../net/npcHello';
 import { heartNote, openHeartReplay, playHeartScene } from '../ui/heartScene';
 import { npcFavor } from './npcFavor';
@@ -450,6 +451,7 @@ import { playBattle } from './adventureBattle';
 import { loadAdventureArt, loadMapBg } from '../art/adventureArt';
 import { adventureBattle, adventureMove, adventureReturn, adventureStart, adventureStartAt, type AdvResult } from '../net/adventure';
 import { confirmReturn, failText, showAdventureResult, weaponInfoCard, type AdventureWindow } from '../ui/adventure';
+import { extrasButton } from '../ui/extrasButton';
 import { confirmHillReturn, HillReturn } from '../ui/hillReturn';
 import { advEntry, advLampFrames, advLamps, advMap, decoArt, infernus, loadAdventureMaps, adventureMapsReady, monsterArt, monstersOf, trimMonsterSheets, type FieldMonster } from './adventureMaps';
 import { paintAdventureGround } from '../art/adventureGround';
@@ -5025,6 +5027,7 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     // 크리스마스 작업장: 소품·나무·자원 그림 위쪽 가장자리에 눈을 얹은 사본으로 바꿔 낀다(그림마다 한 번, 그리는 수는 그대로).
     if (SNOW_MAPS.has(id)) this.capSnow(id !== DEFAULT_MAP && id !== 'fishing');
     this.packMap(true);
+    void this.layExtras(id);
   }
 
   /** 소품의 종류가 아주 많은 놀이공원은 고정된 그림을 텍스처 한 장에 모아 그린다(mapSheet.ts). */
@@ -9622,6 +9625,9 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
     this.press = null;
     if ((to === 'elevator' || to === 'villa_lift') && isTower(this.mapId)) this.elevatorFloor = this.mapId;
     this.traveling = true;
+    // 어두워지는 사이에 얹은 것이 화면을 덮으면 그리기가 쉬어 넘어가지 못한다
+    this.extras?.abort();
+    this.offerExtras();
     this.stopWork();
     this.dropSeat();
     // 엘리베이터(아이티공간, 빌라)에서 층으로 가면 층에 닿을 때 엘리베이터 소리, 그 밖은 떠날 때 포탈 소리
@@ -14377,6 +14383,53 @@ export class GameScene extends Phaser.Scene implements SessionEvents {
       const { key, look } = lookCache.pick(id, note.skin, note.look);
       shown.setLook(key, look);
     }
+  }
+
+  /** 이 맵에 얹은 것(net/extras.ts)을 그만두게 하는 신호. 맵을 떠나면 울린다. */
+  private extras: AbortController | null = null;
+  /** 얹은 것이 화면을 다 덮었는지. 그동안 게임은 키를 받지 않고 그리기를 쉰다. */
+  extrasOn = false;
+  private extrasButton: HTMLElement | null = null;
+
+  /** 얹은 것이 끝났거나 열지 못했을 때 다시 여는 단추를 둔다. 글이 없으면 치운다. */
+  private offerExtras(label?: string) {
+    this.extrasButton?.remove();
+    this.extrasButton = label ? extrasButton(document.getElementById('hud')!, label, () => void this.layExtras(this.mapId)) : null;
+  }
+
+  /** 맵에 따로 얹을 것이 있으면 받아서 얹는다. 없으면(거의 늘) 아무 일도 없다. */
+  private async layExtras(map: MapId) {
+    const gone = (this.extras = new AbortController());
+    const opened = await openExtras(this.session.profile.id, map, () => gone.abort(), gone.signal);
+    if (!opened) return;
+    const { laid, label } = opened;
+    /** 아직 이 맵이면 */
+    const again = () => {
+      if (this.extras === gone && !this.traveling) this.offerExtras(label);
+    };
+    if (!laid || gone.signal.aborted) {
+      laid?.stop();
+      return again();
+    }
+    const cover = (on: boolean) => {
+      this.extrasOn = on;
+      this.keys.releaseDirections();
+      sound.hush(on);
+      document.getElementById('hud')!.inert = on;
+      if (on) this.game.loop.sleep();
+      else this.game.loop.wake();
+    };
+    cover(true);
+    this.offerExtras();
+    gone.signal.addEventListener(
+      'abort',
+      () => {
+        cover(false);
+        laid.stop();
+        again();
+      },
+      { once: true },
+    );
   }
 
   /** 꾸미기 창이 열려 있는지(2026-12-06 캐릭터 꾸미기 3단계) */

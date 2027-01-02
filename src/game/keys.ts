@@ -50,6 +50,8 @@ interface KeyActions {
   onEscape(): void;
   /** 3D로 타는 화면이 게임을 덮고 있는지. 그동안은 창을 여는 키를 받지 않는다(열려도 보이지 않는다). */
   covered(): boolean;
+  /** 맵에 얹은 것(net/extras.ts)이 화면을 다 덮었는지. 그동안은 키를 하나도 받지 않는다. */
+  away(): boolean;
   onChat(): void;
   /** M: 모험 지역 전체지도를 열고 닫는다(2026-11-25, 모험 지역 맵에서만 듣는다). */
   onMap(): void;
@@ -111,7 +113,7 @@ export class Keys {
   private down(e: KeyboardEvent) {
     // 채팅, 금액, 게시판 글처럼 글자를 치는 중이면 게임 키로 쓰지 않는다.
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || this.actions.away()) return;
 
     // Tab은 브라우저가 다른 칸으로 초점을 옮기지 않게 막고 순위표를 연다.
     if (e.code === 'Tab') {

@@ -495,6 +495,7 @@ function enterGame(
     hud.isOpen || office.isOpen || dungeon.isOpen || adventureWindow.isOpen || coop.isOpen || shop.isOpen || forge.isOpen || castle.isOpen || fame.isOpen || board.isOpen || exchange.isOpen || elevator.isOpen || casino.isOpen || anyModalOpen();
   const keys = new Keys({
     covered: () => scene.rideCovers,
+    away: () => scene.extrasOn,
     onScoreboard: (open) => (open ? void killBoard.show() : killBoard.hide()),
     onSlot: (index) => {
       hud.onBarUse?.();
@@ -949,7 +950,7 @@ async function main() {
     'click',
     (e) => {
       const button = e.target instanceof Element ? e.target.closest('button') : null;
-      if (button) sound.click(button.matches(TAB_BUTTONS) ? 'ui_tab' : 'ui_click');
+      if (button && !button.closest('.extras')) sound.click(button.matches(TAB_BUTTONS) ? 'ui_tab' : 'ui_click');
     },
     { capture: true, passive: true },
   );
